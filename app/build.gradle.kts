@@ -63,3 +63,6 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// These hold only values that never change, which lets a row be skipped when its file is the same.
+composeCompiler { stabilityConfigurationFile = layout.projectDirectory.file("stability.conf") }
