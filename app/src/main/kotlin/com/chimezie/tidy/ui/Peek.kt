@@ -75,18 +75,18 @@ fun Peek(f: FileItem, screen: Screen, on: Do) = Column(Modifier.fillMaxSize().ba
     if (screen in setOf(Screen.INBOX, Screen.PREVIEW, Screen.SEARCH, Screen.LARGE)) Main("Choose folder", onClick = on::peekMove) else Main("Done") { on.peek(null) }
 }
 
+/** The whole picture, turned the right way up and no bigger than a screen needs. */
+private fun open(f: FileItem): Bitmap? = runCatching {
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(f.path))) { d, info, _ ->
+        d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val big = maxOf(info.size.width, info.size.height)
+        if (big > 2048) d.setTargetSize((info.size.width * 2048L / big).toInt().coerceAtLeast(1), (info.size.height * 2048L / big).toInt().coerceAtLeast(1))
+    }
+}.getOrNull()
+
 @Composable
 private fun Picture(f: FileItem) {
-    val pic by produceState<Bitmap?>(null, f.path) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(f.path))) { d, info, _ ->
-                    d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    val big = maxOf(info.size.width, info.size.height); if (big > 2048) d.setTargetSize((info.size.width * 2048L / big).toInt().coerceAtLeast(1), (info.size.height * 2048L / big).toInt().coerceAtLeast(1))
-                }
-            }.getOrNull()
-        }
-    }
+    val pic by produceState<Bitmap?>(null, f.path) { value = withContext(Dispatchers.IO) { open(f) } }
     var zoom by remember(f.path) { mutableFloatStateOf(1f) }; var at by remember(f.path) { mutableStateOf(Offset.Zero) }
     val p = pic
     if (p == null) Thumb(f, Modifier.size(230.dp, 280.dp), 28.dp, 40.dp)

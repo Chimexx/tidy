@@ -136,7 +136,7 @@ class FlowTest {
         put("Download/Invoice_1.docx"); put("Download/Invoice_2.docx"); put("Download/letter.docx"); start()
         m.editRule(null); m.ruleBy(By.FILES); until("listed") { ui.pickFrom?.size == 3 }
         ui.pickFrom!!.filter { "Invoice" in it.name }.forEach(m::togglePick); m.useFiles()
-        assertEquals(Sheet.Like(2, ".docx", "invoice"), ui.sheet); m.likeThese(By.NAME); until("counted") { ui.edit?.matches?.size == 2 }; assertEquals("invoice", ui.edit!!.word)
+        assertEquals(Sheet.Like(2, ".docx", "invoice"), ui.sheet); m.likeThese(By.NAME); until("counted") { ui.edit?.matches?.size == 2 }; assertEquals("invoice", ui.edit!!.word); m.ruleTo(); pick("Work")
         m.ruleBy(By.FILES); until("listed") { ui.pickFrom != null }; m.useFiles(); m.likeThese(By.FILES); until("ready") { ui.edit?.ready == true }
         val rules = e.store.rules; m.saveRule(); until("done") { ui.screen == Screen.DONE }
         assertTrue(has("Documents/Work/Invoice_1.docx")); assertTrue(has("Download/letter.docx")); assertEquals(rules, e.store.rules)
