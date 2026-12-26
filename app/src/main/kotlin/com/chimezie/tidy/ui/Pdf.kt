@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.File
@@ -96,12 +98,11 @@ private class AndroidPdf(path: String) : PdfPages {
 @Composable
 fun PdfView(path: String, openElsewhere: () -> Unit) {
     val open = LocalPdf.current
-    val pages by produceState<Result<PdfPages>?>(null, path) {
-        value = null
+    var pages by remember(path) { mutableStateOf<Result<PdfPages>?>(null) }
+    LaunchedEffect(path) {
         // Seen through even if the page is left meanwhile, so the file is always closed again.
         val opened = withContext(Dispatchers.IO + NonCancellable) { runCatching { open(path) } }
-        value = opened
-        awaitDispose { opened.getOrNull()?.close() }
+        try { pages = opened; awaitCancellation() } finally { opened.getOrNull()?.close() }
     }
     val doc = pages?.getOrNull()
     if (pages == null) return
