@@ -279,10 +279,12 @@ private fun PaneHead(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
         if (marking) SelectionHead(p, ui, on) else {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 val shown = p.crumbs.takeLast(3)
+                // Grey is too faint on the coloured light.
+                val quiet = if (Header.current == HeaderArt.NONE) c.mute else c.ink.copy(alpha = .82f)
                 shown.forEachIndexed { i, (name, path) ->
                     val last = i == shown.lastIndex
-                    Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else c.mute) }
-                    if (!last) Icon(Ic.NEXT, 12.dp, c.mute, modifier = Modifier.padding(horizontal = 3.dp))
+                    Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else quiet) }
+                    if (!last) Icon(Ic.NEXT, 12.dp, quiet, modifier = Modifier.padding(horizontal = 3.dp))
                 }
             }
             FolderButtons(p, ui, on, app)

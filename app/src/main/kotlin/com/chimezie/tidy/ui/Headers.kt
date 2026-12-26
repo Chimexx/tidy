@@ -59,8 +59,8 @@ private fun DrawScope.light(hues: List<Color>, strength: Float) {
             val top = minOf(from, to) * h
             drawPath(path, Brush.verticalGradient(listOf(Color.White.copy(alpha = much * strength), Color.Transparent), top, top + depth * h))
         }
-        fold(.62f, .7f, .1f, .8f, .16f)
-        fold(.2f, -.5f, .72f, .7f, .1f)
+        fold(.62f, .7f, .1f, .8f, .11f)
+        fold(.2f, -.5f, .72f, .7f, .07f)
     }
 }
 

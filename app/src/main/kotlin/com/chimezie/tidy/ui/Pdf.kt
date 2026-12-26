@@ -31,7 +31,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -138,8 +137,11 @@ fun PdfView(path: String, openElsewhere: () -> Unit) {
             LazyColumn(Modifier.width(screen * zoom).fillMaxHeight(), list, PaddingValues(10.dp, 4.dp, 10.dp, 80.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(doc.count) { i ->
                     val width = sharp.coerceIn(1, 2400)
-                    val shape by produceState(.707f, i) { value = withContext(Dispatchers.IO) { runCatching { doc.ratio(i) }.getOrDefault(.707f) } }
-                    val picture by produceState<ImageBitmap?>(null, i, width) { value = withContext(Dispatchers.IO) { runCatching { doc.draw(i, width) }.getOrNull() } ?: value }
+                    var shape by remember(doc, i) { mutableFloatStateOf(.707f) }
+                    LaunchedEffect(doc, i) { shape = withContext(Dispatchers.IO) { runCatching { doc.ratio(i) }.getOrDefault(.707f) } }
+                    var picture by remember(doc, i) { mutableStateOf<ImageBitmap?>(null) }
+                    // The blurrier picture stays until the sharper one is ready.
+                    LaunchedEffect(doc, i, width) { withContext(Dispatchers.IO) { runCatching { doc.draw(i, width) }.getOrNull() }?.let { picture = it } }
                     Box(Modifier.fillMaxWidth().aspectRatio(shape).clip(RoundedCornerShape(10.dp)).background(Color.White).semantics { contentDescription = "Page ${i + 1}" }) {
                         picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
                     }
