@@ -335,8 +335,8 @@ fun Preview(ui: Ui, on: Do) {
 }
 
 @Composable
-private fun Targets(s: SortUi, full: Boolean, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-    for (g in s.into.take(5)) Column(Modifier.width(66.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Targets(s: SortUi, full: Boolean, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), Arrangement.Center) {
+    for (g in s.into.take(5)) Column(Modifier.width(70.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Folder(g.look.color, 6.2.dp, if (full || g.open) g.look.papers else emptyList()); T(g.look.name, Modifier.padding(top = 8.dp), 14.sp, 500, align = TextAlign.Center); T("${g.count}", size = 14.sp, color = c.mute, mono = true)
     }
 }
@@ -353,7 +353,7 @@ fun Sorting(ui: Ui, on: Do, freeze: Float? = null) {
         Folder(s.look.color, 18.dp, s.look.papers.take(2), Modifier.align(Alignment.TopCenter).offset(y = mid), s.look.icon, open = true)
         val into = s.into.take(5)
         val clock = if (freeze == null) rememberInfiniteTransition(label = "fly").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "fly") else remember { mutableStateOf(freeze) }
-        val across = with(LocalDensity.current) { 74.dp.toPx() }; val down = with(LocalDensity.current) { (low - mid - 10.dp).toPx() }; val hop = with(LocalDensity.current) { 70.dp.toPx() }
+        val across = with(LocalDensity.current) { 70.dp.toPx() }; val down = with(LocalDensity.current) { (low - mid - 10.dp).toPx() }; val hop = with(LocalDensity.current) { 70.dp.toPx() }
         if (into.isNotEmpty()) repeat(5) { i ->
             val g = i % into.size
             Box(Modifier.align(Alignment.TopCenter).offset(y = mid + 10.dp).graphicsLayer {
