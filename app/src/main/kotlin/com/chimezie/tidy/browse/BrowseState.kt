@@ -8,7 +8,6 @@ import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.browse.Op
 import com.chimezie.tidy.core.browse.Request
 import com.chimezie.tidy.core.browse.SortBy
-import com.chimezie.tidy.core.browse.Split
 import com.chimezie.tidy.ui.Toast
 
 enum class ViewMode(val label: String) { LIST("List"), DETAILS("Details"), GRID("Grid"), LARGE("Large") }
@@ -84,15 +83,11 @@ data class BrowseUi(
     val viewers: List<Viewer> = emptyList(),
     /** The tabs sit under the files instead of above them. */
     val tabsBottom: Boolean = false,
-    /** The two tabs on screen together, or null when there is only one. */
-    val split: Split? = null,
     /** Files another app lent, which vanish unless they are saved. */
     val lent: Set<String> = emptySet(),
 ) {
     val viewer: Viewer? get() = viewers.lastOrNull()
     val pane: Pane? get() = panes.getOrNull(at)
-    /** The half not being used, when the screen is split. */
-    val across: Pane? get() = split?.let { s -> pane?.let { p -> panes.firstOrNull { it.id == s.other(p.id) } } }
     /** The picked rows in the current tab, in the order shown. */
     val picked: List<Entry> get() = pane?.rows.orEmpty().filter { it.path in selected }
 }
@@ -148,14 +143,6 @@ interface BrowseDo {
     fun packAs(kind: Packing) {}
     fun packGo() {}
     fun tabsBottom(on: Boolean) {}
-    /** Shows the current tab with tab [i], or with its neighbour. */
-    fun splitWith(i: Int? = null) {}
-    /** Back to one folder, the one in tab [keep]. */
-    fun unsplit(keep: Int) {}
-    /** Opens a folder in the half not being used, keeping what is marked in the other. */
-    fun openAcross(path: String) {}
-    /** Copies or moves what is marked to the other half. */
-    fun sendAcross(op: Op) {}
     /** Picks a folder for shared files. */
     fun keep(paths: List<String>) {}
     /** Puts shared files in Downloads. */

@@ -43,6 +43,9 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
     /** With the phone's text size turned up, screens still draw; words may take another line but the picture is kept to look at. */
     @Test @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f) fun drawsLargeText() { if (!dark) draw("large", strict = false) }
 
+    /** Sharing the phone with another app leaves about half the height. */
+    @Test @Config(qualifiers = "w360dp-h370dp-xhdpi") fun drawsInSplitScreen() { if (dark) draw("half", strict = false) }
+
     private fun draw(kind: String, strict: Boolean = true) {
         val ui = Sample.screens.getValue(name).copy(header = Sample.lights[name] ?: "NONE", theme = if (dark) Theme.DARK else Theme.LIGHT)
         // The sorting screen never comes to rest, so it is held at one moment.

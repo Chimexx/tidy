@@ -81,15 +81,6 @@ class BrowseFlowTest {
         m.extract(); until("unpacked") { has("Download/Bundle/a.pdf") && has("Download/Bundle/b.jpg") }
     }
 
-    @Test fun copiesAcrossASplitScreen() {
-        start(); open("Download"); m.splitWith(); until("split") { ui.split != null && ui.across?.rows != null }
-        assertEquals("${root.path}/Download", ui.pane!!.path)
-        m.hold(row("a.pdf")); m.openAcross("${root.path}/VidMate"); until("across") { ui.across!!.path.endsWith("VidMate") }
-        assertEquals(1, ui.selected.size)
-        m.sendAcross(Op.COPY); until("copied") { has("VidMate/a.pdf") && ui.selected.isEmpty() && ui.across!!.rows!!.any { it.name == "a.pdf" } }
-        m.unsplit(ui.across!!.id); assertNull(ui.split); assertTrue(ui.pane!!.path.endsWith("VidMate"))
-    }
-
     @Test fun savesWhatAnotherAppShares() {
         start(); open("VidMate")
         val evil = Arrivals.safe("../../Download/a.pdf"); assertEquals("a.pdf", evil); assertEquals("Shared file", Arrivals.safe(".."))
