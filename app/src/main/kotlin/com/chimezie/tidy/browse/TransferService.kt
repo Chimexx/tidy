@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import com.chimezie.tidy.MainActivity
@@ -112,7 +113,8 @@ object Notices {
 
     fun moving(c: Context, m: Moving?): Notification {
         val b = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_status).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(c, m?.intoPath, MOVING))
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        // Newer Android waits a few seconds before showing a service's notification unless told not to.
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         if (m == null) return b.setContentTitle("Finishing").build()
         return b.setContentTitle(Labels.headline(m)).setContentText(Labels.progress(m)).setProgress(1000, (m.part * 1000).toInt(), m.total == 0L)
             .addAction(if (m.paused) action(c, "Resume", TransferService.RESUME) else action(c, "Pause", TransferService.PAUSE))
