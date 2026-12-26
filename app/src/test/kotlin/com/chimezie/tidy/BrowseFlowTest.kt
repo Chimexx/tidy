@@ -4,7 +4,6 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.chimezie.tidy.browse.BrowseModel
-import com.chimezie.tidy.browse.Category
 import com.chimezie.tidy.browse.Naming
 import com.chimezie.tidy.browse.Category
 import com.chimezie.tidy.browse.Sheet
