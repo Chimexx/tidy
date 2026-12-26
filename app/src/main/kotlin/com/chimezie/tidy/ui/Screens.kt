@@ -406,7 +406,7 @@ fun SessionPage(ui: Ui, on: Do) {
             @Composable fun dir(p: String) = where(p.substringBeforeLast('/', ""))
             Row3(pad = 11.dp) {
                 Thumb(FileItem(if (e.undone || e.act == Act.COPY) e.from else e.to, 0, 0), Modifier.size(40.dp, 48.dp))
-                Words2(e.name, when { e.undone -> "Back in ${dir(e.from)}"; e.act == Act.TRASH -> "${dir(e.from)} to Trash"; e.act == Act.RENAME -> "Now ${e.to.substringAfterLast('/')}"; e.act == Act.COPY -> "Copied to ${dir(e.to)}"; else -> "${dir(e.from)} to ${dir(e.to)}" }, weight = 500)
+                Words2(e.name, when { e.undone -> "Back in ${dir(e.from)}"; e.act == Act.TRASH -> "${dir(e.from)} to Trash"; e.act == Act.RENAME -> "Now ${e.to.substringAfterLast('/')}"; e.act == Act.COPY -> "Copied to ${dir(e.to)}"; else -> "${dir(e.from)} to ${dir(e.to)}" })
                 Round(if (e.undone) Ic.CHECK else Ic.UNDO, if (e.undone) "Move again: ${e.name}" else "Put back: ${e.name}", 44.dp, 20.dp) { on.undoEntry(i) }
             }
         }

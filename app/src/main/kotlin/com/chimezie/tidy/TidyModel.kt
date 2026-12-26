@@ -301,7 +301,10 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     }
 
     override fun toggleGroup(name: String) = set { u -> if (u.screen == Screen.GENRES) u.copy(genres = u.genres.map { if (it.look.id == name) it.copy(on = !it.on) else it }) else u.copy(groups = u.groups.map { if (it.look.id == name) it.copy(on = !it.on) else it }) }
-    override fun expand(name: String) = set { u -> fun f(l: List<GroupUi>) = l.map { it.copy(open = it.look.id == name && !it.open) }; if (u.screen == Screen.GENRES) u.copy(genres = f(u.genres)) else u.copy(groups = f(u.groups)) }
+    override fun expand(name: String) {
+        fun flip(l: List<GroupUi>) = l.map { it.copy(open = it.look.id == name && !it.open) }
+        set { u -> if (u.screen == Screen.GENRES) u.copy(genres = flip(u.genres)) else u.copy(groups = flip(u.groups)) }
+    }
 
     /** Changes where a group goes, now and from here on. */
     override fun retarget(id: String) {
