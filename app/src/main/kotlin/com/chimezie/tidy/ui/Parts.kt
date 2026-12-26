@@ -165,7 +165,9 @@ fun PageHead(title: String, back: () -> Unit, modifier: Modifier = Modifier, rig
 @Composable
 fun Page(
     back: () -> Unit, title: String, sub: String?, action: String? = null, enabled: Boolean = true, onAction: () -> Unit = {},
-    right: @Composable () -> Unit = {}, second: Pair<String, () -> Unit>? = null, body: LazyListScope.() -> Unit,
+    right: @Composable () -> Unit = {}, second: Pair<String, () -> Unit>? = null,
+    /** Shown in place of the action while it is being done. */
+    busy: com.chimezie.tidy.browse.Moving? = null, onCancel: () -> Unit = {}, body: LazyListScope.() -> Unit,
 ) {
     val b = rememberBackdrop()
     Box(Modifier.fillMaxSize().imePadding()) {
@@ -176,7 +178,8 @@ fun Page(
                 body()
             }
         }
-        if (action != null) BottomGlass(b) { if (second == null) Floating(action, enabled, onAction) else Row(Modifier.glass(b, 36.dp).padding(8.dp), Arrangement.spacedBy(8.dp)) { Soft(second.first, Modifier.weight(1f), 58.dp, second.second); Main(action, Modifier.weight(1.8f), enabled, onAction) } }
+        if (busy != null) BottomGlass(b) { ProgressCard(b, busy, Modifier, onCancel) }
+        else if (action != null) BottomGlass(b) { if (second == null) Floating(action, enabled, onAction) else Row(Modifier.glass(b, 36.dp).padding(8.dp), Arrangement.spacedBy(8.dp)) { Soft(second.first, Modifier.weight(1f), 58.dp, second.second); Main(action, Modifier.weight(1.8f), enabled, onAction) } }
     }
 }
 

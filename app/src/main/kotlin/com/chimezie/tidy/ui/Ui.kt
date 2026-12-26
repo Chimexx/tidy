@@ -94,7 +94,9 @@ data class Ui(
     val sessions: List<Session> = emptyList(), val session: Session? = null,
     val genres: List<GroupUi> = emptyList(), val genreNote: String = "", val artists: List<ArtistUi> = emptyList(),
     val memes: List<MemeUi> = emptyList(), val maybe: List<MemeUi> = emptyList(), val maybeTab: Boolean = false,
-    val query: String = "", val narrow: Narrow = Narrow(), val hits: List<FileItem> = emptyList(),
+    val query: String = "", /** Emptying Trash, when it takes a while. */
+    val emptying: com.chimezie.tidy.browse.Moving? = null,
+    val narrow: Narrow = Narrow(), val hits: List<FileItem> = emptyList(),
     /** Rises when the query is filled in by something other than typing. */
     val asked: Int = 0, val searches: List<String> = emptyList(), val finding: Boolean = false,
     val tidyAll: Boolean = true,
@@ -230,4 +232,5 @@ interface Do {
     fun pickDone() {}
     fun restore(t: Trashed) {}
     fun emptyTrash() {}
+    fun stopEmptying() {}
 }

@@ -35,6 +35,8 @@ data class Moving(
     val secondsLeft: Long?, val speed: Long, val paused: Boolean, val waiting: Int,
     /** Said instead of "Copying" or "Moving", for packing and unpacking. */
     val doing: String? = null,
+    /** Going to Trash, which can be cancelled but not paused. */
+    val deleting: Boolean = false,
 ) {
     val part: Float get() = if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
 }
@@ -85,6 +87,10 @@ data class BrowseUi(
     val tabsBottom: Boolean = false,
     /** Names are shown without website tags and dots. */
     val clean: Boolean = true,
+    /** A long delete, which runs beside any copy. */
+    val deleting: Moving? = null,
+    /** Progress is a small round button and not a card. */
+    val small: Boolean = false,
     /** Files another app lent, which vanish unless they are saved. */
     val lent: Set<String> = emptySet(),
 ) {
@@ -169,6 +175,9 @@ interface BrowseDo {
     fun pauseMoving() {}
     fun resumeMoving() {}
     fun cancelMoving() {}
+    fun cancelDeleting() {}
+    /** Shrinks the progress card to a round button, or opens it again. */
+    fun shrink(on: Boolean) {}
     fun undo() {}
     /** One step back inside the browser. False when there is nothing left to back out of. */
     fun back(): Boolean = false

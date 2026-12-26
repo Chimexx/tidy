@@ -1,5 +1,9 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.core.weigh
+import com.chimezie.tidy.core.browse.Op
+import com.chimezie.tidy.core.Watch
+import com.chimezie.tidy.browse.Moving
 import com.chimezie.tidy.core.Narrow
 import com.chimezie.tidy.core.Inside
 import android.util.Log
@@ -1084,9 +1088,25 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun restore(t: Trashed) { background { runCatching { e.lock.withLock { e.trash.restore(t) } }.onSuccess { f -> e.announce(listOf(f)); toast("Restored to ${placeName(f.parent.orEmpty())}") }.onFailure { toast("That couldn’t be restored") }; val l = e.trash.list(); set { it.copy(trash = l) }; refresh() } }
 
+    @Volatile private var stopEmptying = false
+    override fun stopEmptying() { stopEmptying = true }
+
     override fun emptyTrash() {
         val n = it.trash.size
-        confirmed = { background { e.lock.withLock { e.trash.empty() }; val l = e.trash.list(); set { it.copy(trash = l) }; toast("${files(n)} deleted") } }
+        confirmed = { background {
+            stopEmptying = false
+            val total = e.trash.list().sumOf { weigh(it.file) }; val label = files(n); var done = 0L; var told = now()
+            val watch = object : Watch {
+                override fun stopped() = stopEmptying
+                override fun wrote(bytes: Long) {
+                    done += bytes
+                    // Most of the time it's over before there is anything worth showing.
+                    if (now() - told > 400) { told = now(); set { it.copy(emptying = Moving(Op.MOVE, "$label for good", "", "", done, total, null, 0, false, 0, "Deleting", true)) } }
+                }
+            }
+            try { e.lock.withLock { e.trash.empty(watch) } } finally { val l = e.trash.list(); set { it.copy(trash = l, emptying = null) } }
+            toast(if (stopEmptying) "Stopped. ${files(it.trash.size)} still in Trash." else "$label deleted")
+        } }
         set { it.copy(sheet = Sheet.Confirm("Delete ${files(n)} for good?", "${if (n == 1) "It" else "They"} can’t be restored after this.", "Delete for good")) }
     }
 

@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     private val files: BrowseModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = BrowseModel(Engine.get(applicationContext), Queue.get(applicationContext), Drives(applicationContext)::all) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = BrowseModel(Engine.get(applicationContext), Queue.get(applicationContext), Drives(applicationContext)::all, bin = Queue.bin(applicationContext)) as T
         }
     }
     private var saving = ""

@@ -30,6 +30,8 @@ class TransferService : Service() {
     private var watching: Job? = null
     private var awake: PowerManager.WakeLock? = null
     private val queue by lazy { Queue.get(this) }
+    private val bin by lazy { Queue.bin(this) }
+    private val going get() = queue.moving.value ?: bin.moving.value
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,16 +39,16 @@ class TransferService : Service() {
         when (intent?.action) {
             PAUSE -> queue.pause()
             RESUME -> queue.resume()
-            CANCEL -> queue.cancel()
+            CANCEL -> if (queue.moving.value != null) queue.cancel() else bin.cancel()
         }
         Notices.channels(this)
-        startForeground(Notices.MOVING, Notices.moving(this, queue.moving.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        startForeground(Notices.MOVING, Notices.moving(this, going), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         if (awake == null) awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tidy:transfer").apply { setReferenceCounted(false) }
         watching?.cancel()
         watching = scope.launch {
             val manager = getSystemService(NotificationManager::class.java)
             while (true) {
-                val m = queue.moving.value ?: break
+                val m = going ?: break
                 // A paused copy doesn't need the processor.
                 if (m.paused) awake?.let { if (it.isHeld) it.release() } else awake?.acquire(60_000)
                 manager.notify(Notices.MOVING, Notices.moving(this@TransferService, m))
@@ -64,7 +66,7 @@ class TransferService : Service() {
     }
 
     /** Android 15 allows this kind of work a few hours a day. The queue waits until Tidy is opened again. */
-    override fun onTimeout(startId: Int, fgsType: Int) { queue.pause(); watching?.cancel(); end() }
+    override fun onTimeout(startId: Int, fgsType: Int) { queue.pause(); bin.pause(); watching?.cancel(); end() }
 
     override fun onDestroy() { scope.cancel(); awake?.let { if (it.isHeld) it.release() }; super.onDestroy() }
 
@@ -75,21 +77,23 @@ class TransferService : Service() {
     }
 }
 
-/** The one queue the app has. */
+/** The app's two lines of work: copies and moves in one, deletes in the other, so a delete never waits for a long copy. */
 object Queue {
     @Volatile private var one: Transfers? = null
+    @Volatile private var two: Transfers? = null
 
-    fun get(context: Context): Transfers = one ?: synchronized(this) {
-        one ?: run {
-            val c = context.applicationContext
-            val e = Engine.get(c)
-            Transfers(
-                e.transfer,
-                // Android refuses this from the background. The copy still runs while the app is alive.
-                started = { runCatching { c.startForegroundService(Intent(c, TransferService::class.java)) } },
-                finished = { f -> e.announce(f.outcome.touched); Notices.finished(c, f) },
-            ).also { one = it }
-        }
+    fun get(context: Context): Transfers = one ?: synchronized(this) { one ?: make(context).also { one = it } }
+    fun bin(context: Context): Transfers = two ?: synchronized(this) { two ?: make(context).also { two = it } }
+
+    private fun make(context: Context): Transfers {
+        val c = context.applicationContext
+        val e = Engine.get(c)
+        return Transfers(
+            e.transfer,
+            // Android refuses this from the background. The copy still runs while the app is alive.
+            started = { runCatching { c.startForegroundService(Intent(c, TransferService::class.java)) } },
+            finished = { f -> e.announce(f.outcome.touched); if (!f.quick) Notices.finished(c, f) },
+        )
     }
 }
 
@@ -100,7 +104,7 @@ object Notices {
     /** The extra that asks the app to open a folder. */
     const val OPEN = "open"
 
-    fun channels(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Copying and moving", NotificationManager.IMPORTANCE_LOW))
+    fun channels(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Copying, moving and deleting", NotificationManager.IMPORTANCE_LOW))
 
     private fun open(c: Context, path: String?, code: Int): PendingIntent = PendingIntent.getActivity(
         c, code, Intent(c, MainActivity::class.java).putExtra(OPEN, path).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -117,7 +121,7 @@ object Notices {
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         if (m == null) return b.setContentTitle("Finishing").build()
         return b.setContentTitle(Labels.headline(m)).setContentText(Labels.progress(m)).setProgress(1000, (m.part * 1000).toInt(), m.total == 0L)
-            .addAction(if (m.paused) action(c, "Resume", TransferService.RESUME) else action(c, "Pause", TransferService.PAUSE))
+            .apply { if (!m.deleting) addAction(if (m.paused) action(c, "Resume", TransferService.RESUME) else action(c, "Pause", TransferService.PAUSE)) }
             .addAction(action(c, "Cancel", TransferService.CANCEL)).build()
     }
 

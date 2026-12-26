@@ -20,6 +20,7 @@ import com.chimezie.tidy.core.browse.FileOps
 import com.chimezie.tidy.core.browse.Listing
 import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.browse.Op
+import com.chimezie.tidy.core.browse.Outcome
 import com.chimezie.tidy.core.browse.Paths
 import com.chimezie.tidy.core.browse.Rail
 import com.chimezie.tidy.core.browse.Request
@@ -60,6 +61,8 @@ sealed interface BrowseAsk {
 class BrowseModel(
     private val e: Engine, private val queue: Transfers, private val drives: () -> List<Volume>,
     private val io: CoroutineDispatcher = Dispatchers.IO, private val now: () -> Long = System::currentTimeMillis,
+    /** Where deletes run, apart from copies. */
+    private val bin: Transfers = queue,
 ) : ViewModel(), BrowseDo {
     private val root = e.root.path
     private var tabs = if (e.store.reopen) Tabs.read(e.store.tabs, root, ::there) else Tabs.of(root)
@@ -81,8 +84,12 @@ class BrowseModel(
     init {
         set { it.copy(rail = Rail.read(e.store.rail), tabsBottom = e.store.tabsBottom, clean = e.store.clean) }
         show()
-        viewModelScope.launch { queue.moving.collect { m -> set { u -> u.copy(moving = m) } } }
+        viewModelScope.launch { queue.moving.collect { m -> set { u -> u.copy(moving = m, small = u.small && (m != null || u.deleting != null)) } } }
         viewModelScope.launch { queue.done.collect(::finished) }
+        if (bin !== queue) {
+            viewModelScope.launch { bin.moving.collect { m -> set { u -> u.copy(deleting = m, small = u.small && (m != null || u.moving != null)) } } }
+            viewModelScope.launch { bin.done.collect(::finished) }
+        }
     }
 
     private fun there(path: String) = path.startsWith(KIND) || File(path).isDirectory
@@ -148,7 +155,12 @@ class BrowseModel(
         if (!e.access) return
         val (_, sort) = how(path)
         val rows = if (path.startsWith(KIND)) Listing.order(ofKind(Category.of(path)), sort) else Listing.read(File(path), it.hidden, sort)
-        set { u -> u.copy(panes = u.panes.map { p -> if (p.id == id && p.path == path) p.copy(rows = rows.orEmpty(), closed = rows == null) else p }) }
+        // The same list is kept when nothing has changed, so its rows aren't drawn again.
+        set { u ->
+            val old = u.panes.firstOrNull { it.id == id && it.path == path }
+            if (old == null || (old.rows == rows.orEmpty() && old.closed == (rows == null))) u
+            else u.copy(panes = u.panes.map { p -> if (p.id == id && p.path == path) p.copy(rows = rows.orEmpty(), closed = rows == null) else p })
+        }
     }
 
     private fun everything(): List<Entry> {
@@ -160,7 +172,7 @@ class BrowseModel(
 
     private fun ofKind(c: Category) = everything().filter { Kind.of(it.name) in c.kinds }
 
-    private fun watch(path: String) {
+    @Synchronized private fun watch(path: String) {
         if (watched == path) return
         watcher?.stopWatching()
         watched = path
@@ -201,7 +213,21 @@ class BrowseModel(
     override fun openHere(path: String) { tabsTo(tabs.go(path)) }
     override fun openTab(path: String) { tabsTo(tabs.open(path)); set { it.copy(overview = false) } }
     override fun newTab() = openTab(root)
-    override fun showTab(i: Int) { if (i != tabs.at) tabsTo(tabs.select(i)); set { it.copy(overview = false) } }
+
+    /** Only brings another tab forward. Its files are already there, so it shows at once and is checked again afterwards. */
+    override fun showTab(i: Int) {
+        if (i == tabs.at) return set { it.copy(overview = false) }
+        tabs = tabs.select(i)
+        set { it.copy(at = tabs.at, selected = emptySet(), sheet = null, viewers = emptyList(), overview = false) }
+        val front = tabs.current
+        loading?.cancel()
+        loading = work {
+            e.store.tabs = tabs.save()
+            watch(front.path)
+            for (t in listOf(front) + tabs.list.filter { t -> t != front && it.panes.any { p -> p.id == t.id && p.rows == null } }) read(t.id, t.path)
+        }
+    }
+
     override fun closeTab(i: Int) { tabsTo(tabs.close(i, root)) }
     override fun closeAllTabs() { tabsTo(tabs.closeAll(root)); set { it.copy(overview = false) } }
     override fun closeOtherTabs(i: Int) { tabsTo(tabs.closeOthers(i)); set { it.copy(overview = false) } }
@@ -321,6 +347,7 @@ class BrowseModel(
 
     private fun finished(f: Finished) {
         val o = f.outcome
+        if (f.deleting) return deleted(f)
         kinds = null
         val arrived = o.made.map { it.second.path }.toSet()
         set { it.copy(arrived = arrived) }
@@ -330,6 +357,19 @@ class BrowseModel(
         val (title, text) = Notices.summary(f) ?: run { if (o.session != null) toast("Stopped. ${Labels.count(o.made.size, "item")} done first.", undoing(o.session!!)); return }
         val done = o.end == com.chimezie.tidy.core.browse.End.DONE && o.failed.isEmpty()
         toast(if (done) "$title to ${f.into}" else "$title. $text", o.session?.let(::undoing))
+    }
+
+    private fun deleted(f: Finished) {
+        val o = f.outcome
+        kinds = null
+        show(); home()
+        val gone = Labels.count(o.made.size, "item")
+        toast(when {
+            o.end == com.chimezie.tidy.core.browse.End.FULL -> "Trash is on the phone, which has no room for this"
+            o.end == com.chimezie.tidy.core.browse.End.STOPPED -> if (o.made.isEmpty()) "Nothing deleted" else "Stopped. $gone moved to Trash."
+            o.failed.isNotEmpty() -> "${Labels.count(o.failed.size, "item")} couldn’t be deleted"
+            else -> "Moved to Trash"
+        }, o.session?.takeIf { o.made.isNotEmpty() }?.let(::undoing))
     }
 
     private fun undoing(session: Long): () -> Unit = {
@@ -353,11 +393,12 @@ class BrowseModel(
         if (paths.isEmpty() || refused(paths)) return
         val label = Labels.of(paths)
         set { it.copy(selected = emptySet(), sheet = null) }
-        work {
-            val r = locked { e.sorter.trash(paths.map(::File), "${label.replaceFirstChar(Char::uppercase)} deleted", "files") }
-            changed(r.touched)
-            toast(if (r.failed.isEmpty()) "Moved to Trash" else "${Labels.count(r.failed.size, "item")} couldn’t be deleted", undoing(r.session))
+        val files = paths.map(::File)
+        val task = Task("Deleting", "deleted", { files.sumOf(::weigh) }, deleting = true) { watch ->
+            val r = locked { e.sorter.trash(files, "${label.replaceFirstChar(Char::uppercase)} deleted", "files", watch = watch) }
+            Outcome(r.session, r.touched.map { it to it }, r.failed, com.chimezie.tidy.core.browse.End.valueOf(r.end.name), r.touched)
         }
+        bin.add(Request(Op.MOVE, paths, paths[0].substringBeforeLast('/')), OnClash.KEEP_BOTH, label, "Trash", task)
     }
 
     private fun <R> locked(block: () -> R): R { e.lock.lock(); try { return block() } finally { e.lock.unlock() } }
@@ -757,6 +798,8 @@ class BrowseModel(
     override fun pauseMoving() = queue.pause()
     override fun resumeMoving() = queue.resume()
     override fun cancelMoving() = queue.cancel()
+    override fun cancelDeleting() = bin.cancel()
+    override fun shrink(on: Boolean) = set { it.copy(small = on) }
 
     fun toast(text: String, back: (() -> Unit)? = null) {
         undo = back

@@ -1,5 +1,10 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import com.chimezie.tidy.core.Shown
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawWithContent
@@ -102,21 +107,26 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
     if (ui.overview) { Overview(ui, on); return }
     val b = rememberBackdrop()
     val selecting = ui.selected.isNotEmpty()
-    val busy = ui.moving != null || toast != null
+    val pager = rememberPagerState(ui.at) { ui.panes.size }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
-            if (!ui.tabsBottom) TabStrip(ui, on, Modifier.blendUp().statusBarsPadding().padding(top = 2.dp))
+            if (!ui.tabsBottom) TabStrip(ui, on, pager, Modifier.blendUp().statusBarsPadding().padding(top = 2.dp))
             Box(Modifier.fillMaxWidth().headerArt().then(if (ui.tabsBottom) Modifier.statusBarsPadding() else Modifier)) { ui.pane?.let { PaneHead(it, ui, on, app) } }
             Row(Modifier.weight(1f)) {
-                val under = (if (ui.clip != null) 176.dp else if (ui.moving != null) 116.dp else 8.dp) + if (ui.tabsBottom) TabsHeight else 0.dp
+                val under = (if (ui.clip != null) 176.dp else (ui.cards * 108 + 8).dp) + if (ui.tabsBottom) TabsHeight else 0.dp
                 val bar: @Composable () -> Unit = { Box(Modifier.navigationBarsPadding().padding(horizontal = 6.dp)) { SideRail(ui, on, app, under) } }
                 if (ui.rail.on && !ui.rail.right) bar()
-                Panes(ui, on, Modifier.weight(1f).fillMaxHeight())
+                Panes(ui, on, pager, Modifier.weight(1f).fillMaxHeight())
                 if (ui.rail.on && ui.rail.right) bar()
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.End) {
-            ui.moving?.let { MovingCard(b, it, on, Modifier.padding(horizontal = 16.dp)) }
+            // On the side away from the side bar, so neither covers the other.
+            if (ui.small) ProgressDots(b, listOfNotNull(ui.deleting, ui.moving), ui.rail.on && ui.rail.right) { on.shrink(false) }
+            else {
+                ui.deleting?.let { ProgressCard(b, it, Modifier.padding(horizontal = 16.dp), on::cancelDeleting, shrink = { on.shrink(true) }) }
+                ui.moving?.let { ProgressCard(b, it, Modifier.padding(horizontal = 16.dp), on::cancelMoving, on::resumeMoving, { on.shrink(true) }) }
+            }
             toast?.let { t -> ToastBar(b, t, { if (ui.toast != null) on.undo() else app.undoToast() }, Modifier.padding(horizontal = 16.dp)) }
             when {
                 // The bar at the bottom is only needed when the side bar can't do the same.
@@ -124,7 +134,7 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
                 ui.clip != null && !selecting -> Clipboard(b, ui, on)
                 !ui.tabsBottom -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
             }
-            if (ui.tabsBottom) TabStrip(ui, on, Modifier.glass(b, 0.dp, shadow = false, edge = false).blendDown().navigationBarsPadding().padding(bottom = 2.dp))
+            if (ui.tabsBottom) TabStrip(ui, on, pager, Modifier.glass(b, 0.dp, shadow = false, edge = false).blendDown().navigationBarsPadding().padding(bottom = 2.dp))
         }
     }
 }
@@ -174,10 +184,12 @@ private fun Modifier.blendDown(): Modifier {
 /** Columns side by side, each in its own colour: a solid bar by the files and a light wash behind the name. A tab is held for its menu; the open one also shows it when tapped. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
+private fun TabStrip(ui: BrowseUi, on: BrowseDo, pager: PagerState, modifier: Modifier) {
     val menus = LocalMenu.current
     val strip = rememberLazyListState()
-    LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
+    // Follows the finger: the name lights up as its page comes in, and doesn't wait for the page to land.
+    val front by remember(pager) { derivedStateOf { pager.targetPage } }
+    LaunchedEffect(front, ui.panes.size) { if (front in ui.panes.indices) strip.animateScrollToItem(maxOf(0, front - 1)) }
     val below = ui.tabsBottom; val ink = c.ink; val line = c.line
     Row(modifier.fillMaxWidth().height(TabHeight), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(
@@ -190,14 +202,15 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
             }, strip,
         ) {
             itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
-                val here = i == ui.at
+                val here = i == front
                 val hue = TabHues[p.id * 7 % TabHues.size]
-                val lit by animateFloatAsState(if (here) 1f else 0f, tween(200), label = "tab")
                 Row(
                     Modifier.animateItem().widthIn(min = 84.dp, max = 176.dp).fillMaxHeight()
                         .semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }
                         .drawBehind {
                             val w = size.width; val h = size.height
+                            // Read here, while drawing, so a swipe never rebuilds the strip.
+                            val lit = (1f - kotlin.math.abs(i - (pager.currentPage + pager.currentPageOffsetFraction))).coerceIn(0f, 1f)
                             // Both the light and the dividers are strongest by the files and gone at the outer edge.
                             fun out(color: Color) = Brush.verticalGradient(if (below) listOf(color, color.copy(alpha = 0f)) else listOf(color.copy(alpha = 0f), color))
                             drawRect(out(hue.copy(alpha = .2f + .3f * lit)))
@@ -217,6 +230,9 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
         Box(Modifier.width(52.dp).fillMaxHeight().semantics { contentDescription = "New tab" }.combinedClickable(onLongClickLabel = "Open a path", onLongClick = on::openPath, onClick = on::newTab), Alignment.Center) { Icon(Ic.PLUS, 20.dp) }
     }
 }
+
+/** Progress cards on screen. */
+private val BrowseUi.cards get() = if (small) 0 else listOfNotNull(moving, deleting).size
 
 private val TabHeight = 50.dp
 
@@ -261,19 +277,21 @@ private fun RowScope.SelectionHead(p: Pane, ui: BrowseUi, on: BrowseDo) {
 }
 
 @Composable
-private fun Panes(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
+private fun Panes(ui: BrowseUi, on: BrowseDo, pager: PagerState, modifier: Modifier) {
     val count = ui.panes.size
-    val pager = rememberPagerState(ui.at) { count }
     val now by rememberUpdatedState(ui.at)
     val dragged = remember { mutableStateOf(false) }
     LaunchedEffect(pager) { pager.interactionSource.interactions.collect { if (it is DragInteraction.Start) dragged.value = true } }
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { if (dragged.value) { dragged.value = false; if (it != now) on.showTab(it) } } }
     // Only neighbours slide. Jumping further would flash every tab in between.
     LaunchedEffect(ui.at, count) {
-        if (ui.at in 0 until count && pager.currentPage != ui.at) if (kotlin.math.abs(pager.currentPage - ui.at) == 1) pager.animateScrollToPage(ui.at) else pager.scrollToPage(ui.at)
+        if (ui.at in 0 until count && pager.targetPage != ui.at) if (kotlin.math.abs(pager.currentPage - ui.at) == 1) pager.animateScrollToPage(ui.at, animationSpec = tween(240, easing = FastOutSlowInEasing)) else pager.scrollToPage(ui.at)
     }
-    HorizontalPager(pager, modifier.fillMaxWidth(), beyondViewportPageCount = 1, userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
-        ui.panes.getOrNull(i)?.let { PaneView(it, ui, on) }
+    // A short flick is enough, and the page lands quickly.
+    val fling = PagerDefaults.flingBehavior(pager, snapAnimationSpec = spring(Spring.DampingRatioNoBouncy, 900f), snapPositionalThreshold = .25f)
+    // Nearby tabs are kept ready, so nothing has to be built in the middle of a swipe.
+    HorizontalPager(pager, modifier.fillMaxWidth(), beyondViewportPageCount = 2, flingBehavior = fling, userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
+        ui.panes.getOrNull(i)?.let { Box(Modifier.fillMaxSize().graphicsLayer {}) { PaneView(it, ui, on) } }
     }
 }
 
@@ -303,7 +321,7 @@ private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
     Column(Modifier.fillMaxSize()) {
         val rows = p.rows
         val shown = remember(rows, ui.clean) { if (ui.clean) Shown.of(rows.orEmpty().filter { !it.folder }.map { it.name }) else emptyMap() }
-        val bottom = PaddingValues(bottom = (if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp) + if (ui.tabsBottom) TabsHeight else 0.dp)
+        val bottom = PaddingValues(bottom = (if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty()) 130.dp else 48.dp + (ui.cards * 100).dp + if (ui.small) 52.dp else 0.dp) + if (ui.tabsBottom) TabsHeight else 0.dp)
         when {
             rows == null -> Note("Looking…", "")
             p.closed -> Note("Android keeps this folder closed", "Apps can’t show what’s inside it.")
@@ -417,24 +435,6 @@ private fun Clipboard(b: Backdrop, ui: BrowseUi, on: BrowseDo) {
             Box(Modifier.weight(1f).height(46.dp).tap(onClick = on::paste).background(c.accent, RoundedCornerShape(16.dp)), Alignment.Center) { T("${if (clip.shared) "Save" else if (clip.op == Op.COPY) "Copy" else "Move"} ${if (clip.shared && clip.paths.size == 1) "" else "${clip.paths.size} "}here", size = 15.5.sp, weight = 600, color = c.onAccent) }
         }
     }
-}
-
-@Composable
-private fun MovingCard(b: Backdrop, m: Moving, on: BrowseDo, modifier: Modifier) = Column(modifier.fillMaxWidth().glass(b, 22.dp).padding(18.dp, 12.dp, 8.dp, 14.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            T("${m.doing ?: if (m.op == Op.COPY) "Copying" else "Moving"} ${m.label} to ${m.into}", size = 15.sp, weight = 500)
-            T(if (m.paused) "Paused at ${(m.part * 100).toInt()}%" else listOfNotNull("${(m.part * 100).toInt()}%", m.secondsLeft?.let(Labels::time)).joinToString(", "), size = 13.sp, color = c.mute)
-        }
-        if (m.paused) Box(Modifier.height(44.dp).tap(onClick = on::resumeMoving).padding(horizontal = 8.dp), Alignment.Center) { T("Resume", size = 14.sp, weight = 600, color = c.accent) }
-        Box(Modifier.height(44.dp).tap(onClick = on::cancelMoving).padding(horizontal = 10.dp), Alignment.Center) { T("Cancel", size = 14.sp, weight = 600, color = c.accent) }
-    }
-    val part by animateFloatAsState(m.part, label = "progress")
-    val track = c.ink.copy(alpha = .12f); val fill = c.accent
-    Box(Modifier.padding(top = 8.dp, end = 10.dp).fillMaxWidth().height(5.dp).drawBehind {
-        val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-        drawRoundRect(track, cornerRadius = r); drawRoundRect(fill, size = Size(size.width * part, size.height), cornerRadius = r)
-    })
 }
 
 /** Every open tab as a card. */

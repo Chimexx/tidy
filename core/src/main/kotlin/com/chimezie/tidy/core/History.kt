@@ -102,13 +102,13 @@ data class Trashed(val file: File, val from: String, val at: Long) {
 
 /** Deleted files wait in a hidden folder. Each has a small note beside it saying where it came from. */
 class Trash(private val dir: File, private val mover: Mover) {
-    fun put(f: File, now: Long): File {
+    fun put(f: File, now: Long, watch: Watch = Watch.None): File {
         dir.mkdirs()
         File(dir, ".nomedia").apply { if (!exists()) runCatching { createNewFile() } }
         val from = f.path
         val name = Names.free("$now-${f.name}".take(200)) { File(dir, it).exists() || note(File(dir, it)).exists() }
         note(File(dir, name)).writeText(Line.of(from, now))
-        return try { mover.move(f, dir, name) } catch (e: IOException) { note(File(dir, name)).delete(); throw e }
+        return try { mover.move(f, dir, name, watch) } catch (e: IOException) { note(File(dir, name)).delete(); throw e }
     }
 
     fun list(): List<Trashed> = dir.listFiles().orEmpty().filter { !it.name.startsWith(".") && !it.name.endsWith(NOTE) }.mapNotNull { f ->
@@ -120,7 +120,22 @@ class Trash(private val dir: File, private val mover: Mover) {
     fun restore(inTrash: File, toDir: File, name: String): File = mover.move(inTrash, toDir, name).also { note(inTrash).delete() }
 
     fun delete(t: Trashed) { if (t.file.deleteRecursively()) note(t.file).delete() }
-    fun empty() = list().forEach(::delete)
+
+    /** Deletes everything for good. Stopping keeps whatever hasn't gone yet, still able to be restored. */
+    fun empty(watch: Watch = Watch.None) {
+        for (t in list()) if (!gone(t.file, watch)) return else if (!t.file.exists()) note(t.file).delete()
+    }
+
+    /** False when it was stopped part way. */
+    private fun gone(f: File, watch: Watch): Boolean {
+        if (watch.stopped()) return false
+        val link = java.nio.file.Files.isSymbolicLink(f.toPath())
+        if (f.isDirectory && !link) for (inside in f.listFiles().orEmpty()) if (!gone(inside, watch)) return false
+        val size = if (link || f.isDirectory) 0L else f.length()
+        if (f.delete()) watch.wrote(size)
+        return true
+    }
+
     fun purge(now: Long) = list().filter { now - it.at >= DAYS * History.DAY }.forEach(::delete)
 
     private fun note(f: File) = File(f.path + NOTE)
@@ -161,13 +176,15 @@ class Sorter(private val mover: Mover, private val trash: Trash, val history: Hi
         return Result(id, done, failed, end, touched)
     }
 
-    fun trash(files: List<File>, title: String, source: String, into: Long? = null): Result {
+    fun trash(files: List<File>, title: String, source: String, into: Long? = null, watch: Watch = Watch.None): Result {
         val id = into ?: history.start(title, source, false, clock())
         val failed = ArrayList<String>(); val touched = ArrayList<File>()
+        var end = End.DONE
         for (f in files) try {
-            history.add(id, Act.TRASH, f, trash.put(f, clock())); touched += f
-        } catch (_: IOException) { failed += f.name }
-        return Result(id, touched.size, failed, End.DONE, touched)
+            if (watch.stopped()) throw Stopped()
+            history.add(id, Act.TRASH, f, trash.put(f, clock(), watch)); touched += f
+        } catch (_: Stopped) { end = End.STOPPED; break } catch (_: NoSpace) { end = End.FULL; break } catch (_: IOException) { failed += f.name }
+        return Result(id, touched.size, failed, end, touched)
     }
 
     /** Renames in place. Skipped, not numbered, when the new name is taken. */

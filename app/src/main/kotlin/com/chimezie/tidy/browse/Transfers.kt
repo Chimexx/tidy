@@ -15,10 +15,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class Finished(val request: Request, val label: String, val into: String, val outcome: Outcome, val done: String? = null)
+data class Finished(val request: Request, val label: String, val into: String, val outcome: Outcome, val done: String? = null,
+    val deleting: Boolean = false, /** Over before anyone was shown it. */ val quick: Boolean = false)
 
 /** Work other than copying that waits in the same line: [doing] and [done] are how it is said, such as "Packing" and "packed". */
-class Task(val doing: String, val done: String, val total: () -> Long, val run: (Watch) -> Outcome)
+class Task(
+    val doing: String, val done: String, val total: () -> Long,
+    /** Deleting is nearly always instant, so nothing is shown unless it goes on for a while. */
+    val deleting: Boolean = false, val run: (Watch) -> Outcome,
+)
 
 /**
  * The queue of copies and moves, one at a time and in order. It runs on its own thread so it carries on
@@ -38,6 +43,8 @@ class Transfers(
     private var working = false
     @Volatile private var paused = false
     @Volatile private var cancelled = false
+    /** The one running. */
+    private var now: Waiting? = null
 
     private val state = MutableStateFlow<Moving?>(null)
     val moving: StateFlow<Moving?> = state.asStateFlow()
@@ -47,10 +54,10 @@ class Transfers(
     fun add(request: Request, clash: OnClash, label: String, into: String, task: Task? = null) {
         val begin = synchronized(lock) {
             queue.addLast(Waiting(request, clash, label, into, task))
-            state.value = state.value?.copy(waiting = queue.size) ?: Moving(request.op, label, into, request.into, 0, 0, null, 0, false, 0, task?.doing)
+            state.value = state.value?.copy(waiting = queue.size) ?: if (task?.deleting == true) null else first(queue.last())
             (!working).also { working = true }
         }
-        started()
+        if (task?.deleting != true) started()
         if (begin) run(::work)
     }
 
@@ -66,6 +73,15 @@ class Transfers(
     /** Stops the one running. Anything waiting behind it still runs. */
     fun cancel() = synchronized(lock) { if (working) cancelled = true; paused = false; lock.notifyAll() }
 
+    private fun first(w: Waiting) = Moving(w.request.op, w.label, w.into, w.request.into, 0, 0, null, 0, false, 0, w.task?.doing, w.task?.deleting == true)
+
+    /** Shows [w] once it has gone on for [PATIENCE], if it is still going. */
+    private fun showLater(w: Waiting) = Thread({
+        Thread.sleep(PATIENCE)
+        val still = synchronized(lock) { (now === w && state.value == null).also { if (it) state.value = first(w) } }
+        if (still) started()
+    }, "tidy-patience").apply { isDaemon = true }.start()
+
     private fun work() {
         while (true) {
             val next = take() ?: return
@@ -77,17 +93,21 @@ class Transfers(
     private fun take(): Waiting? = synchronized(lock) {
         cancelled = false
         val next = queue.removeFirstOrNull()
+        now = next
         if (next == null) { working = false; paused = false; state.value = null }
         next
     }
 
     private fun move(w: Waiting) {
+        val hush = w.task?.deleting == true && state.value == null
+        if (hush) showLater(w)
         val total = w.task?.let { t -> runCatching(t.total).getOrDefault(0L) } ?: w.request.sources.sumOf { weigh(File(it)) }
         var done = 0L
         var told = 0L; var since = clock(); var sinceDone = 0L; var speed = 0L
         fun tell() {
             val left = if (speed > 0) (total - done) / speed else null
-            synchronized(lock) { state.value = Moving(w.request.op, w.label, w.into, w.request.into, done, total, left, speed, paused, queue.size, w.task?.doing) }
+            // Kept quiet until showLater() has decided it is worth showing.
+            synchronized(lock) { if (!hush || state.value != null) state.value = Moving(w.request.op, w.label, w.into, w.request.into, done, total, left, speed, paused, queue.size, w.task?.doing, w.task?.deleting == true) }
         }
         tell()
         val watch = object : Watch {
@@ -97,16 +117,18 @@ class Transfers(
             }
             override fun wrote(bytes: Long) {
                 done += bytes
-                val now = clock()
+                val time = clock()
                 // Speed is taken over about a second, so the figure doesn't jump about.
-                if (now - since >= 1000) { speed = (done - sinceDone) * 1000 / (now - since); since = now; sinceDone = done }
-                if (now - told >= 150) { told = now; tell() }
+                if (time - since >= 1000) { speed = (done - sinceDone) * 1000 / (time - since); since = time; sinceDone = done }
+                if (time - told >= 150) { told = time; tell() }
             }
         }
         val verb = if (w.request.op == Op.COPY) "copied" else "moved"
         val outcome = w.task?.run?.invoke(watch) ?: transfer.run(w.request, w.clash, "${w.label.replaceFirstChar { it.uppercase() }} $verb", watch)
-        val f = Finished(w.request, w.label, w.into, outcome, w.task?.done)
+        val f = Finished(w.request, w.label, w.into, outcome, w.task?.done, w.task?.deleting == true, hush && state.value == null)
         results.tryEmit(f)
         finished(f)
     }
+
+    private companion object { const val PATIENCE = 600L }
 }

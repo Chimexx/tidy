@@ -518,6 +518,6 @@ fun AutoPage(ui: Ui, on: Do) = Page(on::back, "Automatic sorting", "Files with n
 }
 
 @Composable
-fun TrashPage(ui: Ui, on: Do) = Page(on::back, if (ui.trash.isEmpty()) "Trash is empty" else "${files(ui.trash.size)} in Trash", "Deleted for good after 30 days.", if (ui.trash.isEmpty()) null else "Empty Trash", onAction = on::emptyTrash) {
+fun TrashPage(ui: Ui, on: Do) = Page(on::back, if (ui.trash.isEmpty()) "Trash is empty" else "${files(ui.trash.size)} in Trash", "Deleted for good after 30 days.", if (ui.trash.isEmpty()) null else "Empty Trash", onAction = on::emptyTrash, busy = ui.emptying, onCancel = on::stopEmptying) {
     items(ui.trash, { it.file.path }) { t -> Row3(Modifier.animateItem(), 11.dp) { Thumb(FileItem(t.file.path, 0, 0), Modifier.size(40.dp, 48.dp)); Words(t.name, "${files(t.daysLeft(ui.now), "day")} left", weight = 500); Soft("Restore", height = 44.dp) { on.restore(t) } } }
 }
