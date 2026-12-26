@@ -94,18 +94,15 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
             TabStrip(ui, on)
             if (selecting) SelectionHead(ui, on)
-            Panes(ui, on, Modifier.weight(1f))
+            Panes(ui, on, app, Modifier.weight(1f))
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.End) {
-            AnimatedVisibility(!selecting && ui.clip == null && !busy && ui.pane?.place != Place.KIND, Modifier.padding(end = 16.dp), scaleIn(spring(.6f, 500f)) + fadeIn(), scaleOut() + fadeOut()) {
-                Box(Modifier.size(54.dp).softShadow(20.dp, c.shadow).semantics { contentDescription = "New folder or file" }.tap(sink = .9f) { on.sheet(com.chimezie.tidy.browse.Sheet.Create) }.background(c.accent, RoundedCornerShape(20.dp)), Alignment.Center) { Icon(Ic.NEWF, 24.dp, c.onAccent) }
-            }
             ui.moving?.let { MovingCard(b, it, on, Modifier.padding(horizontal = 16.dp)) }
             toast?.let { t -> ToastBar(b, t, { if (ui.toast != null) on.undo() else app.undoToast() }, Modifier.padding(horizontal = 16.dp)) }
             when {
                 selecting -> Actions(b, ui, on)
                 ui.clip != null -> Clipboard(b, ui, on)
-                else -> NavBar(b, Screen.BROWSE, app)
+                else -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
             }
         }
     }
@@ -186,7 +183,7 @@ private fun SelectionHead(ui: BrowseUi, on: BrowseDo) {
 }
 
 @Composable
-private fun Panes(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
+private fun Panes(ui: BrowseUi, on: BrowseDo, app: Do, modifier: Modifier) {
     val count = ui.panes.size
     val pager = rememberPagerState(ui.at) { count }
     val now by rememberUpdatedState(ui.at)
@@ -198,14 +195,14 @@ private fun Panes(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
         if (ui.at in 0 until count && pager.currentPage != ui.at) if (kotlin.math.abs(pager.currentPage - ui.at) == 1) pager.animateScrollToPage(ui.at) else pager.scrollToPage(ui.at)
     }
     HorizontalPager(pager, modifier.fillMaxWidth(), userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
-        ui.panes.getOrNull(i)?.let { PaneView(it, ui, on) }
+        ui.panes.getOrNull(i)?.let { PaneView(it, ui, on, app) }
     }
 }
 
 @Composable
-private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
+private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 val shown = p.crumbs.takeLast(3)
                 shown.forEachIndexed { i, (name, path) ->
@@ -214,10 +211,10 @@ private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
                     if (!last) Icon(Ic.NEXT, 12.dp, c.mute, modifier = Modifier.padding(horizontal = 3.dp))
                 }
             }
-            Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "View and sorting" }.tap(sink = .85f) { on.sheet(com.chimezie.tidy.browse.Sheet.View) }, Alignment.Center) { Icon(Ic.RULES, 21.dp, c.accent) }
+            if (ui.selected.isEmpty()) FolderButtons(p, ui, on, app)
         }
         val rows = p.rows
-        val bottom = PaddingValues(bottom = if (ui.clip != null) 190.dp else 160.dp)
+        val bottom = PaddingValues(bottom = if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp)
         when {
             rows == null -> Note("Looking…", "")
             p.closed -> Note("Android keeps this folder closed", "Apps can’t show what’s inside it.")
@@ -377,4 +374,23 @@ private fun Overview(ui: BrowseUi, on: BrowseDo) {
             Box(Modifier.height(226.dp).semantics { contentDescription = "New tab" }.tap(sink = .98f, onClick = on::newTab).border(1.5.dp, line.copy(alpha = .5f), RoundedCornerShape(22.dp)), Alignment.Center) { Icon(Ic.PLUS, 28.dp, line) }
         }
     }
+}
+
+/** New, view and the menu for the folder showing. */
+@Composable
+private fun FolderButtons(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
+    val folder = p.place != Place.KIND
+    val create = Action(Ic.NEWF, "New folder or file") { on.sheet(com.chimezie.tidy.browse.Sheet.Create) }
+    val view = Action(Ic.RULES, "View and sorting") { on.sheet(com.chimezie.tidy.browse.Sheet.View) }
+    ButtonGroup(listOfNotNull(create.takeIf { folder }, view), {
+        val favourite = p.path in ui.home.favourites
+        val here = listOfNotNull(
+            Action(Ic.CHECK, "Select all") { on.selectAll() }.takeIf { !p.rows.isNullOrEmpty() },
+            Action(Ic.EYE, if (ui.hidden) "Hide hidden files" else "Show hidden files") { on.showHidden() },
+            Action(Ic.STAR, if (favourite) "Remove from Favourites" else "Add to Favourites") { on.favourite(p.path) }.takeIf { p.place == Place.FOLDER },
+            Action(Ic.WAND, "Sort this folder") { app.sortFolder(p.path) }.takeIf { folder },
+        )
+        val go = places(app, Screen.BROWSE)
+        MenuList(p.title, listOf(here, go[0].filterNot { it.on }, go[1]))
+    })
 }

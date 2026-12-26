@@ -137,9 +137,15 @@ fun Pick(ui: Ui, on: Do) {
 fun Tabbed(ui: Ui, on: Do, bar: (@Composable RowScope.() -> Unit)? = null, content: @Composable (Modifier) -> Unit) {
     val b = rememberBackdrop()
     Box(Modifier.fillMaxSize()) {
-        content(Modifier.fillMaxSize().behindGlass(b).background(c.bg))
+        Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 10.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).semantics { contentDescription = "Back" }.tap(onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 22.dp) }
+                Box(Modifier.weight(1f))
+                Shortcuts(on, ui.screen, if (ui.screen == Screen.RULES) "Rules" else "Unsorted")
+            }
+            content(Modifier.weight(1f).fillMaxWidth())
+        }
         if (bar != null) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 14.dp).fillMaxWidth().height(68.dp).glass(b, 26.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { bar() }
-        else NavBar(b, ui.screen, on, Modifier.align(Alignment.BottomCenter))
     }
 }
 

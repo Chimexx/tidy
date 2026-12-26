@@ -92,13 +92,16 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
     // The first screens were drawn 390 wide and the newer ones 360. A narrower phone shows either a little smaller, so nothing wraps or gets cut that didn't in the design.
     val real = LocalDensity.current; val width = LocalConfiguration.current.screenWidthDp
     val fit = (width / if (ui.screen in newer) 360f else 390f).coerceIn(.88f, 1f)
+    val menus = remember { MenuState() }
+    // A menu belongs to the screen it was opened on.
+    LaunchedEffect(ui.screen, ui.sheet, browse.sheet) { menus.open = null }
     CompositionLocalProvider(
         Colors provides palette(dark, ui.darkGrey, shade, tint), LocalDensity provides Density(real.density * fit, real.fontScale * ui.textSize.scale),
-        Root provides ui.root, Zoom provides ui.textSize.scale,
+        Root provides ui.root, Zoom provides ui.textSize.scale, LocalMenu provides menus,
     ) {
         val browsing = ui.screen == Screen.BROWSE
-        BackHandler(ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
-            if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (!browsing || !files.back()) on.back()
+        BackHandler(menus.open != null || ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
+            if (menus.open != null) menus.open = null else if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (!browsing || !files.back()) on.back()
         }
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -121,7 +124,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
             // Unsorted shows its own messages at the top, where they don't cover the folders, and Files places its own.
             val message = if (ui.screen == Screen.INBOX || browsing) null else ui.toast ?: browse.toast
             message?.let { t ->
-                val low = if (ui.screen in setOf(Screen.HOME, Screen.SORT, Screen.RULES, Screen.HISTORY)) 84.dp else 24.dp
+                val low = if (ui.screen == Screen.RULES) 90.dp else 24.dp
                 ToastBar(b, t, { if (ui.toast != null) on.undoToast() else files.undo() }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, low))
             }
             val menu = if (browsing) browse.sheet else null
@@ -138,6 +141,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                     }
                 }
             }
+            MenuCard(menus, b)
             val held = remember { arrayOfNulls<com.chimezie.tidy.core.FileItem>(1) }; if (ui.peek != null) held[0] = ui.peek
             AnimatedVisibility(ui.peek != null, enter = fadeIn(tween(180)) + scaleIn(spring(.8f, 500f), .94f), exit = fadeOut(tween(140))) { held[0]?.let { f -> Peek(f, ui.screen, on) } }
         }

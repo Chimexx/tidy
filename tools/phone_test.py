@@ -54,6 +54,7 @@ def hold(pat):
     f = find(pat)
     if not f: note(False, f"find “{pat}” to hold"); return
     sh(f"input swipe {f[1]} {f[2]} {f[1]} {f[2]} 900"); time.sleep(.8)
+def menu(place): tap("More options"); tap(place)
 def see(pat, wait=20): f = find(pat, wait); note(bool(f), f"shows “{pat}”" + (f" ({f[0]})" if f else "")); return f
 def until(ok, what, wait=30):
     end = time.time() + wait
@@ -85,9 +86,9 @@ see("Allow access to your files"); shot("access"); tap("Open settings"); time.sl
 note("settings" in sh("dumpsys activity activities | grep -m1 -i ResumedActivity").lower(), "opens the phone's own file access page"); shot("system-page")
 sh(f"appops set {APP} MANAGE_EXTERNAL_STORAGE allow"); sh("input keyevent BACK"); time.sleep(1); sh(f"am start -n {APP}/.MainActivity")
 see("Which folders get messy\\?"); shot("pick"); tap("Look through \\d+ folders?")
-see("Categories", 40); shot("home"); tap("Tidy up"); see("\\d+ to sort", 40); shot("tidy")
+see("Categories", 40); shot("home"); tap("More options"); time.sleep(.5); shot("menu"); tap("Tidy up"); see("\\d+ to sort", 40); shot("tidy")
 
-def fresh(): sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40); tap("Tidy up"); time.sleep(.5)
+def fresh(): sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40); menu("Tidy up"); time.sleep(.5)
 
 print("\nSorting Downloads"); tap("Downloads"); see("Edit rules"); time.sleep(1); shot("preview"); tap("Sort \\d+ files?")
 see("1 name is already taken"); shot("name-taken"); tap("Keep both and sort"); time.sleep(.5); shot("sorting"); see(".* is sorted", 40); shot("done")
@@ -146,10 +147,10 @@ for x in "scho": sh(f"input text {x}"); time.sleep(.7)
 shot("search-folder"); see("scho.*"); tap("Choose School"); until(lambda: has("Documents/School/mystery.xyz"), "typing a name finds the folder and moves the file"); time.sleep(1); shot("unsorted-moved"); tap("Undo"); until(lambda: has("Download/mystery.xyz"), "Undo puts it back"); time.sleep(3)
 tap("Tick mystery.xyz"); tap("Delete"); until(lambda: not has("Download/mystery.xyz"), "Delete moves it to Trash"); tap("Undo"); until(lambda: has("Download/mystery.xyz"), "Undo restores it"); time.sleep(3)
 tap("One at a time"); see("Where does this go\\?"); time.sleep(1); shot("unsorted-card"); tap("Show as a list"); time.sleep(1)
-fresh(); tap("Home"); tap("Settings"); tap("WhatsApp", scroll=5); time.sleep(1); shot("whatsapp"); note(has(WA), "WhatsApp's files are untouched")
+fresh(); menu("Settings"); tap("WhatsApp", scroll=5); time.sleep(1); shot("whatsapp"); note(has(WA), "WhatsApp's files are untouched")
 
 print("\nAutomatic sorting"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40)
-tap("Settings"); shot("settings"); tap("Automatic sorting", scroll=5); time.sleep(1); shot("auto"); tap("Downloads"); time.sleep(1); see("Sorted by itself"); shot("auto-on")
+menu("Settings"); shot("settings"); tap("Automatic sorting", scroll=5); time.sleep(1); shot("auto"); tap("Downloads"); time.sleep(1); see("Sorted by itself"); shot("auto-on")
 sh("input keyevent HOME"); put("Download/Arrived later.pdf", old=False)
 until(lambda: has("Documents/PDFs/Arrived later.pdf"), "a new download is filed by itself, with the app in the background", 420)
 print(sh(f"dumpsys jobscheduler {APP} | grep -iE 'trigger|required|satisfied|ready|delay' | head -30") if failed and "filed by itself" in failed[-1] else "")
@@ -167,7 +168,7 @@ sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); tap("Show all tabs"); 
 tap("New folder or file"); tap("Folder"); time.sleep(1); sh("input text Made"); time.sleep(.5); tap("Create"); until(lambda: has("Target/Made"), "makes a folder")
 hold("small.txt"); tap("Delete"); until(lambda: not has("Target/small.txt"), "Delete moves it to Trash"); tap("Undo"); until(lambda: has("Target/small.txt"), "Undo brings it back")
 
-print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40); shot("dark-home"); tap("Files"); time.sleep(1); shot("dark-files"); tap("Tidy up"); time.sleep(1); shot("dark-tidy"); tap("History"); time.sleep(1); shot("dark-history"); tap("Home"); tap("Settings"); time.sleep(1); shot("dark-settings"); tap("Colour and text"); time.sleep(1); shot("dark-look")
+print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40); shot("dark-home"); tap("Files"); time.sleep(1); shot("dark-files"); tap("More options"); time.sleep(.7); shot("dark-menu"); tap("Tidy up"); time.sleep(1); shot("dark-tidy"); menu("History"); time.sleep(1); shot("dark-history"); menu("Settings"); time.sleep(1); shot("dark-settings"); tap("Colour and text"); time.sleep(1); shot("dark-look")
 
 crash = sh("logcat -d -b crash"); note(APP not in crash, "never crashed")
 if APP in crash: print(crash[-6000:])

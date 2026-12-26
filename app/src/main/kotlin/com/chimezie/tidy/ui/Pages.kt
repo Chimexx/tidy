@@ -63,14 +63,8 @@ import com.chimezie.tidy.core.browse.OnClash
 
 /** A top page: it scrolls under the floating bar at the bottom. */
 @Composable
-internal fun Top(screen: Screen, on: Do, over: @Composable BoxScope.(Backdrop) -> Unit = {}, body: LazyListScope.() -> Unit) {
-    val b = rememberBackdrop()
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp), content = body)
-        over(b)
-        NavBar(b, screen, on, Modifier.align(Alignment.BottomCenter))
-    }
-}
+internal fun Top(body: LazyListScope.() -> Unit) =
+    LazyColumn(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding(), contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp), content = body)
 
 @Composable
 internal fun TopTitle(title: String, sub: String? = null, right: @Composable RowScope.() -> Unit = {}) = Column {
@@ -117,13 +111,12 @@ internal fun <X> Segments(all: List<Pair<X, String>>, on: X, modifier: Modifier 
 // ---- Home
 
 @Composable
-fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top(Screen.HOME, on) {
+fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
     fun open(path: String) { files.openHere(path); on.go(Screen.BROWSE) }
     val home = browse.home
     item("title") {
         TopTitle("Tidy") {
-            for ((ic, label, s) in listOf(Triple(Ic.SEARCH, "Search files", Screen.SEARCH), Triple(Ic.GEAR, "Settings", Screen.SETTINGS)))
-                Box(Modifier.size(46.dp).semantics { contentDescription = label }.tap(sink = .9f) { on.go(s) }, Alignment.Center) { Icon(ic, 23.dp, c.accent) }
+            ButtonGroup(listOf(Action(Ic.SEARCH, "Search files") { on.go(Screen.SEARCH) }, Action(Ic.FOLDER, "Files") { on.go(Screen.BROWSE) }), { MenuList("Tidy", places(on, Screen.HOME)) })
         }
     }
     if (!ui.access) item("access") {
@@ -204,10 +197,10 @@ private fun Drive(v: Volume, last: Boolean, go: () -> Unit) {
 @Composable
 fun TidyPage(ui: Ui, on: Do) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Top(Screen.SORT, on) {
+    Top {
         val shown = ui.sources.filter { it.picked }
         val full = shown.filter { it.count > 0 || it.id == ui.opening }.sortedByDescending { it.count }; val clear = shown - full.toSet()
-        item("title") { TopTitle("Tidy up") }
+        item("title") { TopTitle("Tidy up") { Shortcuts(on, Screen.SORT, "Tidy up") } }
         if (!ui.access) item("access") {
             Column(Modifier.padding(16.dp, 16.dp, 16.dp, 0.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(20.dp)).padding(18.dp, 16.dp)) {
                 T("File access is off", weight = 600); T("Sorting is paused until it’s back on.", Modifier.padding(top = 2.dp, bottom = 12.dp), 14.sp, color = c.mute, lines = 3)
@@ -256,8 +249,8 @@ fun TidyPage(ui: Ui, on: Do) {
 // ---- History
 
 @Composable
-fun HistoryPage(ui: Ui, on: Do) = Top(Screen.HISTORY, on) {
-    item("title") { TopTitle("History", if (ui.sessions.isEmpty()) "What Tidy moves shows up here." else "Undo anything for 30 days.") }
+fun HistoryPage(ui: Ui, on: Do) = Top {
+    item("title") { TopTitle("History", if (ui.sessions.isEmpty() { Shortcuts(on, Screen.HISTORY, "History") }) "What Tidy moves shows up here." else "Undo anything for 30 days.") }
     val days = ui.sessions.groupBy { dayText(it.id, ui.now) }
     for ((day, sessions) in days) {
         item("day$day") { Section(day) }
@@ -372,3 +365,9 @@ fun SettingsPage(ui: Ui, on: Do) = Plain("Settings", on::back) {
         Sub("Tidy 2.0, made by Chimezie", Modifier.padding(22.dp, 26.dp))
     }
 }
+
+/** Home and Files are one tap away from the pages that aren't either. */
+@Composable
+internal fun Shortcuts(on: Do, here: Screen, title: String) = ButtonGroup(
+    listOf(Action(Ic.HOME, "Home") { on.go(Screen.HOME) }, Action(Ic.FOLDER, "Files") { on.go(Screen.BROWSE) }), { MenuList(title, places(on, here)) },
+)

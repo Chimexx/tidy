@@ -36,6 +36,7 @@ class TouchTest {
         override fun file(bin: Int) { did += "file $bin" }
         override fun openSource(id: String) { did += "open $id" }
         override fun sort() { did += "sort" }
+        override fun go(s: com.chimezie.tidy.ui.Screen) { did += "go $s" }
         override fun typed(text: String) { did += text; ui = ui.copy(sheet = (ui.sheet as Sheet.Name).copy(text = text)) }
         override fun peek(f: com.chimezie.tidy.core.FileItem?) { did += "peek ${f?.name}" }
         override fun chooseFolder(name: String) { did += "choose $name" }
@@ -93,6 +94,16 @@ class TouchTest {
         show("homemixed"); rule.onNodeWithText("4 folders sorted").assertIsDisplayed(); rule.onNodeWithContentDescription("Move files from Camera").assertDoesNotExist()
         rule.onNodeWithText("4 folders sorted").performClick(); rule.waitForIdle()
         rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Camera")); rule.onNodeWithText("Camera").assertIsDisplayed()
+    }
+    @Test fun theMenuTakesYouAround() {
+        show("home"); rule.onNodeWithContentDescription("More options").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("History").assertIsDisplayed().performClick(); rule.waitForIdle()
+        assertEquals(listOf("go HISTORY"), did); rule.onNodeWithContentDescription("Close menu").assertDoesNotExist()
+    }
+    @Test fun aTapOutsidePutsTheMenuAway() {
+        show("tidy"); rule.onNodeWithContentDescription("More options").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Close menu").performTouchInput { down(Offset(40f, 600f)); up() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Close menu").assertDoesNotExist(); assertEquals(emptyList<String>(), did)
     }
     @Test fun sortButton() { show("preview"); rule.onNodeWithText("Sort 148 files").performClick(); assertEquals(listOf("sort"), did) }
     @Test fun typingGoesAfterTheOldName() { show("name"); rule.onNode(hasSetTextAction() and isFocused()).performTextInput(" fees"); rule.waitForIdle(); assertEquals("School fees", did.last()) }
