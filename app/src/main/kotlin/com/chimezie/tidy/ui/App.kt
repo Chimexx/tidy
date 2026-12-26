@@ -108,7 +108,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
         Box(Modifier.fillMaxSize().background(c.bg)) {
             Box(Modifier.fillMaxSize().behindGlass(b)) {
                 AnimatedContent(ui.screen, transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(320, easing = CubicBezierEasing(.2f, .8f, .2f, 1f)), .965f)) togetherWith fadeOut(tween(120)) }, label = "screen") { s ->
-                    val here = ui.copy(screen = s)
+                    // The same object when nothing differs, so a page that hasn't changed isn't rebuilt.
+                    val here = if (s == ui.screen) ui else ui.copy(screen = s)
                     when (s) {
                         Screen.WELCOME -> Welcome(on); Screen.ACCESS -> Access(on); Screen.PICK -> Pick(here, on)
                         Screen.HOME -> HomePage(here, browse, on, files); Screen.BROWSE -> Files(browse, files, on, browse.toast ?: here.toast)

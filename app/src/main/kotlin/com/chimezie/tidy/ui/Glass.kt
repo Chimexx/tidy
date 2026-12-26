@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -58,15 +60,18 @@ fun Modifier.glass(b: Backdrop, radius: Dp, shadow: Boolean = true, under: Color
     val p = c
     val layer = rememberGraphicsLayer()
     var at by remember { mutableStateOf(Offset.Zero) }
+    val r = with(LocalDensity.current) { 26.dp.toPx() }
+    // Made once: handing the layer a new effect on every frame made it redo its work while things moved.
+    remember(layer, r) {
+        layer.renderEffect = if (canBlur) BlurEffect(r, r, TileMode.Clamp) else null
+        layer.colorFilter = vivid
+    }
     val shape = RoundedCornerShape(radius)
     return onGloballyPositioned { at = it.positionInRoot() }
         .then(if (shadow) Modifier.softShadow(radius, p.shadow) else Modifier)
         .clip(shape)
         .drawBehind {
             val d = b.origin - at
-            val r = 26.dp.toPx()
-            layer.renderEffect = if (canBlur) BlurEffect(r, r, TileMode.Clamp) else null
-            layer.colorFilter = vivid
             // Blurred with room to spare on every side: a blur fades out at its own edges, which would let sharp text through.
             val m = (r * 2).roundToInt()
             layer.record(size = IntSize(size.width.roundToInt() + 2 * m, size.height.roundToInt() + 2 * m)) {
@@ -82,17 +87,19 @@ fun Modifier.glass(b: Backdrop, radius: Dp, shadow: Boolean = true, under: Color
 }
 
 /** A soft shadow drawn only outside the shape, so it never muddies see-through glass. */
-fun Modifier.softShadow(radius: Dp, color: Color, blur: Dp = 32.dp, dy: Dp = 10.dp) = drawBehind {
+fun Modifier.softShadow(radius: Dp, color: Color, blur: Dp = 32.dp, dy: Dp = 10.dp) = drawWithCache {
     val r = radius.toPx()
     val shape = Path().apply { addRoundRect(RoundRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size), CornerRadius(r))) }
+    val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+        this.color = android.graphics.Color.TRANSPARENT
+        setShadowLayer(blur.toPx(), 0f, dy.toPx(), color.toArgb())
+    }
+    onDrawBehind {
     clipPath(shape, ClipOp.Difference) {
         drawIntoCanvas {
-            val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-                this.color = android.graphics.Color.TRANSPARENT
-                setShadowLayer(blur.toPx(), 0f, dy.toPx(), color.toArgb())
-            }
             it.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
         }
+    }
     }
 }
 

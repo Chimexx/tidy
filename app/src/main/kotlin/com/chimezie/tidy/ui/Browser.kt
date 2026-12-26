@@ -59,6 +59,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -93,7 +97,6 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
             TabStrip(ui, on)
-            if (selecting) SelectionHead(ui, on)
             Panes(ui, on, app, Modifier.weight(1f))
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.End) {
@@ -180,18 +183,18 @@ private fun TabMark(p: Pane, moving: Moving?) {
     }
 }
 
+/** While files are being marked, the folder's own header says how many, with All beside the view button. */
 @Composable
-private fun SelectionHead(ui: BrowseUi, on: BrowseDo) {
+private fun RowScope.SelectionHead(p: Pane, ui: BrowseUi, on: BrowseDo) {
     val picked = ui.picked
     val bytes = picked.filter { !it.folder }.sumOf { it.size }
-    Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(start = 6.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).semantics { contentDescription = "Stop selecting" }.tap(sink = .85f, onClick = on::clearSelection), Alignment.Center) { Icon(Ic.CLOSE, 22.dp) }
-        Column(Modifier.weight(1f).padding(start = 6.dp)) {
-            T("${picked.size} selected", size = 19.sp, weight = 600)
-            T(if (bytes > 0) "${Sizes.text(bytes)} in ${ui.pane?.title}" else "In ${ui.pane?.title}", size = 12.5.sp, color = c.mute)
-        }
-        Box(Modifier.height(46.dp).tap(onClick = on::selectAll).padding(horizontal = 14.dp), Alignment.Center) { T("All", weight = 500, color = c.accent) }
+    Box(Modifier.size(42.dp, 46.dp).semantics { contentDescription = "Stop selecting" }.tap(sink = .85f, onClick = on::clearSelection), Alignment.Center) { Icon(Ic.CLOSE, 21.dp) }
+    Column(Modifier.weight(1f).padding(start = 6.dp)) {
+        T("${picked.size} selected", size = 17.sp, weight = 600, grow = false, tight = true)
+        T(if (bytes > 0) "${Sizes.text(bytes)} in ${p.title}" else "In ${p.title}", size = 12.sp, color = c.mute, grow = false, tight = true)
     }
+    Box(Modifier.height(46.dp).tap(onClick = on::selectAll).padding(horizontal = 14.dp), Alignment.Center) { T("All", weight = 600, color = c.accent) }
+    Box(Modifier.size(42.dp, 46.dp).semantics { contentDescription = "View and sorting" }.tap(sink = .85f) { on.sheet(com.chimezie.tidy.browse.Sheet.View) }, Alignment.Center) { Icon(Ic.RULES, 21.dp) }
 }
 
 @Composable
@@ -206,7 +209,7 @@ private fun Panes(ui: BrowseUi, on: BrowseDo, app: Do, modifier: Modifier) {
     LaunchedEffect(ui.at, count) {
         if (ui.at in 0 until count && pager.currentPage != ui.at) if (kotlin.math.abs(pager.currentPage - ui.at) == 1) pager.animateScrollToPage(ui.at) else pager.scrollToPage(ui.at)
     }
-    HorizontalPager(pager, modifier.fillMaxWidth(), userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
+    HorizontalPager(pager, modifier.fillMaxWidth(), beyondViewportPageCount = 1, userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
         ui.panes.getOrNull(i)?.let { PaneView(it, ui, on, app) }
     }
 }
@@ -214,16 +217,19 @@ private fun Panes(ui: BrowseUi, on: BrowseDo, app: Do, modifier: Modifier) {
 @Composable
 private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                val shown = p.crumbs.takeLast(3)
-                shown.forEachIndexed { i, (name, path) ->
-                    val last = i == shown.lastIndex
-                    Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else c.mute) }
-                    if (!last) Icon(Ic.NEXT, 12.dp, c.mute, modifier = Modifier.padding(horizontal = 3.dp))
+        val marking = ui.selected.isNotEmpty() && p.id == ui.pane?.id
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (marking) 6.dp else 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (marking) SelectionHead(p, ui, on) else {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    val shown = p.crumbs.takeLast(3)
+                    shown.forEachIndexed { i, (name, path) ->
+                        val last = i == shown.lastIndex
+                        Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else c.mute) }
+                        if (!last) Icon(Ic.NEXT, 12.dp, c.mute, modifier = Modifier.padding(horizontal = 3.dp))
+                    }
                 }
+                FolderButtons(p, ui, on, app)
             }
-            if (ui.selected.isEmpty()) FolderButtons(p, ui, on, app)
         }
         val rows = p.rows
         val bottom = PaddingValues(bottom = if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp)
@@ -237,10 +243,10 @@ private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
                     GridCells.Fixed(if (large) 2 else 3), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, bottom.calculateBottomPadding()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) { items(rows, key = { it.path }) { Tile(it, large, ui, on) } }
+                ) { items(rows, key = { it.path }) { Tile(it, large, mark(it, ui), on) } }
             }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
-                items(rows, key = { it.path }) { EntryRow(it, p.view == ViewMode.DETAILS, ui, on) }
+                items(rows, key = { it.path }) { EntryRow(it, p.view == ViewMode.DETAILS, mark(it, ui), ui.now, on) }
             }
         }
     }
@@ -263,15 +269,20 @@ internal fun dayText(then: Long, now: Long): String {
 
 private fun sub(e: Entry, now: Long) = if (e.folder) e.items?.let { if (it == 0) "Empty" else Labels.count(it, "item") } ?: "Closed by Android" else "${Sizes.text(e.size)}, ${dayText(e.modified, now)}"
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun Modifier.pick(e: Entry, ui: BrowseUi, on: BrowseDo): Modifier =
-    semantics { if (ui.selected.isNotEmpty()) stateDescription = if (e.path in ui.selected) "Selected" else "Not selected" }.combinedClickable(onLongClickLabel = "Select", onLongClick = { on.hold(e) }) { on.tap(e) }
+/** How one row or tile is marked. Kept apart from the rest of the screen so unchanged rows can be skipped. */
+private data class Mark(val selecting: Boolean, val picked: Boolean, val arrived: Boolean)
 
+private fun mark(e: Entry, ui: BrowseUi) = Mark(ui.selected.isNotEmpty(), e.path in ui.selected, e.path in ui.arrived)
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.pick(e: Entry, m: Mark, on: BrowseDo): Modifier =
+    semantics { if (m.selecting) stateDescription = if (m.picked) "Selected" else "Not selected" }.combinedClickable(onLongClickLabel = "Select", onLongClick = { on.hold(e) }) { on.tap(e) }
+
+/** The wash behind a marked row. Its colour is read while drawing, so fading it doesn't rebuild the row. */
 @Composable
-private fun tint(e: Entry, ui: BrowseUi): Color {
-    val color by animateColorAsState(if (e.path in ui.selected) c.accent.copy(alpha = .13f) else if (e.path in ui.arrived) c.accent.copy(alpha = .09f) else c.accent.copy(alpha = 0f), label = "row")
-    return color
+private fun Modifier.tint(m: Mark, shape: Shape = RectangleShape): Modifier {
+    val color = animateColorAsState(if (m.picked) c.accent.copy(alpha = .13f) else if (m.arrived) c.accent.copy(alpha = .09f) else c.accent.copy(alpha = 0f), label = "row")
+    return drawBehind { drawOutline(shape.createOutline(size, layoutDirection, this), color.value) }
 }
 
 @Composable
@@ -283,32 +294,32 @@ private fun Tick(on: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EntryRow(e: Entry, details: Boolean, ui: BrowseUi, on: BrowseDo) {
+private fun EntryRow(e: Entry, details: Boolean, m: Mark, now: Long, on: BrowseDo) {
     val line = c.line; val art: Dp = if (details) 27.dp else 40.dp
-    Row(Modifier.fillMaxWidth().background(tint(e, ui)).pick(e, ui, on).heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().tint(m).pick(e, m, on).heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Box(Modifier.width(40.dp), Alignment.Center) { EntryArt(e, art) }
         Row(Modifier.weight(1f).drawBehind { drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).alpha(if (e.hidden) .62f else 1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 T(e.name, size = if (details) 15.sp else 17.sp)
-                if (!details) T((if (e.path in ui.arrived) "Just added, " else "") + sub(e, ui.now), size = 14.sp, color = c.mute)
+                if (!details) T((if (m.arrived) "Just added, " else "") + sub(e, now), size = 14.sp, color = c.mute)
             }
             if (details) T(if (e.folder) e.items?.toString() ?: "" else Sizes.text(e.size), size = 13.sp, color = c.mute, mono = true)
         }
-        if (ui.selected.isNotEmpty()) Tick(e.path in ui.selected)
+        if (m.selecting) Tick(m.picked)
     }
 }
 
 @Composable
-private fun Tile(e: Entry, large: Boolean, ui: BrowseUi, on: BrowseDo) {
-    val picked = e.path in ui.selected
+private fun Tile(e: Entry, large: Boolean, m: Mark, on: BrowseDo) {
+    val picked = m.picked
     val s by animateFloatAsState(if (picked) .94f else 1f, spring(.6f, 600f), label = "tile")
-    Box(Modifier.graphicsLayer { scaleX = s; scaleY = s }.background(tint(e, ui), RoundedCornerShape(18.dp)).pick(e, ui, on).padding(vertical = 8.dp)) {
+    Box(Modifier.graphicsLayer { scaleX = s; scaleY = s }.tint(m, RoundedCornerShape(18.dp)).pick(e, m, on).padding(vertical = 8.dp)) {
         Column(Modifier.fillMaxWidth().alpha(if (e.hidden) .62f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
             val art = if (large) 140.dp else 80.dp
             Box(Modifier.height(art), Alignment.Center) { EntryArt(e, art) }
             T(e.name, Modifier.padding(6.dp, 8.dp, 6.dp, 0.dp), 13.sp, align = TextAlign.Center)
         }
-        if (ui.selected.isNotEmpty()) Tick(picked, Modifier.align(Alignment.TopEnd).padding(end = 6.dp))
+        if (m.selecting) Tick(picked, Modifier.align(Alignment.TopEnd).padding(end = 6.dp))
     }
 }
 

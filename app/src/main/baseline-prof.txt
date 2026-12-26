@@ -1,0 +1,3 @@
+# Compiled ahead of time on the phone, so the first swipe and the first menu aren't run by the interpreter.
+HSPLcom/chimezie/tidy/**->**(**)**
+Lcom/chimezie/tidy/**;

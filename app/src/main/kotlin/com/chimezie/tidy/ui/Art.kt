@@ -123,7 +123,7 @@ fun FileThumb(f: FileItem, width: Dp, modifier: Modifier = Modifier, radius: Dp 
             androidx.compose.foundation.Image(picture, null, Modifier.size(width).clip(RoundedCornerShape(radius)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             if (f.kind == Kind.VIDEO) Canvas(Modifier.size(width * .46f)) {
                 drawCircle(Color(0x80080812))
-                val p = PathParser().parsePathString(Ic.PLAY.d).toPath()
+                val p = Ic.PLAY.path
                 glyph(p, size.width * .22f, size.height * .22f, size.width * .56f, 2.4f, Color.White)
             }
         }

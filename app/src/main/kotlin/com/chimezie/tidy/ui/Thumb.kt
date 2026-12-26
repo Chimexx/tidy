@@ -28,6 +28,7 @@ import com.chimezie.tidy.core.FileItem
 import com.chimezie.tidy.core.Kind
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 
 val Kind.paper get() = when (this) {
@@ -36,6 +37,8 @@ val Kind.paper get() = when (this) {
 }
 
 private object Thumbs {
+    /** Where pictures are made: a few at a time, leaving the processor free to keep scrolling smooth. */
+    @OptIn(ExperimentalCoroutinesApi::class) val queue = Dispatchers.IO.limitedParallelism(3)
     private val cache = object : LruCache<String, Bitmap>(48 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024 }
     fun key(f: FileItem) = "${f.path}|${f.modified}|${f.size}"
     fun peek(f: FileItem): Bitmap? = cache.get(key(f))
@@ -75,7 +78,7 @@ private object Thumbs {
 fun Thumb(f: FileItem, modifier: Modifier, radius: Dp = 9.dp, em: Dp = 8.dp, kind: Paper = f.kind.paper, caption: Boolean = true) {
     val context = LocalContext.current
     // Keyed, so a row reused for another file never shows the last one's picture.
-    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Dispatchers.IO) { Thumbs.load(context, f) } } }
+    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Thumbs.queue) { Thumbs.load(context, f) } } }
     val shape = RoundedCornerShape(radius)
     Box(modifier.clip(shape).border(1.dp, Color(0x14000000), shape)) {
         val p = pic
@@ -99,6 +102,6 @@ val Kind.one get() = when (this) { Kind.PDF -> "PDF"; Kind.DOC -> "Document"; Ki
 @Composable
 fun rememberPicture(f: FileItem): androidx.compose.ui.graphics.ImageBitmap? {
     val context = LocalContext.current
-    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Dispatchers.IO) { Thumbs.load(context, f) } } }
+    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Thumbs.queue) { Thumbs.load(context, f) } } }
     return pic?.asImageBitmap()
 }
