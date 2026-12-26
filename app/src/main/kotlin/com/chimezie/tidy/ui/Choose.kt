@@ -246,6 +246,9 @@ fun TypesPage(ui: Ui, on: Do) {
     }
 }
 
+/** Where a folder sits, so two with the same name can be told apart. */
+private fun within(dir: String, root: String) = dir.removePrefix(root).trim('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "Phone storage" else "In " + it.split("/").joinToString(", ") { p -> placeName(p) } }
+
 @Composable
 fun FoundPage(ui: Ui, on: Do) {
     val all = ui.found.orEmpty(); val n = all.count { it.path in ui.picked }; val by = all.groupBy { it.folder }.toList().sortedByDescending { it.second.size }
@@ -256,7 +259,7 @@ fun FoundPage(ui: Ui, on: Do) {
             item("d/$dir") {
                 Row3(Modifier.semantics { stateDescription = if (o) "Open" else "Closed" }.tap(sink = .99f) { open = if (o) open - dir else open + dir }, 10.dp, line = !o) {
                     val turn by animateFloatAsState(if (o) 90f else 0f, spring(.7f, 500f), label = "open")
-                    Icon(Ic.NEXT, 18.dp, c.ink, 2.2f, Modifier.rotate(turn)); Words(placeName(dir), if (dir in ui.filedIn) "${files(l.size)}, already sorted" else if (k in 1 until l.size) "$k of ${files(l.size)}" else files(l.size)); Check(k == l.size, "Pick everything in ${placeName(dir)}") { on.tick(l, k < l.size) }
+                    Icon(Ic.NEXT, 18.dp, c.ink, 2.2f, Modifier.rotate(turn)); Words(placeName(dir), "${within(dir, ui.root)}, " + if (dir in ui.filedIn) "already sorted" else if (k in 1 until l.size) "$k of ${l.size}" else files(l.size)); Check(k == l.size, "Pick everything in ${placeName(dir)}") { on.tick(l, k < l.size) }
                 }
             }
             if (o) items(l.take(400), { it.path }) { f -> val t = f.path in ui.picked
