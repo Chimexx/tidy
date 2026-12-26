@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.RowScope
@@ -150,7 +151,11 @@ private val tabPad = PaddingValues(20.dp, 2.dp, 20.dp, 120.dp)
 private val Fling = CubicBezierEasing(.5f, 0f, .6f, 1f)
 
 @Composable
-fun Inbox(ui: Ui, on: Do) = if (ui.single && ui.inbox.isNotEmpty()) InboxCards(ui, on) else InboxList(ui, on)
+fun Inbox(ui: Ui, on: Do) {
+    // Half a screen is too short for the card, its folders and its buttons, so there it is always the list.
+    val roomy = LocalConfiguration.current.screenHeightDp >= 520
+    if (roomy && ui.single && ui.inbox.isNotEmpty()) InboxCards(ui, on) else InboxList(ui, on, roomy)
+}
 
 /** What just happened, with its Undo, or a hint when nothing has. */
 @Composable
@@ -163,7 +168,7 @@ private fun RowScope.Said(ui: Ui, on: Do, hint: String) {
 
 /** Every file no rule wanted. Tick some, then move or delete them together. */
 @Composable
-private fun InboxList(ui: Ui, on: Do) {
+private fun InboxList(ui: Ui, on: Do, roomy: Boolean) {
     var only by remember { mutableStateOf<Kind?>(null) }
     val kinds = ui.inbox.groupingBy { it.kind }.eachCount().toList().sortedByDescending { it.second }
     val kind = only?.takeIf { k -> kinds.any { it.first == k } }
@@ -179,7 +184,7 @@ private fun InboxList(ui: Ui, on: Do) {
             Column(Modifier.padding(20.dp, 0.dp, 20.dp, 0.dp)) {
                 Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { Said(ui, on, if (ui.inbox.isEmpty()) "Files that match no rule wait here." else "Tick files to move or delete them.") }
-                    if (ui.inbox.isNotEmpty()) Round(Ic.CARD, "One at a time", 44.dp) { on.inboxView() }
+                    if (roomy && ui.inbox.isNotEmpty()) Round(Ic.CARD, "One at a time", 44.dp) { on.inboxView() }
                 }
                 if (ui.inbox.isEmpty() && ui.filed > 0) { Gap(14.dp); Soft("Undo last ${ui.filed}", height = 52.dp) { on.undoInbox() } }
             }
@@ -206,7 +211,7 @@ private fun InboxList(ui: Ui, on: Do) {
 }
 
 @Composable
-private fun InboxCards(ui: Ui, on: Do) = Tabbed(ui, on, "Where does this go?") { m ->
+private fun InboxCards(ui: Ui, on: Do) = Tabbed(ui, on, "Place this file") { m ->
     val f = ui.inbox.first(); val n = ui.inbox.size
     Column(m.padding(20.dp, 0.dp, 20.dp, 96.dp).navigationBarsPadding()) {
         Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {

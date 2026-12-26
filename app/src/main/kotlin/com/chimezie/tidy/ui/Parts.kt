@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -106,12 +106,25 @@ fun Check(on: Boolean, label: String, onClick: () -> Unit) = Box(Modifier.size(4
     }
 }
 
+/** A slim switch. The knob is small while off, fills out when on, and stretches a little under the finger. */
 @Composable
-fun Toggle(on: Boolean, label: String, onClick: () -> Unit) = Box(Modifier.size(52.dp, 44.dp).semantics { contentDescription = label; stateDescription = if (on) "On" else "Off" }.tap(role = Role.Switch, sink = .95f, onClick = onClick), Alignment.CenterStart) {
-    val bg by animateColorAsState(if (on) c.accent else c.off, label = "toggle")
-    val knob = if (on) c.onAccent else Color.White
-    val x by animateFloatAsState(if (on) 1f else 0f, spring(.6f, 500f), label = "knob")
-    Box(Modifier.size(52.dp, 32.dp).background(bg, CircleShape)) { Box(Modifier.offset(4.dp + 20.dp * x, 4.dp).size(24.dp).background(knob, CircleShape)) }
+fun Toggle(on: Boolean, label: String, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val down by src.collectIsPressedAsState()
+    val x by animateFloatAsState(if (on) 1f else 0f, spring(.72f, 520f), label = "knob")
+    val pull by animateFloatAsState(if (down) 1f else 0f, spring(.7f, 700f), label = "pull")
+    val track by animateColorAsState(if (on) c.accent else c.ink.copy(alpha = if (c.dark) .16f else .13f), label = "toggle")
+    val knob by animateColorAsState(if (on) c.onAccent else if (c.dark) Color(0xFFC9C9D1) else Color.White, label = "knob colour")
+    Box(
+        Modifier.size(44.dp).semantics { contentDescription = label; stateDescription = if (on) "On" else "Off" }
+            .clickable(src, null, role = Role.Switch, onClick = onClick)
+            .drawBehind {
+                val w = 40.dp.toPx(); val h = 23.dp.toPx(); val left = size.width - w; val top = (size.height - h) / 2
+                drawRoundRect(track, Offset(left, top), Size(w, h), CornerRadius(h / 2))
+                val tall = (15f + 2f * x.coerceIn(0f, 1f)).dp.toPx(); val long = tall + 4.dp.toPx() * pull; val gap = (h - tall) / 2
+                drawRoundRect(knob, Offset(left + gap + (w - 2 * gap - long) * x, top + gap), Size(long, tall), CornerRadius(tall / 2))
+            },
+    )
 }
 
 @Composable

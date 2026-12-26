@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -215,7 +216,8 @@ private fun Drive(v: Volume, last: Boolean, go: () -> Unit) {
     ) {
         if (!v.removable && v.total > 0) {
             val back = lerp(c.bg, c.tint, .26f); val front = lerp(c.bg, c.tint, .55f); val part = (used.toFloat() / v.total).coerceIn(0f, 1f)
-            Box(Modifier.heightIn(min = 25.dp).clip(CircleShape).background(back).drawBehind { drawRect(front, size = Size(size.width * part, size.height)) }.padding(horizontal = 10.dp), Alignment.Center) { T("${Sizes.text(used)} / ${Sizes.text(v.total)}", size = 11.5.sp, weight = 500) }
+            // The fill melts away instead of stopping dead: a hard edge through the figures made them look off centre.
+            Box(Modifier.heightIn(min = 26.dp).clip(CircleShape).background(back).drawBehind { drawRect(Brush.horizontalGradient(0f to front, (part - .2f).coerceIn(0f, 1f) to front, (part + .2f).coerceIn(0f, 1f) to if (part > .8f) lerp(back, front, (part - .8f) / .2f) else back)) }.padding(horizontal = 14.dp), Alignment.Center) { T("${Sizes.text(used)} / ${Sizes.text(v.total)}", size = 11.5.sp, weight = 500, align = TextAlign.Center) }
         }
     }
 }

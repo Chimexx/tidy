@@ -146,7 +146,7 @@ tap("Find a folder"); time.sleep(1)
 for x in "scho": sh(f"input text {x}"); time.sleep(.7)
 shot("search-folder"); see("scho.*"); tap("Choose School"); until(lambda: has("Documents/School/mystery.xyz"), "typing a name finds the folder and moves the file"); time.sleep(1); shot("unsorted-moved"); tap("Undo"); until(lambda: has("Download/mystery.xyz"), "Undo puts it back"); time.sleep(3)
 tap("Tick mystery.xyz"); tap("Delete"); until(lambda: not has("Download/mystery.xyz"), "Delete moves it to Trash"); tap("Undo"); until(lambda: has("Download/mystery.xyz"), "Undo restores it"); time.sleep(3)
-tap("One at a time"); see("Where does this go\\?"); time.sleep(1); shot("unsorted-card"); tap("Show as a list"); time.sleep(1)
+tap("One at a time"); see("Place this file"); time.sleep(1); shot("unsorted-card"); tap("Show as a list"); time.sleep(1)
 fresh(); menu("Settings"); tap("WhatsApp", scroll=5); time.sleep(1); shot("whatsapp"); note(has(WA), "WhatsApp's files are untouched")
 
 print("\nAutomatic sorting"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40)
