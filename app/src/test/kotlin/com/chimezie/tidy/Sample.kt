@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.chimezie.tidy.browse.*
 import com.chimezie.tidy.browse.Sheet as Menu
 import com.chimezie.tidy.core.browse.*
+import com.chimezie.tidy.core.browse.Entry
 import com.chimezie.tidy.core.*
 import com.chimezie.tidy.data.*
 import com.chimezie.tidy.ui.*
