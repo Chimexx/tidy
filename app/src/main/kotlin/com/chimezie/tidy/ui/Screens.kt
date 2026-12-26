@@ -200,7 +200,7 @@ private fun InboxList(ui: Ui, on: Do, roomy: Boolean) {
                                 Thumb(f, Modifier.size(48.dp), 10.dp, 8.dp)
                                 if (f.kind == Kind.MUSIC || f.kind == Kind.IMAGE) Box(Modifier.align(Alignment.Center).size(30.dp).background(Color(0xD90C0C10), CircleShape), Alignment.Center) { Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 16.dp, Color.White) }
                             }
-                            Column(Modifier.weight(1f)) { T(shownName(f), weight = 600, lines = 2); Sub("${Sizes.text(f.size)}, in ${where(f.folder)}", lines = 2) }
+                            Column(Modifier.weight(1f)) { Name(shownName(f)); Sub("${Sizes.text(f.size)}, in ${where(f.folder)}", lines = 2) }
                             Check(o, "Tick ${f.name}") { on.tick(listOf(f), !o) }
                         }
                     }
