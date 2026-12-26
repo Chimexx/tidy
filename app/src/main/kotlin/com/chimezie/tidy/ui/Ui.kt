@@ -120,6 +120,7 @@ interface Do {
     fun acceptSuggestion() {}
     fun editRule(i: Int?) {}
     fun moveFiles() {}
+    fun moveFrom(id: String) {}
     fun ruleBy(b: By) {}
     fun ruleKind(k: Kind) {}
     fun ruleExt(x: String?) {}

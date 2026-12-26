@@ -166,15 +166,19 @@ fun BoxScope.TopGlass(b: Backdrop, title: String, back: () -> Unit, right: (@Com
         right?.invoke()
     }
 
-/** A one-line text field that keeps the cursor where the person left it, and starts it after what's already there. */
+/**
+ * A one-line text field that keeps the cursor where the person left it, and starts it after what's already there.
+ * [modifier] sizes the whole field, all of which can be tapped. [hint] shows while it's empty and names it for screen readers.
+ */
 @Composable
-fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, done: (() -> Unit)? = null) {
+fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", done: (() -> Unit)? = null) {
     var v by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     LaunchedEffect(text.isEmpty()) { if (text.isEmpty()) v = TextFieldValue() }
     BasicTextField(
-        v, { v = it; onChange(it.text) }, modifier, singleLine = true, cursorBrush = SolidColor(Blue),
+        v, { v = it; onChange(it.text) }, modifier.semantics { contentDescription = hint }, singleLine = true, cursorBrush = SolidColor(Blue),
         textStyle = TextStyle(color = c.ink, fontFamily = Onest, fontWeight = FontWeight.Medium, fontSize = 17.sp),
         keyboardOptions = KeyboardOptions(imeAction = if (done != null) ImeAction.Done else ImeAction.Search), keyboardActions = KeyboardActions(onDone = { done?.invoke() }),
+        decorationBox = { inner -> Box(Modifier.fillMaxWidth(), Alignment.CenterStart) { if (v.text.isEmpty() && hint.isNotEmpty()) T(hint, size = 17.sp, weight = 500, color = c.mute); inner() } },
     )
 }
 

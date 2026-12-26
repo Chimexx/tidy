@@ -491,6 +491,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun moveFiles() { original = null; fromRules = false; set { it.copy(edit = DraftUi(once = true, by = By.ALL), screen = Screen.EDIT, sheet = null) } }
 
+    override fun moveFrom(id: String) { moveFiles(); edit { it.copy(from = sourceLook(id)) } }
+
     private fun edit(f: (DraftUi) -> DraftUi) { set { u -> u.copy(edit = u.edit?.let(f)) }; count() }
 
     /** The rule this draft describes. */

@@ -149,7 +149,7 @@ private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Lo
         is Sheet.Name -> {
             H(s.title); T("Name", Modifier.padding(top = 16.dp, bottom = 8.dp), 15.sp, 500)
             val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            Field(s.text, on::typed, Modifier.fillMaxWidth().focusRequester(focus).background(soft, RoundedCornerShape(20.dp)).padding(18.dp, 17.dp), on::submitName)
+            Field(s.text, on::typed, Modifier.fillMaxWidth().focusRequester(focus).background(soft, RoundedCornerShape(20.dp)).padding(18.dp, 17.dp), done = on::submitName)
             Gap(18.dp); Main(s.button, enabled = s.text.isNotBlank(), onClick = on::submitName); Plain("Cancel", onClick = on::closeSheet)
         }
         is Sheet.Clash -> {

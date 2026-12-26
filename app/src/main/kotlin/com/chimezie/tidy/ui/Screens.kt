@@ -1,5 +1,7 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.RowScope
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -152,10 +154,12 @@ private val tabPad = PaddingValues(20.dp, 24.dp, 20.dp, 120.dp)
 fun Home(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
     val shown = ui.sources.filter { it.picked }
     val total = shown.sumOf { it.count }
+    val full = shown.filter { it.count > 0 || it.id == ui.opening }.sortedByDescending { it.count }; val clear = shown - full.toSet()
+    var open by rememberSaveable { mutableStateOf(false) }
     LazyColumn(m.statusBarsPadding(), contentPadding = tabPad) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Title(if (ui.busy && total == 0) "Looking…" else if (total == 0) "All sorted" else "${files(total)} to sort", Modifier.weight(1f).padding(end = 10.dp), 34f)
+                Title(if (ui.busy && total == 0) "Looking…" else if (total == 0) (if (ui.inbox.isEmpty()) "All sorted" else "Almost sorted") else "${files(total)} to sort", Modifier.weight(1f).padding(end = 10.dp), 34f)
                 Round(Ic.SEARCH, "Search files") { on.go(Screen.SEARCH) }; Spacer(Modifier.width(8.dp)); Round(Ic.GEAR, "Settings") { on.go(Screen.SETTINGS) }
             }
         }
@@ -164,7 +168,11 @@ fun Home(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
                 T("File access is off", weight = 600); Sub("Sorting is paused until it’s back on.", Modifier.padding(top = 2.dp, bottom = 14.dp)); Pill("Turn on access", true, pad = 20.dp, height = 46.dp) { on.access() }
             }
         }
-        items(shown.chunked(2)) { pair ->
+        if (ui.access && ui.inbox.isNotEmpty()) item("waiting") {
+            Row(Modifier.padding(top = 22.dp).fillMaxWidth().tap { on.go(Screen.INBOX) }.background(c.fill, RoundedCornerShape(24.dp)).padding(18.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(Ic.TRAY, 24.dp); Words("${files(ui.inbox.size)} unsorted", "No rule matched them"); Icon(Ic.NEXT, 18.dp, c.mute) }
+        }
+        // Only folders with something to do get a big tile. The rest fold into one line.
+        items(full.chunked(2), { it[0].id }) { pair ->
             Row(Modifier.padding(top = 34.dp).alpha(if (ui.access) 1f else .45f), Arrangement.spacedBy(18.dp)) {
                 for (s in pair) BoxWithConstraints(Modifier.weight(1f).tap(enabled = ui.access && s.count > 0) { on.openSource(s.id) }) {
                     val u = maxWidth / 10
@@ -173,8 +181,22 @@ fun Home(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        if (ui.access && clear.isNotEmpty()) item("clear") {
+            val turn by animateFloatAsState(if (open) 90f else 0f, spring(.7f, 500f), label = "open")
+            Column(Modifier.padding(top = if (full.isEmpty()) 14.dp else 24.dp).animateContentSize(spring(.85f, 500f))) {
+                Row3(Modifier.semantics { stateDescription = if (open) "Expanded" else "Collapsed" }.tap { open = !open }, 14.dp, line = !open) {
+                    Box(Modifier.size(24.dp), Alignment.Center) { if (ui.busy) Icon(Ic.CLOCK, 22.dp, c.mute) else Icon(Ic.CHECK, 22.dp, Color(0xFF2EA66B), 2.6f) }
+                    Words(if (ui.busy && total == 0) "Checking ${files(clear.size, "folder")}" else "${files(clear.size, "folder")} sorted", clear.joinToString(", ") { it.look.name })
+                    Icon(Ic.NEXT, 18.dp, c.mute, modifier = Modifier.rotate(turn))
+                }
+                if (open) for (row in clear.chunked(4)) Row(Modifier.padding(top = 10.dp, bottom = 8.dp)) {
+                    for (s in row) Column(Modifier.weight(1f).semantics { contentDescription = "Move files from ${s.look.name}" }.tap { on.moveFrom(s.id) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(s.look.color, 6.4.dp, emptyList()); Label(s.look.name, Modifier.padding(3.dp, 7.dp, 3.dp, 0.dp), 14f) }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
         item {
-            Head("Sort by what’s inside", 36.dp)
+            Head("Sort by what’s inside", 30.dp)
             Row3(Modifier.tap(ui.access) { on.go(Screen.GENRES) }, 12.dp) { Folder(Color(0xFFFF4F8B), 5.6.dp, List(3) { Paper.AUD }); Words("Songs by genre", when (ui.songs) { null -> "Looking…"; 0 -> "All sorted"; else -> files(ui.songs, "song") }); Icon(Ic.NEXT, 18.dp, c.mute) }
             Row3(Modifier.tap(ui.access) { on.go(Screen.MEMES) }, 12.dp) { Folder(Color(0xFFF2A900), 5.6.dp, listOf(Paper.MEME1, Paper.MEME3, Paper.MEME2)); Words("Memes", ui.memeSummary.ifEmpty { "Looking…" }); Icon(Ic.NEXT, 18.dp, c.mute) }
             Head("Move and merge", 32.dp)
@@ -525,10 +547,7 @@ fun SearchPage(ui: Ui, on: Do) {
         Column(Modifier.statusBarsPadding().padding(top = 12.dp)) {
             Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
-                Box(Modifier.weight(1f), Alignment.CenterStart) {
-                    if (ui.query.isEmpty()) T("Search files", size = 17.sp, weight = 500, color = c.mute)
-                    Field(ui.query, on::search, Modifier.fillMaxWidth())
-                }
+                Field(ui.query, on::search, Modifier.weight(1f).padding(vertical = 17.dp), "Search files")
                 if (ui.query.isNotEmpty()) Box(Modifier.size(52.dp, 56.dp).semantics { contentDescription = "Clear" }.tap(sink = .9f) { on.search("") }, Alignment.Center) { Icon(Ic.CLOSE, 20.dp) }
             }
             Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(6.dp)) { for (k in listOf(null, Kind.PDF, Kind.IMAGE, Kind.VIDEO, Kind.MUSIC, Kind.DOC, Kind.APP)) Pill(k?.label ?: "All", ui.filter == k, pad = 14.dp) { on.filter(k) } }

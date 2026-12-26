@@ -3,7 +3,6 @@ package com.chimezie.tidy.ui
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,7 +72,7 @@ fun EditPage(ui: Ui, on: Do) {
                     }
                     By.NAME -> {
                         Sub("A word in the file’s name, such as invoice.", Modifier.padding(top = 16.dp, bottom = 10.dp))
-                        Box(Modifier.fillMaxWidth().background(soft, RoundedCornerShape(20.dp)).padding(18.dp, 17.dp)) { if (d.word.isEmpty()) T("Type a word", size = 17.sp, weight = 500, color = c.mute); Field(d.word, on::ruleWord, Modifier.fillMaxWidth()) }
+                        Field(d.word, on::ruleWord, Modifier.fillMaxWidth().background(soft, RoundedCornerShape(20.dp)).padding(18.dp, 17.dp), "Type a word")
                     }
                     By.FILES -> if (d.index == null) Sub("Picked files move once.", Modifier.padding(top = 16.dp))
                     By.ALL -> {}
@@ -103,8 +102,8 @@ private fun RowScope.End(label: String, l: Look?, none: String, go: () -> Unit) 
 private fun Pick(text: String, on: Boolean, go: () -> Unit) = Box(Modifier.height(40.dp).semantics { contentDescription = text }.tap(onClick = go).background(if (on) Blue else c.fill, RoundedCornerShape(14.dp)), Alignment.Center) { T(text, Modifier.padding(horizontal = 13.dp), 15.sp, 600, if (on) androidx.compose.ui.graphics.Color.White else c.ink) }
 
 @Composable
-private fun Filter(text: String, hint: String, change: (String) -> Unit) = Row(Modifier.padding(vertical = 8.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(20.dp)).padding(16.dp, 15.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-    Icon(Ic.SEARCH, 20.dp, c.mute); Box(Modifier.weight(1f)) { if (text.isEmpty()) T(hint, size = 17.sp, color = c.mute); Field(text, change, Modifier.fillMaxWidth()) }
+private fun Filter(text: String, hint: String, change: (String) -> Unit) = Row(Modifier.padding(vertical = 8.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Icon(Ic.SEARCH, 20.dp, c.mute); Field(text, change, Modifier.weight(1f).padding(vertical = 15.dp), hint)
 }
 
 private fun List<SpotUi>.like(q: String) = q.trim().let { t -> if (t.isEmpty()) this else filter { it.path.contains(t, true) || it.look.name.contains(t, true) } }
@@ -130,9 +129,9 @@ fun FoldersPage(ui: Ui, on: Do) {
             if (asked.isEmpty() && area == null) {
                 if (p.from && p.any) item("any") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.chooseSource(null) }, 11.dp) { Dashed(50.dp, 39.dp, icon = Ic.SEARCH); Words("Any folder", "All the folders Tidy sorts") } }
                 if (!p.from) item("near") {
-                    Row(Modifier.padding(top = 18.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
-                        for (l in ui.near) Column(Modifier.width(88.dp).semantics { contentDescription = "Suggested ${l.name}" }.tap { on.chooseFolder(l.id) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(l.color, 7.dp, l.papers); Label(l.name, Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp)) }
-                        Column(Modifier.width(88.dp).tap(onClick = on::newFolder), horizontalAlignment = Alignment.CenterHorizontally) { Dashed(70.dp, 55.dp); Label("New folder", Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp)) }
+                    Row(Modifier.padding(16.dp, 18.dp, 16.dp, 0.dp)) {
+                        for (l in ui.near.take(4)) Column(Modifier.weight(1f).semantics { contentDescription = "Suggested ${l.name}" }.tap { on.chooseFolder(l.id) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(l.color, 6.2.dp, l.papers); Label(l.name, Modifier.padding(3.dp, 8.dp, 3.dp, 0.dp), 14f) }
+                        Column(Modifier.weight(1f).tap(onClick = on::newFolder), horizontalAlignment = Alignment.CenterHorizontally) { Dashed(62.dp, 48.dp); Label("New", Modifier.padding(3.dp, 8.dp, 3.dp, 0.dp), 14f) }
                     }
                 }
             }
@@ -148,7 +147,7 @@ fun FoldersPage(ui: Ui, on: Do) {
         // Outside the list, so it never scrolls away or loses the keyboard as the list changes.
         Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
-            Box(Modifier.weight(1f), Alignment.CenterStart) { if (q.isEmpty()) T("Find a folder", size = 17.sp, weight = 500, color = c.mute); Field(q, { q = it }, Modifier.fillMaxWidth()) }
+            Field(q, { q = it }, Modifier.weight(1f).padding(vertical = 17.dp), "Find a folder")
             if (q.isNotEmpty()) Box(Modifier.size(52.dp, 56.dp).semantics { contentDescription = "Clear" }.tap(sink = .9f) { q = "" }, Alignment.Center) { Icon(Ic.CLOSE, 20.dp) } else Box(Modifier.size(52.dp, 56.dp), Alignment.Center) { Icon(Ic.SEARCH, 20.dp, c.mute) }
         }
     }
