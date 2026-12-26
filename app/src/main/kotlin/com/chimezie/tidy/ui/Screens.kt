@@ -365,7 +365,7 @@ fun Rules(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on) { m ->
             val l = look(r.dest); val at = r.source; val from = "From ${if (at == null) "any folder" else if (at.startsWith("x:")) com.chimezie.tidy.core.trail(at.drop(2)) else ui.sources.firstOrNull { it.id == at }?.look?.name ?: "any folder"}"
             Row3(Modifier.animateItem(), 14.dp) {
                 Folder(l.color, 5.6.dp, if (r.special == Special.MEME) listOf(Paper.MEME1, Paper.MEME2, Paper.MEME3) else l.papers, Modifier.alpha(if (r.enabled) 1f else .4f))
-                Column(Modifier.weight(1f).tap { on.editRule(i) }) { T(r.title, weight = 600); if (r.special == Special.GENRE) Sub("$from, into your genre folders", lines = 2) else Sub("$from to ${com.chimezie.tidy.core.trail(l.path.ifEmpty { l.name })}", lines = 3) }
+                Column(Modifier.weight(1f).tap { on.editRule(i) }) { T(r.title, weight = 600); Sub(from, lines = 2); Sub("To ${if (r.special == Special.GENRE) "your genre folders" else com.chimezie.tidy.core.trail(l.path.ifEmpty { l.name })}", lines = 2) }
                 Toggle(r.enabled, r.title) { on.toggleRule(i) }
             }
         }
@@ -419,7 +419,7 @@ fun SessionPage(ui: Ui, on: Do) {
 fun Preview(ui: Ui, on: Do) {
     val s = ui.preview ?: return
     val n = ui.groups.filter { it.on }.sumOf { it.count }; val all = ui.groups.sumOf { it.count }
-    Page(s.look.name, on::back, "${files(all)}, ${files(ui.groups.size, "folder")}", if (ui.copies) "Copied, so your chats still open them." else "Tap a group to see its files or change the folder.", if (n > 0) (if (ui.copies) "Copy ${files(n)}" else "Sort ${files(n)}") else "Pick at least one folder", n > 0, on::sort,
+    Page(s.look.name, on::back, "${files(all)}, ${files(ui.groups.size, "folder")}", if (ui.copies) "Copied, so your chats still open them." else "Tap a group to see or change it.", if (n > 0) (if (ui.copies) "Copy ${files(n)}" else "Sort ${files(n)}") else "Pick at least one folder", n > 0, on::sort,
         right = { Box(Modifier.height(56.dp).tap { on.go(Screen.RULES) }.padding(horizontal = 22.dp), Alignment.Center) { T("Edit rules", weight = 500) } }) {
         for (g in ui.groups) group(g, on)
     }
@@ -465,15 +465,15 @@ fun Sorting(ui: Ui, on: Do, freeze: Float? = null) {
 fun Done(ui: Ui, on: Do) {
     val s = ui.sort ?: return
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().padding(20.dp, 64.dp, 20.dp, 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Folder(s.look.color, 19.dp, emptyList(), mark = Ic.CHECK)
+        Folder(s.look.color, if (s.into.size > 2) 13.dp else 19.dp, emptyList(), mark = Ic.CHECK)
         Title(s.title, Modifier.padding(top = 34.dp), 34f, TextAlign.Center)
         T(if (s.failed > 0) "${files(s.moved)} done. ${s.failed} couldn’t be moved." else "${files(s.moved)} ${if (s.copied) "copied. Originals are still there." else "moved. Nothing was deleted."}", Modifier.padding(top = 8.dp), color = c.mute)
-        Column(Modifier.padding(top = 22.dp).weight(1f, false).verticalScroll(rememberScrollState())) { for (g in s.into.filter { it.count > 0 }) Row3(pad = 9.dp) { Folder(g.look.color, 5.dp, g.look.papers); Column(Modifier.weight(1f)) { T(g.look.name, weight = 600); Sub("In ${g.to}", lines = 2) }; T("%,d".format(g.count), weight = 600, mono = true) } }
-        if (s.canKeep) Row(Modifier.padding(top = 34.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) { Words("Keep ${s.look.name.let { if (it == "Songs" || it == "Memes") it.lowercase() else it }} sorted", "New files will move by themselves"); Toggle(s.auto, "Keep ${s.look.name} sorted", on::keepSorted) }
-        if (s.offer != null) Row(Modifier.padding(top = 34.dp).fillMaxWidth().tap(sink = 1f, onClick = on::saveOffer).background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(top = 22.dp).weight(1f).verticalScroll(rememberScrollState())) { for (g in s.into.filter { it.count > 0 }) Row3(pad = 9.dp) { Folder(g.look.color, 5.dp, g.look.papers); Column(Modifier.weight(1f)) { T(g.look.name, weight = 600); Sub("In ${g.to}", lines = 2) }; T("%,d".format(g.count), weight = 600, mono = true) } }
+        if (s.canKeep) Row(Modifier.padding(top = 16.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) { Words("Keep ${s.look.name.let { if (it == "Songs" || it == "Memes") it.lowercase() else it }} sorted", "New files will move by themselves"); Toggle(s.auto, "Keep ${s.look.name} sorted", on::keepSorted) }
+        if (s.offer != null) Row(Modifier.padding(top = 16.dp).fillMaxWidth().tap(sink = 1f, onClick = on::saveOffer).background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) { T(if (s.offered) "Saved as a rule" else "Save this as a rule?", weight = 600); Sub(s.offer, lines = 2) }; Toggle(s.offered, "Save this as a rule", on::saveOffer)
         }
-        Spacer(Modifier.weight(1f))
+        Gap(16.dp)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { Soft("Undo", Modifier.weight(1f), 58.dp, on::undoSort); Main("Done", Modifier.weight(1f)) { on.go(Screen.HOME) } }
     }
 }

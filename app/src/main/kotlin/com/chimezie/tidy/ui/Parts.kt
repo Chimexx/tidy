@@ -198,7 +198,7 @@ val Root = androidx.compose.runtime.staticCompositionLocalOf { "" }
 /** Where files are and where they will go, one under the other. */
 @Composable
 fun Route(from: String, to: String?, new: Boolean = false, modifier: Modifier = Modifier) = Column(modifier) {
-    @Composable fun line(label: String, text: String, color: Color, weight: Int) = Row(Modifier.padding(top = 3.dp)) { T(label, Modifier.width(44.dp), 15.sp, 400, c.mute); T(text, Modifier.weight(1f), 15.sp, weight, color, lines = 3) }
+    @Composable fun line(label: String, text: String, color: Color, weight: Int) = Row(Modifier.padding(top = 3.dp)) { T(label, Modifier.width(44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)), 15.sp, 400, c.mute); T(text, Modifier.weight(1f), 15.sp, weight, color, lines = 3) }
     if (from.isNotEmpty()) line("From", from, c.ink, 500)
     if (to != null) line("To", if (new) "$to (new folder)" else to, c.ink, 600)
 }
