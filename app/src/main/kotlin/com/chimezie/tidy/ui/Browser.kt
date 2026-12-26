@@ -1,5 +1,10 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -99,10 +104,8 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
     val busy = ui.moving != null || toast != null
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
-            Column(Modifier.fillMaxWidth().headerArt()) {
-                if (ui.tabsBottom) Spacer(Modifier.statusBarsPadding()) else TabStrip(ui, on, Modifier.statusBarsPadding().padding(top = 4.dp))
-                ui.pane?.let { PaneHead(it, ui, on, app) }
-            }
+            if (!ui.tabsBottom) TabStrip(ui, on, Modifier.blendUp().statusBarsPadding().padding(top = 2.dp))
+            Box(Modifier.fillMaxWidth().headerArt().then(if (ui.tabsBottom) Modifier.statusBarsPadding() else Modifier)) { ui.pane?.let { PaneHead(it, ui, on, app) } }
             Row(Modifier.weight(1f)) {
                 val under = (if (ui.clip != null) 176.dp else if (ui.moving != null) 116.dp else 8.dp) + if (ui.tabsBottom) TabsHeight else 0.dp
                 val bar: @Composable () -> Unit = { Box(Modifier.navigationBarsPadding().padding(horizontal = 6.dp)) { SideRail(ui, on, app, under) } }
@@ -120,7 +123,7 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
                 ui.clip != null && !selecting -> Clipboard(b, ui, on)
                 !ui.tabsBottom -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
             }
-            if (ui.tabsBottom) TabStrip(ui, on, Modifier.navigationBarsPadding().padding(8.dp, 0.dp, 8.dp, 6.dp).glass(b, 24.dp).padding(vertical = 4.dp))
+            if (ui.tabsBottom) TabStrip(ui, on, Modifier.glass(b, 0.dp, shadow = false, edge = false).blendDown().navigationBarsPadding().padding(bottom = 2.dp))
         }
     }
 }
@@ -128,7 +131,7 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
 /** With the tabs underneath, they are what keeps clear of the system's bar. */
 private fun Modifier.aboveBar(ui: BrowseUi) = if (ui.tabsBottom) this else navigationBarsPadding()
 
-private val TabsHeight = 60.dp
+private val TabsHeight = 54.dp
 
 /** A held tab: its name in full, and what can be done with it. */
 private fun tabMenu(p: Pane, i: Int, ui: BrowseUi, on: BrowseDo) = MenuList(
@@ -138,6 +141,7 @@ private fun tabMenu(p: Pane, i: Int, ui: BrowseUi, on: BrowseDo) = MenuList(
         Action(Ic.OPEN, "Open a path") { on.openPath() },
         Action(Ic.CLOSE, "Close tab") { on.closeTab(i) },
     ), listOf(
+        Action(Ic.GRID, "See all tabs") { on.overview(true) },
         Action(Ic.MOVE, if (ui.tabsBottom) "Move tabs to the top" else "Move tabs to the bottom") { on.tabsBottom(!ui.tabsBottom) },
     ), listOf(
         Action(Ic.CLOSE, "Close other tabs") { on.closeOtherTabs(i) },
@@ -145,39 +149,75 @@ private fun tabMenu(p: Pane, i: Int, ui: BrowseUi, on: BrowseDo) = MenuList(
     )),
 )
 
+/** The strip along the top comes out of the page's own colour, so it has no edge by the clock. */
+@Composable
+private fun Modifier.blendUp(): Modifier {
+    val page = c.bg; val strip = c.strip; val line = c.line
+    return drawBehind {
+        drawRect(Brush.verticalGradient(0f to page, .3f to page, 1f to strip))
+        drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
+    }
+}
+
+/** The strip along the bottom is glass by the files and melts into the page where the phone's own bar sits. */
+@Composable
+private fun Modifier.blendDown(): Modifier {
+    val page = c.bg; val line = c.line
+    return drawBehind {
+        drawRect(Brush.verticalGradient(0f to page.copy(alpha = 0f), .35f to page.copy(alpha = .3f), .8f to page, 1f to page))
+        drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx()))
+    }
+}
+
+/** Plain columns with thin lines between them. A tab is held for its menu; the open one also shows it when tapped. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
     val menus = LocalMenu.current
     val strip = rememberLazyListState()
     LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
-    Row(modifier.fillMaxWidth().padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(Modifier.weight(1f, fill = false), strip, PaddingValues(start = 10.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val below = ui.tabsBottom; val accent = c.accent; val ink = c.ink; val line = c.line
+    Row(modifier.fillMaxWidth().height(TabHeight), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(
+            // Names fade out where more tabs are waiting to be scrolled to.
+            Modifier.weight(1f, fill = false).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                val f = 28.dp.toPx() / size.width
+                if (strip.canScrollForward) drawRect(Brush.horizontalGradient(1f - f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                if (strip.canScrollBackward) drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black), blendMode = BlendMode.DstIn)
+            }, strip,
+        ) {
             itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
                 val here = i == ui.at
-                val chip by animateColorAsState(if (here) c.accent else c.fill, label = "tab")
-                val ink = if (here) c.onAccent else c.ink
+                val lit by animateFloatAsState(if (here) 1f else 0f, tween(200), label = "tab")
                 Row(
-                    Modifier.animateItem().widthIn(max = 168.dp).heightIn(min = 40.dp)
+                    Modifier.animateItem().widthIn(min = 84.dp, max = 176.dp).fillMaxHeight()
                         .semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }
-                        .clip(RoundedCornerShape(15.dp)).drawBehind { drawRect(chip) }
-                        .combinedClickable(role = Role.Tab, onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, ui, on) }) { on.showTab(i) }
-                        .padding(start = 11.dp, end = if (here) 2.dp else 13.dp),
-                    Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
+                        .drawBehind {
+                            val w = size.width; val h = size.height
+                            // Both the light and the dividers are strongest by the files and gone at the outer edge.
+                            fun out(color: Color) = Brush.verticalGradient(if (below) listOf(color, color.copy(alpha = 0f)) else listOf(color.copy(alpha = 0f), color))
+                            if (lit > 0f) {
+                                drawRect(out(ink.copy(alpha = .15f * lit)))
+                                val t = 2.dp.toPx(); val long = w * lit
+                                drawRect(accent, Offset((w - long) / 2, if (below) 0f else h - t), Size(long, t))
+                            }
+                            drawRect(out(line), Offset(w - 1.dp.toPx(), 0f), Size(1.dp.toPx(), h))
+                        }
+                        .combinedClickable(role = Role.Tab, onLongClickLabel = "Tab menu", onLongClick = { menus.open = tabMenu(p, i, ui, on) }) { if (here) menus.open = tabMenu(p, i, ui, on) else on.showTab(i) }
+                        .padding(horizontal = 16.dp),
+                    Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
                 ) {
-                    TabMark(p, ui.moving, ink)
-                    T(p.title, Modifier.weight(1f, fill = false), 14.sp, if (here) 600 else 500, ink, grow = false)
-                    if (here) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = "Close tab" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 13.dp, ink) }
+                    if (ui.moving?.intoPath == p.path) TabMark(p, ui.moving)
+                    T(p.title, Modifier.weight(1f, fill = false), 14.5.sp, if (here) 600 else 400, if (here) ink else c.mute, grow = false)
                 }
             }
         }
-        Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "New tab" }.combinedClickable(onLongClickLabel = "Open a path", onLongClick = on::openPath, onClick = on::newTab), Alignment.Center) { Icon(Ic.PLUS, 20.dp) }
-        Spacer(Modifier.weight(.0001f))
-        Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "Show all tabs" }.tap(sink = .85f) { on.overview(true) }, Alignment.Center) {
-            Box(Modifier.size(21.dp).border(1.7.dp, c.ink, RoundedCornerShape(6.dp)), Alignment.Center) { T("${ui.panes.size}", size = 11.sp, weight = 700, tight = true) }
-        }
+        Box(Modifier.width(52.dp).fillMaxHeight().semantics { contentDescription = "New tab" }.combinedClickable(onLongClickLabel = "Open a path", onLongClick = on::openPath, onClick = on::newTab), Alignment.Center) { Icon(Ic.PLUS, 20.dp) }
     }
 }
+
+private val TabHeight = 50.dp
 
 /** A tab's small picture, ringed with progress while files are arriving in it. */
 @Composable

@@ -56,7 +56,7 @@ private val vivid = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturatio
 private val canBlur = Build.VERSION.SDK_INT >= 31
 
 @Composable
-fun Modifier.glass(b: Backdrop, radius: Dp, shadow: Boolean = true, under: Color = Color.Transparent): Modifier {
+fun Modifier.glass(b: Backdrop, radius: Dp, shadow: Boolean = true, under: Color = Color.Transparent, edge: Boolean = true): Modifier {
     val p = c
     val layer = rememberGraphicsLayer()
     var at by remember { mutableStateOf(Offset.Zero) }
@@ -82,7 +82,7 @@ fun Modifier.glass(b: Backdrop, radius: Dp, shadow: Boolean = true, under: Color
             drawRect(under)
             drawRect(if (canBlur) p.glass else p.glass.copy(alpha = 0.96f))
         }
-        .border(1.dp, p.edge, shape)
+        .then(if (edge) Modifier.border(1.dp, p.edge, shape) else Modifier)
 }
 
 /** A soft shadow drawn only outside the shape, so it never muddies see-through glass. */

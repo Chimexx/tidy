@@ -73,16 +73,15 @@ internal fun Top(body: LazyListScope.() -> Unit) = Box(Modifier.fillMaxSize().ba
     val list = rememberLazyListState()
     val moved by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
     LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), list, contentPadding = PaddingValues(bottom = 40.dp), content = body)
-    // The title's pattern reaches under the status bar; once scrolled, the clock gets a plain strip to sit on.
+    // Once scrolled, the clock gets a plain strip to sit on.
     if (moved) Spacer(Modifier.fillMaxWidth().background(c.bg).statusBarsPadding())
 }
 
 @Composable
 internal fun TopTitle(title: String, sub: String? = null, right: @Composable RowScope.() -> Unit = {}) {
-    val roomy = Header.current != HeaderArt.NONE
-    Column(Modifier.fillMaxWidth().headerArt().statusBarsPadding().padding(top = 4.dp, bottom = if (roomy) 14.dp else 0.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = if (roomy) 72.dp else 48.dp).padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) { T(title, Modifier.weight(1f), if (roomy) 26.sp else 19.sp, if (roomy) 700 else 600); right() }
-        if (sub != null) T(sub, Modifier.padding(start = 22.dp, end = 22.dp), 14.sp, color = if (roomy) c.ink else c.mute, lines = 2)
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 4.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) { T(title, Modifier.weight(1f), 19.sp, 600); right() }
+        if (sub != null) T(sub, Modifier.padding(start = 22.dp, end = 22.dp), 14.sp, color = c.mute, lines = 2)
     }
 }
 
@@ -332,14 +331,15 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
     item("own") {
         T("Your own colour", Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp), 19.sp, 600)
         ColorPicker(ui.accent, on::accent)
-        T("Header pattern", Modifier.padding(start = 22.dp, top = 24.dp, bottom = 10.dp), 19.sp, 600)
+        T("Folder path colour", Modifier.padding(start = 22.dp, top = 24.dp, bottom = 2.dp), 19.sp, 600)
+        T("A soft light behind the path when you browse", Modifier.padding(start = 22.dp, end = 22.dp, bottom = 10.dp), 14.sp, color = c.mute, lines = 2)
     }
     items(HeaderArt.entries.chunked(3), { "art" + it.first().name }) { row ->
         Row(Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
             for (h in row) {
                 val o = h == HeaderArt.of(ui.header)
-                Box(Modifier.weight(1f).height(72.dp).semantics { contentDescription = "${h.label} header"; stateDescription = if (o) "Selected" else "Not selected" }.tap { on.header(h.name) }
-                    .border(2.5.dp, if (o) c.ink else Color.Transparent, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp)).background(c.fill).drawBehind { with(h) { paint() } }, Alignment.BottomStart) {
+                Box(Modifier.weight(1f).height(72.dp).semantics { contentDescription = "${h.label} path colour"; stateDescription = if (o) "Selected" else "Not selected" }.tap { on.header(h.name) }
+                    .border(2.5.dp, if (o) c.ink else Color.Transparent, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp)).background(c.fill).headerSample(h), Alignment.BottomStart) {
                     Box(Modifier.padding(6.dp).background(c.bg.copy(alpha = .85f), CircleShape).padding(horizontal = 9.dp, vertical = 2.dp)) { T(h.label, size = 11.5.sp, weight = 600, grow = false) }
                 }
             }
@@ -361,7 +361,7 @@ val OnClash.label get() = when (this) { OnClash.KEEP_BOTH -> "Keep both"; OnClas
 /** A page reached from a gear or a row: a way back, its name, and plain rows. */
 @Composable
 private fun Plain(title: String, back: () -> Unit, body: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize().background(c.bg)) {
-    Row(Modifier.fillMaxWidth().headerArt().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).semantics { contentDescription = "Back" }.tap(onClick = back), Alignment.Center) { Icon(Ic.BACK, 22.dp) }
         T(title, Modifier.weight(1f).padding(start = 4.dp), 19.sp, 600)
     }
