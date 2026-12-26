@@ -158,8 +158,29 @@ class FlowTest {
         until("waiting") { ui.inbox.size == 4 }; while (ui.inbox[0].ext != "apk") m.skip()
         assertEquals("Apps", ui.bins[0].name); assertTrue(ui.bins.none { it.name == "Receipts" })
         m.alike(); m.file(0); until("all moved") { has("Download/Apps/app0.apk") && has("Download/Apps/app1.apk") && has("Download/Apps/app2.apk") }
-        until("told") { ui.toast?.text == "3 files moved to Apps" }; assertEquals(setOf("apk"), e.store.rules[0].exts); assertFalse(ui.alike)
+        until("told") { ui.toast?.text == "3 files moved to Apps" }; assertEquals("last, so other rules come first", setOf("apk"), e.store.rules.last().exts); assertFalse(ui.alike)
         m.undoToast(); until("back") { has("Applications/app0.apk") && has("Applications/app2.apk") }; assertTrue(e.store.rules.none { it.exts.isNotEmpty() })
+    }
+
+    @Test fun ticksSeveralThenMovesOrDeletesThem() {
+        repeat(4) { put("Download/f$it.xyz") }; put("Documents/Odd/old.txt"); start(); until("waiting") { ui.inbox.size == 4 }
+        m.go(Screen.INBOX); m.tick(ui.inbox.filter { it.name in listOf("f0.xyz", "f1.xyz") }, true); m.moveTicked(); assertEquals("Move 2 files to", ui.picker!!.title); pick("/Documents/Odd")
+        until("moved") { has("Documents/Odd/f0.xyz") && has("Documents/Odd/f1.xyz") }; until("told") { ui.toast?.text == "2 files moved to Odd" }; assertTrue(ui.picked.isEmpty()); assertEquals(Screen.INBOX, ui.screen)
+        m.undoToast(); until("back") { has("Download/f0.xyz") && has("Download/f1.xyz") }; until("listed") { ui.inbox.size == 4 && !ui.busy }
+        m.tick(ui.inbox.take(3), true); m.deleteTicked(); until("deleted") { ui.inbox.size == 1 && e.trash.list().size == 3 }; until("told") { ui.toast?.text == "3 files moved to Trash" }
+        m.undoToast(); until("restored") { (0..3).all { has("Download/f$it.xyz") } }; assertTrue(e.trash.list().isEmpty())
+        m.moveTicked(); assertEquals("nothing ticked", Screen.INBOX, ui.screen)
+        m.peek(ui.inbox[0]); m.peekMove(); assertEquals("the folder just used comes first", "Odd", ui.near[0].name)
+    }
+
+    @Test fun deletesFromTheCardAndThePreview() {
+        put("Download/a.xyz"); put("Download/b.pdf"); put("Download/c.pdf"); start(); until("waiting") { ui.inbox.size == 1 }
+        m.go(Screen.INBOX); m.inboxView(); assertTrue(ui.single); m.deleteTop(); until("gone") { !has("Download/a.xyz") }; until("empty") { ui.inbox.isEmpty() }
+        m.openSource("downloads"); until("preview") { ui.screen == Screen.PREVIEW }; m.peek(ui.groups[0].files.first { it.name == "b.pdf" }); m.peekDelete(); until("gone") { !has("Download/b.pdf") && ui.groups.single().count == 1 }; assertEquals(Screen.PREVIEW, ui.screen)
+    }
+
+    @Test fun makesAFolderFromWhatWasTyped() {
+        put("Download/a.xyz"); start(); until("waiting") { ui.inbox.size == 1 }; m.go(Screen.INBOX); m.tick(ui.inbox, true); m.moveTicked(); m.makeFolder("Trips"); until("moved") { has("Documents/Trips/a.xyz") }
     }
 
     @Test fun lookingInsideThenChoosingAnywhere() {

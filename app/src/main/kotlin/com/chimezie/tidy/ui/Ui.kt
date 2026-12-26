@@ -73,7 +73,9 @@ data class Ui(
     val dupes: List<DupeUi>? = null, val large: List<FileItem>? = null,
     val preview: SourceUi? = null, val copies: Boolean = false, val groups: List<GroupUi> = emptyList(),
     val sort: SortUi? = null,
-    val inbox: List<FileItem> = emptyList(), val bins: List<Look> = emptyList(), val filed: Int = 0, val alike: Boolean = false,
+    val inbox: List<FileItem> = emptyList(), val bins: List<Look> = emptyList(), val filed: Int = 0, val alike: Boolean = false, val single: Boolean = false,
+    /** Folders worth offering first, and ready-made ones that aren't on the phone yet. */
+    val near: List<Look> = emptyList(), val fresh: List<Look> = emptyList(),
     val edit: DraftUi? = null, val picker: Picker? = null, val spots: List<SpotUi>? = null, val marked: Set<String> = emptySet(), val pickFrom: List<FileItem>? = null,
     val peek: FileItem? = null, val chats: List<ChatUi> = emptyList(),
     val rules: List<Rule> = emptyList(),
@@ -108,6 +110,12 @@ interface Do {
     fun keepSorted() {}
     fun file(bin: Int) {}
     fun skip() {}
+    fun inboxView() {}
+    fun tick(files: List<FileItem>, on: Boolean) {}
+    fun moveTicked() {}
+    fun deleteTicked() {}
+    fun deleteTop() {}
+    fun peekDelete() {}
     fun undoInbox() {}
     fun acceptSuggestion() {}
     fun editRule(i: Int?) {}
@@ -155,6 +163,7 @@ interface Do {
     fun trashFile() {}
     fun chooseFolder(name: String) {}
     fun newFolder() {}
+    fun makeFolder(name: String) {}
     fun typed(s: String) {}
     fun submitName() {}
     fun toggleDupe(i: Int) {}

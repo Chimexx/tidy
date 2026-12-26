@@ -71,7 +71,7 @@ fun Peek(f: FileItem, screen: Screen, on: Do) = Column(Modifier.fillMaxSize().ba
     Sub("${f.kind.one}, ${Sizes.text(f.size)}, in ${placeName(f.folder)}", Modifier.padding(top = 4.dp))
     if (f.kind == Kind.MUSIC) Listen(f)
     Gap(18.dp)
-    if (screen in setOf(Screen.INBOX, Screen.PREVIEW, Screen.SEARCH, Screen.LARGE)) Main("Choose folder", onClick = on::peekMove) else Main("Done") { on.peek(null) }
+    if (screen in setOf(Screen.INBOX, Screen.PREVIEW, Screen.SEARCH, Screen.LARGE)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Soft("Delete", Modifier.weight(1f), 58.dp, on::peekDelete); Main("Choose folder", Modifier.weight(1.5f), onClick = on::peekMove) } else Main("Done") { on.peek(null) }
 }
 
 /** The whole picture, turned the right way up and no bigger than a screen needs. */

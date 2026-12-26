@@ -37,6 +37,10 @@ class TouchTest {
         override fun sort() { did += "sort" }
         override fun typed(text: String) { did += text; ui = ui.copy(sheet = (ui.sheet as Sheet.Name).copy(text = text)) }
         override fun peek(f: com.chimezie.tidy.core.FileItem?) { did += "peek ${f?.name}" }
+        override fun chooseFolder(name: String) { did += "choose $name" }
+        override fun tick(files: List<com.chimezie.tidy.core.FileItem>, on: Boolean) { did += "tick ${files.joinToString { it.name }} $on" }
+        override fun deleteTicked() { did += "deleteTicked" }
+        override fun moveTicked() { did += "moveTicked" }
         override fun peekMove() { did += "peekMove" }
         override fun closeSheet() { did += "close"; ui = ui.copy(sheet = null) }
     }
@@ -49,16 +53,26 @@ class TouchTest {
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000)
     }
 
-    @Test fun draggingACardOntoAFolderFilesIt() { show("inbox"); drag("Work"); assertEquals(listOf("file 2"), did) }
+    @Test fun draggingACardOntoAFolderFilesIt() { show("inboxcard"); drag("Work"); assertEquals(listOf("file 2"), did) }
     @Test fun lettingGoElsewhereFilesNothing() {
-        show("inbox")
+        show("inboxcard")
         rule.onNodeWithText("Invoice_0412.pdf").performTouchInput { down(center); repeat(10) { moveBy(Offset(4f, -8f)) }; up() }
         rule.waitForIdle(); assertEquals(emptyList<String>(), did); rule.onNodeWithText("Invoice_0412.pdf").assertIsDisplayed()
     }
-    @Test fun tappingAFolderFilesTooForAnyoneWhoCannotDrag() { show("inbox"); rule.onNodeWithContentDescription("Move to Receipts").performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000); assertEquals(listOf("file 1"), did) }
-    @Test fun draggingOntoOtherOpensTheFolderList() { show("inbox"); drag("another folder"); assertEquals(listOf("file 3"), did) }
-    @Test fun tappingThePictureLooksInside() { show("inbox"); rule.onNodeWithContentDescription("Look inside").performClick(); assertEquals(listOf("peek Invoice_0412.pdf"), did) }
+    @Test fun tappingAFolderFilesTooForAnyoneWhoCannotDrag() { show("inboxcard"); rule.onNodeWithContentDescription("Move to Receipts").performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000); assertEquals(listOf("file 1"), did) }
+    @Test fun draggingOntoOtherOpensTheFolderList() { show("inboxcard"); drag("another folder"); assertEquals(listOf("file 3"), did) }
+    @Test fun tappingThePictureLooksInside() { show("inboxcard"); rule.onNodeWithContentDescription("Look inside").performClick(); assertEquals(listOf("peek Invoice_0412.pdf"), did) }
     @Test fun choosingFromAPreview() { show("peeksong"); rule.onNodeWithText("Choose folder").performClick(); assertEquals(listOf("peekMove"), did) }
+    @Test fun searchingForAFolderKeepsTheKeyboard() {
+        show("folders")
+        for (x in listOf("s", "c", "h")) { rule.onNode(hasSetTextAction()).also { if (x == "s") it.performClick() }; rule.onNode(hasSetTextAction() and isFocused()).performTextInput(x); rule.waitForIdle() }
+        rule.onNode(hasSetTextAction() and isFocused()).assertIsDisplayed(); rule.onNodeWithText("School").assertIsDisplayed(); rule.onNodeWithText("Create “sch”").assertIsDisplayed()
+        rule.onNodeWithText("School").performClick(); assertEquals(listOf("choose /Documents/School"), did)
+    }
+    @Test fun tickingThenDeletingOrMoving() {
+        show("inbox"); rule.onNodeWithText("scan 3.pdf").performClick(); assertEquals(listOf("tick scan 3.pdf true"), did)
+        ui = Sample.screens.getValue("inboxticked"); rule.waitForIdle(); rule.onNodeWithText("Delete").performClick(); rule.onNodeWithText("Move 2").performClick(); assertEquals(listOf("deleteTicked", "moveTicked"), did.drop(1))
+    }
     @Test fun openingAFolderAndSorting() { show("home"); rule.onNodeWithText("Downloads").performClick(); assertEquals(listOf("open downloads"), did) }
     @Test fun sortButton() { show("preview"); rule.onNodeWithText("Sort 148 files").performClick(); assertEquals(listOf("sort"), did) }
     @Test fun typingGoesAfterTheOldName() { show("name"); rule.onNode(hasSetTextAction() and isFocused()).performTextInput(" fees"); rule.waitForIdle(); assertEquals("School fees", did.last()) }

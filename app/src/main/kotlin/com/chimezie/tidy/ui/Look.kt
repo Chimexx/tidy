@@ -68,6 +68,17 @@ fun T(
     ),
 )
 
+/** A short centred name that gets a little smaller before it is cut, and never breaks onto a second line. */
+@Composable
+fun Label(text: String, modifier: Modifier = Modifier, size: Float = 15f) {
+    var shrink by remember(text) { mutableFloatStateOf(1f) }
+    BasicText(
+        text, modifier, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        style = TextStyle(color = c.ink, fontFamily = Onest, fontWeight = FontWeight.SemiBold, fontSize = (size * shrink).sp, textAlign = TextAlign.Center),
+        onTextLayout = { if (it.hasVisualOverflow && shrink > 0.75f) shrink -= 0.05f },
+    )
+}
+
 /** A title that shrinks a little to stay on one line instead of wrapping. */
 @Composable
 fun Title(text: String, modifier: Modifier = Modifier, size: Float = 30f, align: TextAlign = TextAlign.Start) {
@@ -108,6 +119,7 @@ enum class Ic(val d: String) {
     SHARE("M12 15V4m0 0L8 8m4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"),
     MOVE("M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 13h6m0 0-2.2-2.2M15 13l-2.2 2.2"),
     PEN("M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"), UP("M12 19V5m0 0-6 6m6-6 6 6"),
+    LIST("M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"), CARD("M8 4h8a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 16 20H8a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 8 4zM3 7v10M21 7v10"),
     EYE("M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"), PLAY("M8 5.5l10 6.5-10 6.5z"), GO("M5 12h14m0 0-5-5m5 5-5 5");
 
     val path by lazy { PathParser().parsePathString(d).toPath() }

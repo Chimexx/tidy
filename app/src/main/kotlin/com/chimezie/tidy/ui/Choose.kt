@@ -1,5 +1,15 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,19 +112,45 @@ private fun List<SpotUi>.like(q: String) = q.trim().let { t -> if (t.isEmpty()) 
 @Composable
 private fun SpotRow(s: SpotUi, modifier: Modifier, count: Int, end: @Composable () -> Unit = {}) = Row3(modifier, 11.dp) { Folder(s.look.color, 5.dp, if (count > 0) s.look.papers else emptyList()); Words(s.look.name, "${s.place}, ${if (count == 0) "empty" else files(count)}"); end() }
 
-/** Every folder on the phone, with the usual ones first. */
+/** Every folder on the phone. Search stays at the top, and the likeliest folders come first. */
 @Composable
 fun FoldersPage(ui: Ui, on: Do) {
     val p = ui.picker ?: return
-    var q by remember { mutableStateOf("") }
-    val spots = ui.spots.orEmpty().filter { !p.from || it.files > 0 }.like(q)
-    Page("", on::back, p.title, null) {
-        if (p.from) {
-            if (p.any) item { Row3(Modifier.tap { on.chooseSource(null) }, 11.dp) { Dashed(50.dp, 39.dp, icon = Ic.SEARCH); Words("Any folder", "All the folders Tidy sorts") } }
-        } else if (q.isEmpty()) item { Grid(ui.folders, on::chooseFolder, on::newFolder) }
-        item { Head("On this phone"); if (ui.spots == null) Sub("Looking…", Modifier.padding(top = 8.dp)) else if (ui.spots.size > 6 || q.isNotEmpty()) Filter(q, "Find a folder") { q = it } }
-        items(spots, { it.path }) { s -> SpotRow(s, Modifier.tap { if (p.from) on.chooseSource(s.look.id) else on.chooseFolder(s.look.id) }, s.files) }
-        if (ui.spots != null && spots.isEmpty()) item { Sub("No folder has that name", Modifier.padding(top = 14.dp)) }
+    var q by remember { mutableStateOf("") }; var area by remember { mutableStateOf<String?>(null) }
+    val b = rememberBackdrop(); val asked = q.trim()
+    val all = ui.spots.orEmpty().filter { !p.from || it.files > 0 }
+    // The big folders at the top of the phone, for narrowing down without typing.
+    val areas = all.groupingBy { it.path.substringBefore('/') }.eachCount().filter { it.value > 1 }.keys.toList()
+    val spots = all.filter { area == null || it.path.substringBefore('/') == area }.like(asked).sortedWith(compareBy({ it.all == 0 }, { !it.look.name.startsWith(asked, true) }, { !it.look.name.contains(asked, true) }, { it.look.name.lowercase() }))
+    val state = rememberLazyListState()
+    LaunchedEffect(asked, area) { state.scrollToItem(0) }
+    Box(Modifier.fillMaxSize().imePadding()) {
+        LazyColumn(Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), state, PaddingValues(0.dp, 86.dp, 0.dp, 60.dp)) {
+            item("title") { Title(p.title, Modifier.padding(horizontal = 20.dp)) }
+            if (asked.isEmpty() && area == null) {
+                if (p.from && p.any) item("any") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.chooseSource(null) }, 11.dp) { Dashed(50.dp, 39.dp, icon = Ic.SEARCH); Words("Any folder", "All the folders Tidy sorts") } }
+                if (!p.from) item("near") {
+                    Row(Modifier.padding(top = 18.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+                        for (l in ui.near) Column(Modifier.width(88.dp).semantics { contentDescription = "Suggested ${l.name}" }.tap { on.chooseFolder(l.id) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(l.color, 7.dp, l.papers); Label(l.name, Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp)) }
+                        Column(Modifier.width(88.dp).tap(onClick = on::newFolder), horizontalAlignment = Alignment.CenterHorizontally) { Dashed(70.dp, 55.dp); Label("New folder", Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp)) }
+                    }
+                }
+            }
+            if (asked.isEmpty() && areas.size > 1) item("areas") {
+                Row(Modifier.padding(top = 22.dp, bottom = 4.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(6.dp)) { Pill("All", area == null, pad = 14.dp) { area = null }; for (a in areas) Pill(placeName(a), area == a, pad = 14.dp) { area = a } }
+            }
+            if (ui.spots == null) item("wait") { Sub("Looking…", Modifier.padding(20.dp, 14.dp)) }
+            items(spots, { it.path }) { s -> SpotRow(s, Modifier.padding(horizontal = 20.dp).tap(sink = .99f) { if (p.from) on.chooseSource(s.look.id) else on.chooseFolder(s.look.id) }, s.files) }
+            if (!p.from) items(ui.fresh.filter { area == null && it.name.contains(asked, true) }, { "new/" + it.id }) { l -> Row3(Modifier.padding(horizontal = 20.dp).tap(sink = .99f) { on.chooseFolder(l.id) }, 11.dp) { Folder(l.color, 5.dp, emptyList()); Words(l.name, "Tidy will create it") } }
+            if (asked.isNotEmpty() && !p.from && all.none { it.look.name.equals(asked, true) } && ui.fresh.none { it.name.equals(asked, true) }) item("make") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.makeFolder(asked) }, 11.dp) { Dashed(50.dp, 39.dp); Words("Create “$asked”", "A new folder in Documents") } }
+            else if (ui.spots != null && spots.isEmpty()) item("none") { Sub("No folder has that name", Modifier.padding(20.dp, 14.dp)) }
+        }
+        // Outside the list, so it never scrolls away or loses the keyboard as the list changes.
+        Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
+            Box(Modifier.weight(1f), Alignment.CenterStart) { if (q.isEmpty()) T("Find a folder", size = 17.sp, weight = 500, color = c.mute); Field(q, { q = it }, Modifier.fillMaxWidth()) }
+            if (q.isNotEmpty()) Box(Modifier.size(52.dp, 56.dp).semantics { contentDescription = "Clear" }.tap(sink = .9f) { q = "" }, Alignment.Center) { Icon(Ic.CLOSE, 20.dp) } else Box(Modifier.size(52.dp, 56.dp), Alignment.Center) { Icon(Ic.SEARCH, 20.dp, c.mute) }
+        }
     }
 }
 

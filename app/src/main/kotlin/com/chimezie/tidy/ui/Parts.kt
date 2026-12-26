@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -141,7 +142,7 @@ fun Page(
     right: (@Composable () -> Unit)? = null, body: LazyListScope.() -> Unit,
 ) {
     val b = rememberBackdrop()
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(
             Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), rememberLazyListState(),
             PaddingValues(20.dp, 86.dp, 20.dp, if (action != null) 150.dp else 60.dp),

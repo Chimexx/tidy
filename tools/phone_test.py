@@ -120,14 +120,19 @@ put("Class A/one.txt"); put("Class B/one.txt", b"different"); put("Class B/two.t
 WA = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/clip.mp4"; put(WA)
 def fresh(): sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort|All sorted", 40)
 fresh(); tap("Move files", scroll=4); shot("move-start"); tap("From Choose"); see("On this phone"); time.sleep(1); shot("folder-list"); tap("Stuff", scroll=6)
-tap("To Choose"); time.sleep(1.5); tap("School", scroll=8); see("3 files match right now"); shot("move-ready")
+tap("To Choose"); time.sleep(1.5); tap("Find a folder"); time.sleep(1); sh("input text School"); time.sleep(1.5); tap("Documents, 1 file"); see("3 files match right now"); shot("move-ready")
 tap("view.png", scroll=2); time.sleep(1.5); shot("look-picture"); tap("Close preview"); tap("tone.wav", scroll=2); tap("Play"); time.sleep(2); see("Pause"); shot("listen"); note(any(re.fullmatch(r"0:(0[1-9]|[1-5]\d)", s) for s, *_ in nodes()), "the sound plays"); tap("Close preview")
 tap("Move 3 files"); until(lambda: has("Documents/School/view.png") and has("Documents/School/tone.wav") and not has("Stuff/n.txt"), "moves them into the chosen folder"); time.sleep(2); shot("moved"); tap("Undo"); until(lambda: has("Stuff/view.png"), "Undo puts them back")
 
 print("\nMerging folders"); fresh(); tap("Merge folders", scroll=4); time.sleep(1.5); tap("Class A", scroll=8); tap("Class B", scroll=4); shot("merge"); tap("Merge 2 folders"); see("Which folder stays\\?"); shot("merge-into"); tap("Merge \\d files?"); tap("Keep both and sort")
 until(lambda: has("Class B/one.txt") and has("Class B/one (2).txt") and not has("Class A"), "two folders become one, keeping both files"); time.sleep(2); shot("merged"); tap("Undo"); until(lambda: has("Class A/one.txt"), "Undo brings the other folder back")
 
-print("\nUnsorted and WhatsApp"); fresh(); tap("Unsorted"); see("Where does this go\\?"); time.sleep(1); shot("unsorted"); tap("Other"); see("Move it to"); time.sleep(1); shot("unsorted-other"); sh("input keyevent BACK"); see("Where does this go\\?")
+print("\nUnsorted and WhatsApp"); fresh(); tap("Unsorted"); see("\\d+ unsorted"); time.sleep(1); shot("unsorted-list"); tap("Tick mystery.xyz"); shot("unsorted-ticked"); tap("Move 1"); see("Move it to"); time.sleep(1); shot("choose-folder")
+tap("Find a folder"); time.sleep(1)
+for x in "scho": sh(f"input text {x}"); time.sleep(.7)
+shot("search-folder"); see("scho"); tap("School"); until(lambda: has("Documents/School/mystery.xyz"), "typing a name finds the folder and moves the file"); time.sleep(1); shot("unsorted-moved"); tap("Undo"); until(lambda: has("Download/mystery.xyz"), "Undo puts it back"); time.sleep(3)
+tap("Tick mystery.xyz"); tap("Delete"); until(lambda: not has("Download/mystery.xyz"), "Delete moves it to Trash"); tap("Undo"); until(lambda: has("Download/mystery.xyz"), "Undo restores it"); time.sleep(3)
+tap("One at a time"); see("Where does this go\\?"); time.sleep(1); shot("unsorted-card"); tap("Show as a list"); time.sleep(1)
 tap("Folders"); tap("Settings"); see("Left alone"); tap("WhatsApp"); time.sleep(1); shot("whatsapp"); note(has(WA), "WhatsApp's files are untouched")
 
 print("\nAutomatic sorting"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort", 40)

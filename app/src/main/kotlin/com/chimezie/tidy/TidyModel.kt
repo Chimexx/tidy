@@ -236,12 +236,14 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
             Screen.HISTORY -> set { it.copy(screen = s, sessions = e.history.all(), now = now()) }
             Screen.MERGE -> { set { it.copy(screen = s, marked = emptySet(), spots = null) }; loadSpots() }
             Screen.TRASH -> background { val t = e.trash.list(); set { it.copy(screen = s, trash = t, now = now()) } }
+            Screen.INBOX -> set { it.copy(screen = s, sheet = null, picked = emptySet()) }
             Screen.LARGE, Screen.SEARCH -> { set { it.copy(screen = s, picked = emptySet()) }; if (s == Screen.SEARCH) search(it.query) }
             else -> set { it.copy(screen = s, sheet = null) }
         }
     }
 
     override fun back() = when (it.screen) {
+        Screen.INBOX -> if (it.picked.isNotEmpty()) set { it.copy(picked = emptySet()) } else go(Screen.HOME)
         Screen.ACCESS -> go(Screen.WELCOME)
         Screen.PICK -> go(if (e.store.setUp) Screen.SETTINGS else Screen.ACCESS)
         Screen.AUTO, Screen.TRASH, Screen.WHATSAPP -> go(Screen.SETTINGS)
@@ -374,36 +376,79 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun file(bin: Int) {
         val f = it.inbox.firstOrNull() ?: return
-        if (bin >= it.bins.size) choose("Move it to") { d -> fileTo(f, d) } else fileTo(f, it.bins[bin].id)
+        if (bin >= it.bins.size) choose("Move it to", like = listOf(f)) { d -> fileTo(f, d) } else fileTo(f, it.bins[bin].id)
     }
 
     override fun alike() = set { it.copy(alike = !it.alike) }
 
     private fun fileTo(f: FileItem, dest: String) {
-        if (e.dirOf(dest).path == f.folder) { toast("It’s already in ${e.look(dest).name}"); return }
         val all = it.alike && f.ext.isNotEmpty()
+        fileTo(if (all) it.inbox.filter { x -> x.ext == f.ext } else listOf(f), dest, if (all) f.ext else null)
+    }
+
+    /** Moves files out of Unsorted. With [always], files with that ending go there from now on too. */
+    private fun fileTo(list: List<FileItem>, dest: String, always: String? = null) {
+        val name = e.look(dest).name; val go = list.filter { it.folder != e.dirOf(dest).path }
+        if (go.isEmpty()) { toast(if (list.size == 1) "It’s already in $name" else "They’re already in $name"); return }
         background {
-            val list = if (all) it.inbox.filter { x -> x.ext == f.ext } else listOf(f)
-            val id = if (all) e.history.start("${files(list.size)} moved", "Downloads", false, now()) else inboxSession ?: e.history.start("Unsorted filed", "Downloads", false, now()).also { inboxSession = it }
-            val r = e.lock.withLock { e.sorter.run("", "", e.jobs(list.map { it to dest }, false), into = id) }
+            val one = go.size == 1 && always == null
+            val id = if (!one) e.history.start("${files(go.size)} moved", "Downloads", false, now()) else inboxSession ?: e.history.start("Unsorted filed", "Downloads", false, now()).also { inboxSession = it }
+            val r = e.lock.withLock { e.sorter.run("", "", e.jobs(go.map { it to dest }, false), into = id) }
             e.announce(r.touched)
-            if (r.done == 0) { toast(if (r.end == Sorter.End.FULL) "Not enough space to move that" else "${f.name} is no longer there"); set { it.copy(inbox = it.inbox - f) }; return@background }
-            filed += Filed(f.name, f.ext, dest)
-            val name = e.look(dest).name
-            val gone = list.filter { !File(it.path).exists() }.toSet()
-            val left = it.inbox - gone
-            set { u -> u.copy(inbox = left, bins = bins(left), filed = if (all) u.filed else u.filed + 1, alike = false, sessions = e.history.all()) }
-            if (all) {
-                val before = e.store.rules
-                saveRules(listOf(Rule("r${now()}", ".${f.ext} files", dest, exts = setOf(f.ext))) + before)
-                toast("${files(r.done)} moved to $name") { background { val b = e.lock.withLock { e.sorter.undo(id) }; saveRules(before); e.announce(b.touched); told(b, "Put back"); refresh() } }
-                return@background
-            }
+            if (r.done == 0) { toast(if (r.end == Sorter.End.FULL) "Not enough space to move that" else if (go.size == 1) "${go[0].name} is no longer there" else "Those files are no longer there"); drop(go.filter { !File(it.path).exists() }); return@background }
+            go.forEach { filed += Filed(it.name, it.ext, dest) }
+            lately(dest)
+            drop(go.filter { !File(it.path).exists() })
+            if (one) set { it.copy(filed = it.filed + 1) }
+            val before = e.store.rules
+            // Last, so it only takes what no other rule wants.
+            if (always != null) saveRules(before + Rule("r${now()}", ".$always files", dest, exts = setOf(always)))
             val at = e.history.get(id)!!.entries.lastIndex
-            toast("Moved to $name") { background { val b = e.lock.withLock { e.sorter.undo(id, at) }; e.announce(b.touched); set { it.copy(filed = (it.filed - 1).coerceAtLeast(0)) }; filed.removeLastOrNull(); told(b, "Put back"); refresh() } }
-            val word = RuleEngine.sharedWord(filed.filter { it.dest == dest }.takeLast(2).map { it.name })?.takeIf { w -> it.rules.none { r -> r.words.any { it.equals(w, true) } } }
+            toast(if (one) "Moved to $name" else "${files(r.done)} moved to $name") {
+                background {
+                    val b = e.lock.withLock { if (one) e.sorter.undo(id, at) else e.sorter.undo(id) }
+                    if (always != null) saveRules(before)
+                    if (one) set { it.copy(filed = (it.filed - 1).coerceAtLeast(0)) }
+                    repeat(go.size) { filed.removeLastOrNull() }
+                    e.announce(b.touched); told(b, "Put back"); refresh()
+                }
+            }
+            val word = if (always != null) null else RuleEngine.sharedWord(filed.filter { it.dest == dest }.takeLast(if (one) 2 else go.size).map { it.name })?.takeIf { w -> it.rules.none { r -> r.words.any { it.equals(w, true) } } }
             if (word != null) set { it.copy(sheet = Sheet.Suggest(word, dest)) }
         }
+    }
+
+    /** Takes files off the page once they've gone. */
+    private fun drop(gone: List<FileItem>) = set { u -> val g = gone.toSet(); val left = u.inbox.filter { it !in g }; u.copy(inbox = left, bins = bins(left), alike = false, picked = u.picked - gone.map { it.path }.toSet(), sessions = e.history.all()) }
+
+    /** Everything goes to Trash with an Undo, so nothing needs asking first. */
+    private fun remove(list: List<FileItem>) {
+        if (list.isEmpty()) return
+        background {
+            val r = e.lock.withLock { e.sorter.trash(list.map { File(it.path) }, if (list.size == 1) "File deleted" else "${files(list.size)} deleted", placeName(list[0].folder)) }
+            e.announce(r.touched)
+            val gone = list.filter { !File(it.path).exists() }
+            drop(gone)
+            set { u -> u.copy(hits = u.hits - gone.toSet(), large = u.large?.minus(gone.toSet()), trash = e.trash.list(), groups = u.groups.map { g -> if (g.files.any { it in gone }) g.with(g.files - gone.toSet()) else g }.filter { it.count > 0 }) }
+            if (it.screen == Screen.PREVIEW && it.groups.isEmpty()) go(Screen.HOME)
+            toast(if (r.done == 0) "Those files are no longer there" else if (r.done == 1) "Moved to Trash" else "${files(r.done)} moved to Trash", if (r.done == 0) null else ({
+                background { val b = e.lock.withLock { e.sorter.undo(r.session) }; e.announce(b.touched); told(b, "Put back"); if (it.screen == Screen.PREVIEW) it.preview?.let { p -> openSource(p.id) }; refresh() }
+                Unit
+            }))
+            refresh()
+        }
+    }
+
+    override fun inboxView() = set { it.copy(single = !it.single, picked = emptySet(), alike = false) }
+    override fun tick(files: List<FileItem>, on: Boolean) = set { val p = files.map { f -> f.path }.toSet(); it.copy(picked = if (on) it.picked + p else it.picked - p) }
+    private fun ticked() = it.inbox.filter { f -> f.path in it.picked }
+    override fun moveTicked() { val l = ticked(); if (l.isNotEmpty()) choose(if (l.size == 1) "Move it to" else "Move ${files(l.size)} to", like = l) { d -> fileTo(l, d) } }
+    override fun deleteTicked() = remove(ticked())
+    override fun deleteTop() = remove(it.inbox.take(1))
+    override fun peekDelete() {
+        val f = it.peek ?: return
+        set { it.copy(peek = null, sheet = null) }
+        if (isWhatsApp(f.path)) { file = f; trashFile() } else remove(listOf(f))
     }
 
     override fun skip() { val f = it.inbox.firstOrNull() ?: return; skipped += f.path; set { val l = it.inbox - f; it.copy(inbox = l, bins = bins(l), alike = false) } }
@@ -554,13 +599,22 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     // ---- choosing folders
 
     /** Opens the folder list and comes back with the one chosen: a destination's id, or a source's when [from]. */
-    private fun choose(title: String, from: Boolean = false, any: Boolean = false, then: (String) -> Unit) {
+    private fun choose(title: String, from: Boolean = false, any: Boolean = false, like: List<FileItem> = emptyList(), then: (String) -> Unit) {
         chosen = then
-        set { it.copy(screen = Screen.FOLDERS, sheet = null, spots = null, picker = Picker(title, from, any, if (it.screen == Screen.FOLDERS) it.picker?.back ?: Screen.HOME else it.screen)) }
+        set { it.copy(screen = Screen.FOLDERS, sheet = null, near = if (from) emptyList() else near(like), picker = Picker(title, from, any, if (it.screen == Screen.FOLDERS) it.picker?.back ?: Screen.HOME else it.screen)) }
         loadSpots()
     }
-    private fun loadSpots() { background { val l = e.folders(); set { it.copy(spots = l) } } }
-    private fun picked(id: String) { val f = chosen ?: return; chosen = null; set { it.copy(screen = it.picker?.back ?: Screen.HOME, sheet = null) }; f(id) }
+    private fun loadSpots() { background { val l = e.folders(); set { it.copy(spots = l, fresh = e.dests.filter { d -> !File(e.root, d.path).isDirectory }.map { d -> d.look }) } } }
+
+    /** Folders used lately, then ones that suit the files. */
+    private fun near(like: List<FileItem>): List<Look> = (e.store.recent + bins(like).map { it.id } + listOf("Work", "Images", "Music", "PDFs")).distinctBy { e.pathOf(it) }.filter { d -> like.isEmpty() || like.any { it.folder != e.dirOf(d).path } }.take(6).map(e::look)
+    private fun lately(dest: String) { e.store.recent = (listOf(dest) + e.store.recent).distinct() }
+
+    private fun picked(id: String) {
+        val f = chosen ?: return; chosen = null
+        if (it.picker?.from == false && id.isNotEmpty()) lately(id)
+        set { it.copy(screen = it.picker?.back ?: Screen.HOME, sheet = null) }; f(id)
+    }
     override fun chooseFolder(name: String) = picked(if (name.startsWith("/")) e.destAt(name.drop(1)) else name)
     override fun chooseSource(id: String?) = picked(when { id == null -> ""; id.startsWith("/") -> e.sourceAt(id.drop(1)); else -> id })
 
@@ -610,9 +664,9 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         val f = it.peek ?: return
         set { it.copy(peek = null, sheet = null) }
         when (it.screen) {
-            Screen.INBOX -> choose("Move it to") { d -> fileTo(f, d) }
+            Screen.INBOX -> choose("Move it to", like = listOf(f)) { d -> fileTo(listOf(f), d) }
             // Nothing has moved yet, so this only changes where it will go.
-            Screen.PREVIEW -> choose("Move it to") { d -> set { u ->
+            Screen.PREVIEW -> choose("Move it to", like = listOf(f)) { d -> set { u ->
                 val rest = u.groups.map { g -> if (f in g.files) g.with(g.files - f) else g }.filter { it.files.isNotEmpty() }
                 u.copy(groups = if (e.dirOf(d).path == f.folder) rest else if (rest.any { it.look.id == d }) rest.map { if (it.look.id == d) it.with(listOf(f) + it.files) else it } else rest + GroupUi(e.look(d), listOf(f)))
             } }
@@ -676,7 +730,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun move() {
         val f = file ?: return
-        choose("Move to") { n -> background { val r = e.lock.withLock { e.sorter.run("File moved", placeName(f.folder), e.jobs(listOf(f to n), e.copies(f))) }; if (r.done == 1) changed(r.session, r, "${if (e.copies(f)) "Copied" else "Moved"} to ${e.look(n).name}") else toast(if (r.end == Sorter.End.FULL) "Not enough space to move that" else "That file is no longer there") } }
+        choose("Move to", like = listOf(f)) { n -> background { val r = e.lock.withLock { e.sorter.run("File moved", placeName(f.folder), e.jobs(listOf(f to n), e.copies(f))) }; if (r.done == 1) changed(r.session, r, "${if (e.copies(f)) "Copied" else "Moved"} to ${e.look(n).name}") else toast(if (r.end == Sorter.End.FULL) "Not enough space to move that" else "That file is no longer there") } }
     }
 
     override fun rename() {
@@ -698,16 +752,14 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         set { it.copy(sheet = Sheet.Confirm("Move this file to Trash?", (if (isWhatsApp(f.path)) "It will stop opening in your WhatsApp chat. " else "") + "You can restore it for 30 days.", "Move to Trash")) }
     }
 
-    override fun newFolder() {
-        named = { t ->
-            val n = Names.safeFolder(t)
-            if (n == null) toast("Pick a name with letters or numbers") else {
-                if (e.dests.none { it.look.name.equals(n, true) } && !e.isGenre(n)) e.store.customDests += n
-                set { it.copy(folders = e.dests.map { it.look }) }
-                picked(e.dests.firstOrNull { it.look.name.equals(n, true) }?.look?.id ?: Genres.all.firstOrNull { it.equals(n, true) } ?: n)
-            }
-        }
-        set { it.copy(sheet = Sheet.Name("New folder", "Create folder", "")) }
+    override fun newFolder() { named = ::makeFolder; set { it.copy(sheet = Sheet.Name("New folder", "Create folder", "")) } }
+
+    override fun makeFolder(name: String) {
+        val n = Names.safeFolder(name)
+        if (n == null) { toast("Pick a name with letters or numbers"); return }
+        if (e.dests.none { it.look.name.equals(n, true) } && !e.isGenre(n)) e.store.customDests += n
+        set { it.copy(folders = e.dests.map { it.look }) }
+        picked(e.dests.firstOrNull { it.look.name.equals(n, true) }?.look?.id ?: Genres.all.firstOrNull { it.equals(n, true) } ?: n)
     }
 
     override fun typed(s: String) = set { u -> (u.sheet as? Sheet.Name)?.let { u.copy(sheet = it.copy(text = s.take(120))) } ?: u }

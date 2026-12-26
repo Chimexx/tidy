@@ -34,6 +34,8 @@ class Store(context: Context) {
     var rules: List<Rule>
         get() = p.getString("rules", null)?.lines()?.filter { it.isNotEmpty() }?.mapNotNull(RuleEngine::read) ?: RuleEngine.starter
         set(v) = put("rules", v.joinToString("\n", transform = RuleEngine::write))
+    /** Where files went lately, newest first. */
+    var recent: List<String> get() = lines("recent"); set(v) = put("recent", v.take(8).joinToString("\n"))
     /** Pictures the person has said are not memes, so they aren't offered again. */
     var notMemes: Set<String> get() = strings("notmemes", emptySet()); set(v) = put("notmemes", v)
     var lastSummary: Long get() = p.getLong("summary", 0); set(v) = p.edit().putLong("summary", v).apply()
