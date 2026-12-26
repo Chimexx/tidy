@@ -62,16 +62,15 @@ fun Modifier.glass(b: Backdrop, radius: Dp, shadow: Boolean = true, under: Color
     var at by remember { mutableStateOf(Offset.Zero) }
     val r = with(LocalDensity.current) { 26.dp.toPx() }
     // Made once: handing the layer a new effect on every frame made it redo its work while things moved.
-    remember(layer, r) {
-        layer.renderEffect = if (canBlur) BlurEffect(r, r, TileMode.Clamp) else null
-        layer.colorFilter = vivid
-    }
+    val blur = remember(r) { if (canBlur) BlurEffect(r, r, TileMode.Clamp) else null }
     val shape = RoundedCornerShape(radius)
     return onGloballyPositioned { at = it.positionInRoot() }
         .then(if (shadow) Modifier.softShadow(radius, p.shadow) else Modifier)
         .clip(shape)
         .drawBehind {
             val d = b.origin - at
+            layer.renderEffect = blur
+            layer.colorFilter = vivid
             // Blurred with room to spare on every side: a blur fades out at its own edges, which would let sharp text through.
             val m = (r * 2).roundToInt()
             layer.record(size = IntSize(size.width.roundToInt() + 2 * m, size.height.roundToInt() + 2 * m)) {

@@ -104,7 +104,7 @@ class BrowseFlowTest {
     }
 
     @Test fun onlyThePickedFoldersAreFavourites() {
-        start(); until("home") { ui.home.volumes.isNotEmpty() }
+        start(); m.refresh(); until("home") { ui.home.volumes.isNotEmpty() }
         assertTrue(ui.home.favourites.isEmpty())
         m.chooseFavourites(); until("picker") { ui.sheet is Sheet.Favourites }
         m.favourite("${root.path}/VidMate")
@@ -114,7 +114,7 @@ class BrowseFlowTest {
     }
 
     @Test fun aNewFileCanBeCopiedFromHome() {
-        start(); until("home") { ui.home.recent.isNotEmpty() }
+        start(); m.refresh(); until("home") { ui.home.recent.isNotEmpty() }
         val e = ui.home.recent.first()
         m.actions(e); assertTrue((ui.sheet as Sheet.Item).fromHome)
         m.copyOne(e, Op.COPY); assertEquals(listOf(e.path), ui.clip!!.paths)
