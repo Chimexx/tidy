@@ -136,17 +136,18 @@ private val TabsHeight = 54.dp
 /** A held tab: its name in full, and what can be done with it. */
 private fun tabMenu(p: Pane, i: Int, ui: BrowseUi, on: BrowseDo) = MenuList(
     p.title,
-    listOf(listOfNotNull(
+    // The only tab can't be closed, since there is always one.
+    listOfNotNull(listOfNotNull(
         Action(Ic.TEXT, "Copy path") { on.copyPath(p.path) }.takeIf { p.place != Place.KIND },
         Action(Ic.OPEN, "Open a path") { on.openPath() },
-        Action(Ic.CLOSE, "Close tab") { on.closeTab(i) },
+        Action(Ic.CLOSE, "Close tab") { on.closeTab(i) }.takeIf { ui.panes.size > 1 },
     ), listOf(
         Action(Ic.GRID, "See all tabs") { on.overview(true) },
         Action(Ic.MOVE, if (ui.tabsBottom) "Move tabs to the top" else "Move tabs to the bottom") { on.tabsBottom(!ui.tabsBottom) },
     ), listOf(
         Action(Ic.CLOSE, "Close other tabs") { on.closeOtherTabs(i) },
         Action(Ic.TRASH, "Close all tabs") { on.closeAllTabs() },
-    )),
+    ).takeIf { ui.panes.size > 1 }),
 )
 
 /** The strip along the top comes out of the page's own colour, so it has no edge by the clock. */
@@ -444,7 +445,7 @@ private fun Overview(ui: BrowseUi, on: BrowseDo) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
             Row(Modifier.padding(start = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(Labels.count(ui.panes.size, "tab"), Modifier.weight(1f), 19.sp, 600)
-                Box(Modifier.height(44.dp).tap(onClick = on::closeAllTabs).padding(horizontal = 10.dp), Alignment.Center) { T("Close all", size = 15.5.sp, weight = 500, color = c.danger) }
+                if (ui.panes.size > 1) Box(Modifier.height(44.dp).tap(onClick = on::closeAllTabs).padding(horizontal = 10.dp), Alignment.Center) { T("Close all", size = 15.5.sp, weight = 500, color = c.danger) }
                 Box(Modifier.height(44.dp).tap(onClick = on::newTab).padding(horizontal = 10.dp), Alignment.Center) { T("New tab", size = 15.5.sp, weight = 500, color = c.accent) }
                 Box(Modifier.height(44.dp).tap { on.overview(false) }.padding(horizontal = 10.dp), Alignment.Center) { T("Done", size = 15.5.sp, weight = 600, color = c.accent) }
             }
@@ -460,7 +461,7 @@ private fun Overview(ui: BrowseUi, on: BrowseDo) {
                         T(e.name, size = 12.5.sp)
                     }
                 }
-                Box(Modifier.align(Alignment.TopEnd).size(30.dp).semantics { contentDescription = "Close ${p.title}" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp, c.mute) }
+                if (ui.panes.size > 1) Box(Modifier.align(Alignment.TopEnd).size(30.dp).semantics { contentDescription = "Close ${p.title}" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp, c.mute) }
             }
         }
         item(key = "new") {

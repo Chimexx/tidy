@@ -178,7 +178,7 @@ private fun InboxList(ui: Ui, on: Do) {
         Column(m) {
             Column(Modifier.padding(20.dp, 0.dp, 20.dp, 0.dp)) {
                 Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Said(ui, on, if (ui.inbox.isEmpty()) "Files that match no rule wait here." else "Tick files to move or delete them.") }
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { Said(ui, on, if (ui.inbox.isEmpty()) "Files that match no rule wait here." else "Tick files to move or delete them.") }
                     if (ui.inbox.isNotEmpty()) Round(Ic.CARD, "One at a time", 44.dp) { on.inboxView() }
                 }
                 if (ui.inbox.isEmpty() && ui.filed > 0) { Gap(14.dp); Soft("Undo last ${ui.filed}", height = 52.dp) { on.undoInbox() } }
@@ -210,7 +210,7 @@ private fun InboxCards(ui: Ui, on: Do) = Tabbed(ui, on, "Where does this go?") {
     val f = ui.inbox.first(); val n = ui.inbox.size
     Column(m.padding(20.dp, 0.dp, 20.dp, 96.dp).navigationBarsPadding()) {
         Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Said(ui, on, "${"%,d".format(n)} left. Tap a folder to move it there.") }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { Said(ui, on, "${"%,d".format(n)} left. Tap a folder to move it there.") }
             Round(Ic.LIST, "Show as a list", 44.dp) { on.inboxView() }
         }
         var hot by remember { mutableIntStateOf(-1) }
