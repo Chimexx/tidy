@@ -169,14 +169,14 @@ private fun Modifier.blendDown(): Modifier {
     }
 }
 
-/** Plain columns with thin lines between them. A tab is held for its menu; the open one also shows it when tapped. */
+/** Columns side by side, each in its own colour: a solid bar by the files and a light wash behind the name. A tab is held for its menu; the open one also shows it when tapped. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
     val menus = LocalMenu.current
     val strip = rememberLazyListState()
     LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
-    val below = ui.tabsBottom; val accent = c.accent; val ink = c.ink; val line = c.line
+    val below = ui.tabsBottom; val ink = c.ink; val line = c.line
     Row(modifier.fillMaxWidth().height(TabHeight), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(
             // Names fade out where more tabs are waiting to be scrolled to.
@@ -189,6 +189,7 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
         ) {
             itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
                 val here = i == ui.at
+                val hue = TabHues[p.id * 7 % TabHues.size]
                 val lit by animateFloatAsState(if (here) 1f else 0f, tween(200), label = "tab")
                 Row(
                     Modifier.animateItem().widthIn(min = 84.dp, max = 176.dp).fillMaxHeight()
@@ -197,11 +198,9 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
                             val w = size.width; val h = size.height
                             // Both the light and the dividers are strongest by the files and gone at the outer edge.
                             fun out(color: Color) = Brush.verticalGradient(if (below) listOf(color, color.copy(alpha = 0f)) else listOf(color.copy(alpha = 0f), color))
-                            if (lit > 0f) {
-                                drawRect(out(ink.copy(alpha = .15f * lit)))
-                                val t = 2.dp.toPx(); val long = w * lit
-                                drawRect(accent, Offset((w - long) / 2, if (below) 0f else h - t), Size(long, t))
-                            }
+                            drawRect(out(hue.copy(alpha = .2f + .3f * lit)))
+                            val t = (2.5f + 1.5f * lit).dp.toPx()
+                            drawRect(hue, Offset(0f, if (below) 0f else h - t), Size(w, t))
                             drawRect(out(line), Offset(w - 1.dp.toPx(), 0f), Size(1.dp.toPx(), h))
                         }
                         .combinedClickable(role = Role.Tab, onLongClickLabel = "Tab menu", onLongClick = { menus.open = tabMenu(p, i, ui, on) }) { if (here) menus.open = tabMenu(p, i, ui, on) else on.showTab(i) }
@@ -209,7 +208,7 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
                     Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
                 ) {
                     if (ui.moving?.intoPath == p.path) TabMark(p, ui.moving)
-                    T(p.title, Modifier.weight(1f, fill = false), 14.5.sp, if (here) 600 else 400, if (here) ink else c.mute, grow = false)
+                    T(p.title, Modifier.weight(1f, fill = false), 14.5.sp, if (here) 600 else 400, if (here) ink else ink.copy(alpha = .72f), grow = false)
                 }
             }
         }
@@ -218,6 +217,11 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
 }
 
 private val TabHeight = 50.dp
+
+/** A tab takes one of these when it opens and keeps it. Seven steps along each time, so neighbours never look alike. */
+private val TabHues = listOf(
+    0xFF3B82F6, 0xFFF97316, 0xFF10B981, 0xFFEC4899, 0xFFEAB308, 0xFF8B5CF6, 0xFF06B6D4, 0xFFEF4444, 0xFF84CC16, 0xFFD946EF, 0xFF14B8A6, 0xFFF43F5E,
+).map { Color(it) }
 
 /** A tab's small picture, ringed with progress while files are arriving in it. */
 @Composable
@@ -402,10 +406,10 @@ private fun Clipboard(b: Backdrop, ui: BrowseUi, on: BrowseDo) {
     Column(Modifier.aboveBar(ui).padding(12.dp, 0.dp, 12.dp, if (ui.tabsBottom) 0.dp else 14.dp).fillMaxWidth().glass(b, 26.dp).padding(16.dp, 15.dp, 16.dp, 14.dp)) {
         @Composable fun line(label: String, text: String, weight: Int) = Row(Modifier.padding(bottom = 3.dp)) { T(label, Modifier.widthIn(min = 48.dp).padding(end = 12.dp), 14.5.sp, color = c.mute); T(text, Modifier.weight(1f), 14.5.sp, weight) }
         line("From", clip.from, 400)
-        line("To", if (elsewhere) here!!.crumbs.takeLast(2).joinToString(" › ") { it.first } else "Swipe or tap another tab", 600)
+        line("To", if (elsewhere) here!!.crumbs.takeLast(2).joinToString(" › ") { it.first } else if (clip.shared) "Open a folder" else "Swipe or tap another tab", 600)
         Row(Modifier.padding(top = 9.dp), Arrangement.spacedBy(8.dp)) {
             Box(Modifier.height(46.dp).tap(onClick = on::dropClip).background(c.ink.copy(alpha = .1f), RoundedCornerShape(16.dp)).padding(horizontal = 18.dp), Alignment.Center) { T("Cancel", size = 15.5.sp, weight = 500) }
-            Box(Modifier.weight(1f).height(46.dp).tap(onClick = on::paste).background(c.accent, RoundedCornerShape(16.dp)), Alignment.Center) { T("${if (clip.op == Op.COPY) "Copy" else "Move"} ${clip.paths.size} here", size = 15.5.sp, weight = 600, color = c.onAccent) }
+            Box(Modifier.weight(1f).height(46.dp).tap(onClick = on::paste).background(c.accent, RoundedCornerShape(16.dp)), Alignment.Center) { T("${if (clip.shared) "Save" else if (clip.op == Op.COPY) "Copy" else "Move"} ${if (clip.shared && clip.paths.size == 1) "" else "${clip.paths.size} "}here", size = 15.5.sp, weight = 600, color = c.onAccent) }
         }
     }
 }

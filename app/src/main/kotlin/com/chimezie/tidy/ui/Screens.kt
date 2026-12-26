@@ -111,7 +111,7 @@ fun Welcome(on: Do) = Column(Modifier.fillMaxSize().background(c.bg).statusBarsP
 
 @Composable
 fun Access(on: Do) = Box(Modifier.fillMaxSize()) {
-    Page("", on::back, "Allow access to your files", "Turn on access for Tidy, then come back.") {
+    Page(on::back, "Allow access to your files", "Turn on access for Tidy, then come back.") {
         item {
             @Composable fun point(ic: Ic, a: String, b: String) = Row3(pad = 16.dp, gap = 16.dp) { Icon(ic, 26.dp); Words(a, b) }
             point(Ic.LOCK, "Your files stay on this phone", "No account, and nothing is uploaded")
@@ -125,7 +125,7 @@ fun Access(on: Do) = Box(Modifier.fillMaxSize()) {
 @Composable
 fun Pick(ui: Ui, on: Do) {
     val n = ui.sources.count { it.picked && it.id != "whatsapp" }
-    Page("", on::back, "Which folders get messy?", "Tidy only looks in the ones you tick.", if (n == 0) "Pick at least one folder" else "Look through ${files(n, "folder")}", n > 0, on::pickDone) {
+    Page(on::back, "Which folders get messy?", "Tidy only looks in the ones you tick.", if (n == 0) "Pick at least one folder" else "Look through ${files(n, "folder")}", n > 0, on::pickDone) {
         items(ui.sources.filter { it.id != "whatsapp" }, { it.id }) { s -> Row3(pad = 11.dp) { Folder(s.look.color, 5.6.dp, s.look.papers); Words(s.look.name, s.sub); Check(s.picked, "Include ${s.look.name}") { on.pickSource(s.id) } } }
         item { Row(Modifier.height(60.dp).tap(onClick = on::addSource), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Ic.PLUS); T("Choose another folder", weight = 600) } }
     }
@@ -181,7 +181,7 @@ private fun InboxList(ui: Ui, on: Do) {
     Tabbed(ui, on, bar) { m ->
         Column(m.statusBarsPadding()) {
             Column(Modifier.padding(20.dp, 24.dp, 20.dp, 0.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Title(if (ui.inbox.isEmpty()) "Nothing to place" else "${"%,d".format(ui.inbox.size)} unsorted", Modifier.weight(1f), 34f); if (ui.inbox.isNotEmpty()) Round(Ic.CARD, "One at a time") { on.inboxView() } }
+                Row(verticalAlignment = Alignment.CenterVertically) { Title(if (ui.inbox.isEmpty()) "Nothing to place" else "${"%,d".format(ui.inbox.size)} unsorted", Modifier.weight(1f), 22f); if (ui.inbox.isNotEmpty()) Round(Ic.CARD, "One at a time") { on.inboxView() } }
                 Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Said(ui, on, if (ui.inbox.isEmpty()) "Files that match no rule wait here." else "Tick files to move or delete them.") }
                 if (ui.inbox.isEmpty() && ui.filed > 0) { Gap(14.dp); Soft("Undo last ${ui.filed}", height = 52.dp) { on.undoInbox() } }
             }
@@ -211,7 +211,7 @@ private fun InboxList(ui: Ui, on: Do) {
 private fun InboxCards(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
     val f = ui.inbox.first(); val n = ui.inbox.size
     Column(m.statusBarsPadding().padding(20.dp, 24.dp, 20.dp, 96.dp).navigationBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Title("Where does this go?", Modifier.weight(1f).padding(end = 10.dp), 34f); Round(Ic.LIST, "Show as a list") { on.inboxView() } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Title("Where does this go?", Modifier.weight(1f).padding(end = 10.dp), 22f); Round(Ic.LIST, "Show as a list") { on.inboxView() } }
         Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Said(ui, on, "${"%,d".format(n)} left. Tap a folder to move it there.") }
         var hot by remember { mutableIntStateOf(-1) }
         val like = ui.inbox.count { it.ext == f.ext }; val spots = ui.bins.size + 1
@@ -287,7 +287,7 @@ fun Rules(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on) { m ->
     LazyColumn(m.statusBarsPadding(), contentPadding = tabPad) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Title("Rules", Modifier.weight(1f), 34f)
+                Title("Rules", Modifier.weight(1f), 22f)
                 Row(Modifier.height(48.dp).tap { on.editRule(null) }.background(c.ink, CircleShape).padding(14.dp, 0.dp, 20.dp, 0.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(Ic.PLUS, 20.dp, c.bg, 2.4f); T("New rule", weight = 600, color = c.bg) }
             }
             T("When two rules match, the higher one wins.", Modifier.padding(top = 10.dp, bottom = 10.dp), color = c.mute)
@@ -317,7 +317,7 @@ internal fun ago(then: Long, now: Long): String {
 @Composable
 fun SessionPage(ui: Ui, on: Do) {
     val s = ui.session ?: return
-    Page("History", on::back, s.shown, "${files(s.entries.size)}, ${ago(s.id, ui.now)}", if (s.undone) "Do it again" else if (s.live == 1) "Put it back" else "Put all ${s.live} back", onAction = { on.undoSession(s) }) {
+    Page(on::back, s.shown, "${files(s.entries.size)}, ${ago(s.id, ui.now)}", if (s.undone) "Do it again" else if (s.live == 1) "Put it back" else "Put all ${s.live} back", onAction = { on.undoSession(s) }) {
         itemsIndexed(s.entries) { i, e ->
             @Composable fun dir(p: String) = where(p.substringBeforeLast('/', ""))
             Row3(pad = 11.dp) {
@@ -335,7 +335,7 @@ fun SessionPage(ui: Ui, on: Do) {
 fun Preview(ui: Ui, on: Do) {
     val s = ui.preview ?: return
     val n = ui.groups.filter { it.on }.sumOf { it.count }; val all = ui.groups.sumOf { it.count }
-    Page(s.look.name, on::back, "${files(all)}, ${files(ui.groups.size, "folder")}", if (ui.copies) "Copied, so your chats still open them." else "Tap a group to see or change it.", if (n > 0) (if (ui.copies) "Copy ${files(n)}" else "Sort ${files(n)}") else "Pick at least one folder", n > 0, on::sort,
+    Page(on::back, "${files(all)}, ${files(ui.groups.size, "folder")}", if (ui.copies) "Copied, so your chats still open them." else "Tap a group to see or change it.", if (n > 0) (if (ui.copies) "Copy ${files(n)}" else "Sort ${files(n)}") else "Pick at least one folder", n > 0, on::sort,
         right = { Box(Modifier.height(56.dp).tap { on.go(Screen.RULES) }.padding(horizontal = 22.dp), Alignment.Center) { T("Edit rules", weight = 500) } }) {
         for (g in ui.groups) group(g, on)
     }
@@ -415,7 +415,7 @@ fun Stopped(ui: Ui, on: Do) {
 fun GenresPage(ui: Ui, on: Do) {
     val n = ui.genres.filter { it.on && it.home }.sumOf { it.count }; val lost = ui.genres.count { it.count > 0 && !it.home }; val waiting = ui.artists.filter { it.genre == null }
     val songs = ui.genres.sumOf { it.count } + waiting.sumOf { it.songs }; val g = ui.genres.count { it.count > 0 }
-    Page("Songs by genre", on::back, if (songs == 0) "No songs to sort" else if (g == 0) files(songs, "song") else "${files(songs, "song")}, ${files(g, "genre")}", ui.genreNote.ifEmpty { if (lost > 0) "Choose a folder for ${files(lost, "genre")}." else "Matched by artist, using your folders." }, if (songs == 0) null else if (n > 0) "Sort ${files(n, "song")}" else "Choose a folder first", n > 0, on::sort) {
+    Page(on::back, if (songs == 0) "No songs to sort" else if (g == 0) files(songs, "song") else "${files(songs, "song")}, ${files(g, "genre")}", ui.genreNote.ifEmpty { if (lost > 0) "Choose a folder for ${files(lost, "genre")}." else "Matched by artist, using your folders." }, if (songs == 0) null else if (n > 0) "Sort ${files(n, "song")}" else "Choose a folder first", n > 0, on::sort) {
         if (waiting.isNotEmpty()) item {
             Row(Modifier.padding(bottom = 6.dp).fillMaxWidth().tap { on.go(Screen.ARTISTS) }.background(c.fill, RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) { Words("${files(waiting.size, "artist")} ${if (waiting.size == 1) "needs" else "need"} a genre", "${files(waiting.sumOf { it.songs }, "song")} waiting"); Icon(Ic.NEXT, 18.dp) }
         }
@@ -427,7 +427,7 @@ fun GenresPage(ui: Ui, on: Do) {
 }
 
 @Composable
-fun ArtistsPage(ui: Ui, on: Do) = Page("Songs by genre", on::back, if (ui.artists.any { it.genre == null }) "New artists" else "Every artist is set", "Pick once. Tidy remembers each artist.", "Done", onAction = { on.go(Screen.GENRES) }) {
+fun ArtistsPage(ui: Ui, on: Do) = Page(on::back, if (ui.artists.any { it.genre == null }) "New artists" else "Every artist is set", "Pick once. Tidy remembers each artist.", "Done", onAction = { on.go(Screen.GENRES) }) {
     items(ui.artists, { it.name.orEmpty() }) { a -> Row3 { Folder(if (a.genre == null) Gray else a.color, 5.6.dp, List(3) { Paper.AUD }); Words(a.name ?: "No artist name", files(a.songs, "song")); Pill(a.genre ?: "Choose", a.genre == null) { on.chooseArtist(a) } } }
 }
 
@@ -436,7 +436,7 @@ fun MemesPage(ui: Ui, on: Do) {
     val list = if (ui.maybeTab) ui.maybe else ui.memes
     val n = ui.memes.count { it.on } + ui.maybe.count { it.on }
     val none = ui.memes.isEmpty() && ui.maybe.isEmpty()
-    Page("Memes", on::back, if (none) (if (ui.busy) "Looking…" else "No memes to sort") else if (ui.maybeTab) "%,d to check".format(ui.maybe.size) else files(ui.memes.size, "likely meme"), if (none) null else if (ui.maybeTab) "Tap the ones that are memes." else "Tap any that aren’t memes.", if (none) null else if (n > 0) "Move ${"%,d".format(n)} to Memes" else "Pick some pictures", n > 0, on::sort) {
+    Page(on::back, if (none) (if (ui.busy) "Looking…" else "No memes to sort") else if (ui.maybeTab) "%,d to check".format(ui.maybe.size) else files(ui.memes.size, "likely meme"), if (none) null else if (ui.maybeTab) "Tap the ones that are memes." else "Tap any that aren’t memes.", if (none) null else if (n > 0) "Move ${"%,d".format(n)} to Memes" else "Pick some pictures", n > 0, on::sort) {
         if (!none) item { Row(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(6.dp)) { Pill("Likely ${ui.memes.size}", !ui.maybeTab) { on.memeTab(false) }; Pill("Not sure ${ui.maybe.size}", ui.maybeTab) { on.memeTab(true) } } }
         items(list.chunked(3), { it[0].item.path }) { row ->
             Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -478,7 +478,7 @@ fun SearchPage(ui: Ui, on: Do) {
 fun DupesPage(ui: Ui, on: Do) {
     val all = ui.dupes.orEmpty(); val gone = all.flatMap { it.gone }
     val can = all.count { it.kept?.let { k -> Names.tidy(k.name) } != null }; val will = all.count { it.newName != null }
-    Page("Duplicates", on::back, if (gone.isEmpty()) "Nothing to remove" else "Remove ${gone.size}, free ${Sizes.text(gone.sumOf { it.size })}", "Best ones are picked. Tap to compare.", if (gone.isEmpty()) "Nothing to remove" else "Accept all", gone.isNotEmpty(), on::acceptDupes) {
+    Page(on::back, if (gone.isEmpty()) "Nothing to remove" else "Remove ${gone.size}, free ${Sizes.text(gone.sumOf { it.size })}", "Best ones are picked. Tap to compare.", if (gone.isEmpty()) "Nothing to remove" else "Accept all", gone.isNotEmpty(), on::acceptDupes) {
         if (can > 0) item { Row(Modifier.fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(18.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) { Words("Tidy names", "Drops (1) or Copy from ${files(if (ui.tidyAll) will else can, "name")}"); Toggle(ui.tidyAll, "Tidy names", on::tidyAll) } }
         val at = all.withIndex().groupBy { (_, d) -> if (d.group.keep == null) 2 else if (d.group.identical) 1 else 0 }
         for ((k, title) in listOf(0 to "Better version found", 1 to "Identical copies", 2 to "You decide")) {
@@ -504,7 +504,7 @@ val DupeUi.newName: String? get() = if (tidy) kept?.let { Names.tidy(it.name) } 
 @Composable
 fun LargePage(ui: Ui, on: Do) {
     val all = ui.large.orEmpty(); val sel = all.filter { it.path in ui.picked }; val top = all.maxOfOrNull { it.size } ?: 1L
-    Page("Large files", on::back, if (all.isEmpty()) "No large files" else files(all.size, "large file"), if (all.isEmpty()) "Nothing big and old is left." else "Older than 6 months. Pick any to remove.", if (all.isEmpty()) null else if (sel.isEmpty()) "Pick files to remove" else "Remove ${sel.size}, free ${Sizes.text(sel.sumOf { it.size })}", sel.isNotEmpty(), on::removeLarge) {
+    Page(on::back, if (all.isEmpty()) "No large files" else files(all.size, "large file"), if (all.isEmpty()) "Nothing big and old is left." else "Older than 6 months. Pick any to remove.", if (all.isEmpty()) null else if (sel.isEmpty()) "Pick files to remove" else "Remove ${sel.size}, free ${Sizes.text(sel.sumOf { it.size })}", sel.isNotEmpty(), on::removeLarge) {
         items(all, { it.path }) { f ->
             Row3(Modifier.animateItem(), 12.dp) {
                 Thumb(f, Modifier.size(40.dp, 48.dp))
@@ -523,7 +523,7 @@ val Kind.tone get() = when (this) { Kind.VIDEO -> Color(0xFF7A4DFF); Kind.IMAGE 
 // ---------- Settings
 
 @Composable
-fun AutoPage(ui: Ui, on: Do) = Page("Settings", on::back, "Automatic sorting", "Files with no rule wait in Unsorted.") {
+fun AutoPage(ui: Ui, on: Do) = Page(on::back, "Automatic sorting", "Files with no rule wait in Unsorted.") {
     items(listOf(Triple(When.ARRIVE, "As files arrive", "A minute after each download"), Triple(When.NIGHT, "Every night", "At 02:00, while you sleep"), Triple(When.OFF, "Only when I tap Sort", "Nothing moves by itself"))) { (w, a, b) ->
         val o = ui.whenAuto == w; val ring by animateFloatAsState(if (o) 8f else 2f, spring(.6f, 500f), label = "ring")
         Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.auto(w) }) { Words(a, b); Box(Modifier.padding(end = 9.dp).size(26.dp).border(ring.dp, if (o) c.accent else c.mute, CircleShape)) }
@@ -533,6 +533,6 @@ fun AutoPage(ui: Ui, on: Do) = Page("Settings", on::back, "Automatic sorting", "
 }
 
 @Composable
-fun TrashPage(ui: Ui, on: Do) = Page("Settings", on::back, if (ui.trash.isEmpty()) "Trash is empty" else "${files(ui.trash.size)} in Trash", "Deleted for good after 30 days.", if (ui.trash.isEmpty()) null else "Empty Trash", onAction = on::emptyTrash) {
+fun TrashPage(ui: Ui, on: Do) = Page(on::back, if (ui.trash.isEmpty()) "Trash is empty" else "${files(ui.trash.size)} in Trash", "Deleted for good after 30 days.", if (ui.trash.isEmpty()) null else "Empty Trash", onAction = on::emptyTrash) {
     items(ui.trash, { it.file.path }) { t -> Row3(Modifier.animateItem(), 11.dp) { Thumb(FileItem(t.file.path, 0, 0), Modifier.size(40.dp, 48.dp)); Words(t.name, "${files(t.daysLeft(ui.now), "day")} left", weight = 500); Soft("Restore", height = 44.dp) { on.restore(t) } } }
 }

@@ -49,11 +49,12 @@ object Viewing {
     /** Above this the editor gets slow to type in. */
     private const val EDITABLE = 300_000
 
-    fun read(f: File, temporary: Boolean): Viewer = try {
+    /** [fixed] says why a temporary copy can only be read. */
+    fun read(f: File, fixed: String?): Viewer = try {
         when (Opens.of(f.name)) {
             Opens.PDF -> Viewer.Pdf(f.path)
             Opens.ARCHIVE -> Viewer.Archive(f.path, Archives.list(f))
-            Opens.TEXT, Opens.TABLE -> words(f, temporary)
+            Opens.TEXT, Opens.TABLE -> words(f, fixed)
             null -> Viewer.Failed(f.path, "Tidy can’t show this sort of file")
         }
     } catch (x: IOException) {
@@ -64,12 +65,12 @@ object Viewing {
         Viewer.Failed(f.path, "It’s too big to show here")
     }
 
-    private fun words(f: File, temporary: Boolean): Viewer {
+    private fun words(f: File, fixed: String?): Viewer {
         if (f.length() > TOO_BIG) return Viewer.Failed(f.path, "At ${Sizes.text(f.length())} it’s too big to show here")
         val doc = TextDoc.read(f.readBytes()) ?: return Viewer.Failed(f.path, "It isn’t plain text inside")
         if (Opens.of(f.name) == Opens.TABLE) return Viewer.Grid(f.path, Table.read(doc.text))
         val why = when {
-            temporary -> "Unpack it to make changes"
+            fixed != null -> fixed
             doc.text.length > EDITABLE -> "Too long to edit here, so it’s read only"
             !f.canWrite() -> "Android won’t allow changes to this file"
             else -> null

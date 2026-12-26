@@ -2,6 +2,8 @@
 <paths>
     <!-- One file looked at from inside an archive. -->
     <cache-path name="peek" path="peek/" />
+    <!-- Files another app shared, until they are saved. -->
+    <cache-path name="shared" path="shared/" />
     <external-path name="phone" path="." />
     <!-- Memory cards and USB sticks. -->
     <root-path name="drives" path="storage/" />

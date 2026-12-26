@@ -5,6 +5,8 @@ import com.chimezie.tidy.browse.Viewer
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.chimezie.tidy.browse.Arrival
+import com.chimezie.tidy.browse.Arrivals
 import com.chimezie.tidy.browse.BrowseModel
 import com.chimezie.tidy.browse.Naming
 import com.chimezie.tidy.browse.Category
@@ -77,6 +79,25 @@ class BrowseFlowTest {
         until("packed") { has("Download/Bundle.zip") }; assertEquals(Packing.ZIP, sheet.kind)
         view("Download/Bundle.zip"); assertEquals(listOf("a.pdf", "b.jpg"), (ui.viewer as Viewer.Archive).rows.map { it.name })
         m.extract(); until("unpacked") { has("Download/Bundle/a.pdf") && has("Download/Bundle/b.jpg") }
+    }
+
+    @Test fun savesWhatAnotherAppShares() {
+        start(); open("VidMate")
+        val evil = Arrivals.safe("../../Download/a.pdf"); assertEquals("a.pdf", evil); assertEquals("Shared file", Arrivals.safe(".."))
+        m.receive(Arrivals(listOf(Arrival(evil) { "one".byteInputStream() }, Arrival(evil) { "two".byteInputStream() }), false))
+        until("asked") { ui.sheet is Sheet.Arrived }
+        m.keep((ui.sheet as Sheet.Arrived).paths); assertTrue(ui.clip!!.shared); m.paste()
+        until("saved") { has("VidMate/a.pdf") && has("VidMate/a (2).pdf") && ui.lent.isEmpty() }
+        assertEquals("one", File(root, "VidMate/a.pdf").readText())
+    }
+
+    @Test fun opensWhatAnotherAppShows() {
+        start(); m.receive(Arrivals(listOf(Arrival("note.txt") { "hi".byteInputStream() }), true))
+        until("shown") { ui.viewer is Viewer.Text }
+        assertEquals("Save it to make changes", (ui.viewer as Viewer.Text).readOnly)
+        m.closeViewer(); assertTrue(ui.lent.isEmpty())
+        val own = put("Download/own.txt"); m.receive(Arrivals(listOf(Arrival("own.txt", own) { own.inputStream() }), true))
+        until("own") { ui.viewer is Viewer.Text }; assertNull((ui.viewer as Viewer.Text).readOnly)
     }
 
     @Test fun remembersWhereTheTabsGo() {

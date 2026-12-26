@@ -56,7 +56,7 @@ fun EditPage(ui: Ui, on: Do) {
         d.from == null && d.by != By.FILES -> "Pick a folder to look in"; d.to == null -> "Pick where they go"
         !d.narrowed -> "Pick which files"; hits == null -> "Looking…"; n == 0 -> "No files to move"; else -> "Move ${files(n)}"
     }
-    Page("", on::back, if (d.once) "Move files" else if (d.index == null) "New rule" else "Edit rule", if (d.once) "Pick a folder, then where the files go." else "Files that match go where you choose.", action, d.ready, on::saveRule) {
+    Page(on::back, if (d.once) "Move files" else if (d.index == null) "New rule" else "Edit rule", if (d.once) "Pick a folder, then where the files go." else "Files that match go where you choose.", action, d.ready, on::saveRule) {
         item {
             Row(Modifier.padding(top = 8.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 End("From", d.from, if (d.once) "Choose" else "Any folder", on::ruleFrom)
@@ -165,7 +165,7 @@ private fun TreePage(ui: Ui, on: Do, title: String, hint: String, most: Int, dir
     LaunchedEffect(asked) { state.scrollToItem(0) }
     Box(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), state, PaddingValues(0.dp, 86.dp, 0.dp, if (bottom != null) 150.dp else 60.dp)) {
-            item("title") { Title(title, Modifier.padding(20.dp, 0.dp)); if (asked.isEmpty()) Sub("Tap a folder to open it.", Modifier.padding(20.dp, 6.dp, 20.dp, 4.dp)) }
+            item("title") { Title(title, Modifier.padding(20.dp, 0.dp), 22f); if (asked.isEmpty()) Sub("Tap a folder to open it.", Modifier.padding(20.dp, 6.dp, 20.dp, 4.dp)) }
             if (asked.isEmpty()) top()
             if (ui.spots == null) item("wait") { Sub("Looking…", Modifier.padding(20.dp, 14.dp)) }
             items(list, { it.key }) { n ->
@@ -235,7 +235,7 @@ fun FilesPage(ui: Ui, on: Do) {
 @Composable
 fun TypesPage(ui: Ui, on: Do) {
     val all = ui.types; val sel = all.orEmpty().filter { it.ext in ui.typed }; val n = sel.sumOf { it.files }
-    Page("", on::back, "Sort by type", "Finds them in every folder.", if (sel.isEmpty()) "Pick a type" else "Show ${files(n)}", sel.isNotEmpty(), on::showTypes) {
+    Page(on::back, "Sort by type", "Finds them in every folder.", if (sel.isEmpty()) "Pick a type" else "Show ${files(n)}", sel.isNotEmpty(), on::showTypes) {
         if (all == null) item { Sub("Looking…", Modifier.padding(top = 10.dp)) }
         val kinds = all.orEmpty().groupBy { it.kind }.toList().sortedByDescending { (_, l) -> l.sumOf { it.files } }
         for ((k, l) in kinds) {
@@ -254,7 +254,7 @@ private fun within(dir: String, root: String) = dir.removePrefix(root).trim('/')
 fun FoundPage(ui: Ui, on: Do) {
     val all = ui.found.orEmpty(); val n = all.count { it.path in ui.picked }; val by = all.groupBy { it.folder }.toList().sortedByDescending { it.second.size }
     var open by remember { mutableStateOf(if (by.size == 1) setOf(by[0].first) else emptySet()) }
-    Page("Sort by type", on::back, "${"%,d".format(all.size)} ${ui.typed.sorted().joinToString(", ") { ".$it" }}", "Untick anything that should stay.", if (n == 0) "Tick some files" else "Move ${files(n)}", n > 0, on::moveFound, second = if (n > 0) "Delete" to on::deleteFound else null) {
+    Page(on::back, "${"%,d".format(all.size)} ${ui.typed.sorted().joinToString(", ") { ".$it" }}", "Untick anything that should stay.", if (n == 0) "Tick some files" else "Move ${files(n)}", n > 0, on::moveFound, second = if (n > 0) "Delete" to on::deleteFound else null) {
         for ((dir, l) in by) {
             val k = l.count { it.path in ui.picked }; val o = dir in open
             item("d/$dir") {
@@ -273,7 +273,7 @@ fun FoundPage(ui: Ui, on: Do) {
 @Composable
 fun EmptyPage(ui: Ui, on: Do) {
     val all = ui.empties; val sel = all.orEmpty().filter { it.path !in ui.spared }; val n = sel.sumOf { it.inside + 1 }
-    Page("Free up space", on::back, if (all == null) "Looking…" else if (all.isEmpty()) "No empty folders" else files(all.sumOf { it.inside + 1 }, "empty folder"), if (all.isNullOrEmpty()) null else "Nothing is in them, not even hidden files.", if (all.isNullOrEmpty()) null else if (n == 0) "Tick some folders" else "Remove ${files(n, "folder")}", n > 0, on::clearEmpties) {
+    Page(on::back, if (all == null) "Looking…" else if (all.isEmpty()) "No empty folders" else files(all.sumOf { it.inside + 1 }, "empty folder"), if (all.isNullOrEmpty()) null else "Nothing is in them, not even hidden files.", if (all.isNullOrEmpty()) null else if (n == 0) "Tick some folders" else "Remove ${files(n, "folder")}", n > 0, on::clearEmpties) {
         if (!all.isNullOrEmpty()) {
             item("all") { Row(Modifier.fillMaxWidth().tap(sink = .99f) { on.spare(null) }, verticalAlignment = Alignment.CenterVertically) { T(if (ui.spared.isEmpty()) "Untick all" else "Tick all", Modifier.weight(1f), weight = 600); Check(ui.spared.isEmpty(), "Tick all") { on.spare(null) } } }
             items(all, { it.path }) { x -> val o = x.path !in ui.spared; Row3(Modifier.animateItem().tap(sink = .99f) { on.spare(x.path) }, 10.dp) { Folder(x.look.color, 5.dp, emptyList()); Words(x.look.name, x.path.substringBeforeLast('/', "").let { p -> if (p.isEmpty()) "Phone storage" else p.replace("/", ", ") } + if (x.inside > 0) ", ${x.inside} more inside" else ""); Check(o, "Tick ${x.look.name}") { on.spare(x.path) } } }
@@ -285,7 +285,7 @@ fun EmptyPage(ui: Ui, on: Do) {
 fun MergePage(ui: Ui, on: Do) {
     var q by remember { mutableStateOf("") }
     val n = ui.marked.size
-    Page("", on::back, "Merge folders", "Tick the ones to combine.", if (n < 2) "Pick at least two folders" else "Merge ${files(n, "folder")}", n >= 2, on::merge) {
+    Page(on::back, "Merge folders", "Tick the ones to combine.", if (n < 2) "Pick at least two folders" else "Merge ${files(n, "folder")}", n >= 2, on::merge) {
         item { if (ui.spots == null) Sub("Looking…") else if (ui.spots.size > 6 || q.isNotEmpty()) Filter(q, "Find a folder") { q = it } }
         items(ui.spots.orEmpty().like(q), { it.path }) { s -> SpotRow(s, Modifier.tap(sink = .99f) { on.mark(s.look.id) }, s.all) { Check(s.look.id in ui.marked, "Mark ${s.look.name}") { on.mark(s.look.id) } } }
     }
@@ -293,7 +293,7 @@ fun MergePage(ui: Ui, on: Do) {
 
 /** Off until the person sets it up, because moving these files breaks them inside WhatsApp. */
 @Composable
-fun WhatsAppPage(ui: Ui, on: Do) = Page("Settings", on::back, "WhatsApp", if (ui.chats.none { it.on }) "Left alone until you choose something." else "New files are copied when you sort.".let { if (Switch.WHATSAPP in ui.switches) it else it.replace("copied", "moved") }) {
+fun WhatsAppPage(ui: Ui, on: Do) = Page(on::back, "WhatsApp", if (ui.chats.none { it.on }) "Left alone until you choose something." else "New files are copied when you sort.".let { if (Switch.WHATSAPP in ui.switches) it else it.replace("copied", "moved") }) {
     item {
         Column(Modifier.padding(top = 6.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(18.dp, 16.dp)) {
             T("Why it’s off", weight = 600)

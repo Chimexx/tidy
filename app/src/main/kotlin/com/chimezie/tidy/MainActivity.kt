@@ -23,10 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.FileProvider
 import android.widget.Toast
 import com.chimezie.tidy.core.browse.Mime
+import com.chimezie.tidy.core.view.Opens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.chimezie.tidy.browse.Arrivals
 import com.chimezie.tidy.browse.BrowseAsk
 import com.chimezie.tidy.browse.BrowseModel
 import com.chimezie.tidy.browse.Drives
@@ -89,8 +91,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); arrive(intent) }
 
-    /** A tap on the copy notification opens the folder the files went to. */
+    /** A file from another app, or a tap on the copy notification, which opens the folder the files went to. */
     private fun arrive(intent: Intent) {
+        // Coming back from the recent apps brings the old intent again.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        Arrivals.of(this, intent, Engine.get(applicationContext).root)?.let { sent ->
+            if (!model.ui.value.setup || !model.ui.value.access) return Toast.makeText(this, "Finish setting up Tidy, then share it again", Toast.LENGTH_LONG).show()
+            model.go(Screen.BROWSE); files.receive(sent)
+            return
+        }
         val path = intent.getStringExtra(Notices.OPEN) ?: return
         if (!File(path).isDirectory || !model.ui.value.setup) return
         files.openHere(path); model.go(Screen.BROWSE)
@@ -98,7 +107,12 @@ class MainActivity : ComponentActivity() {
 
     private fun answer(a: BrowseAsk) {
         when (a) {
-            is BrowseAsk.View -> send(a.path) { uri, type -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, type) }
+            is BrowseAsk.View -> send(a.path) { uri, type ->
+                val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type)
+                // Tidy can be the usual app for these, so asking for another one has to leave it out.
+                if (Opens.of(a.path.substringAfterLast('/')) == null) view
+                else Intent.createChooser(view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(componentName))
+            }
             is BrowseAsk.Share -> share(a.paths)
             BrowseAsk.Notify -> if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }

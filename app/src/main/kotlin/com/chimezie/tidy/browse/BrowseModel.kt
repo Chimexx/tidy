@@ -270,7 +270,11 @@ class BrowseModel(
         return if (rest.isEmpty()) v?.name ?: "Phone" else trail(rest)
     }
 
-    override fun dropClip() = set { it.copy(clip = null) }
+    override fun dropClip() {
+        val gone = it.clip?.shared == true
+        set { it.copy(clip = null) }
+        if (gone) tidyLent()
+    }
 
     override fun paste() {
         val clip = it.clip ?: return
@@ -317,7 +321,7 @@ class BrowseModel(
         set { it.copy(arrived = arrived) }
         fading?.cancel()
         fading = viewModelScope.launch { delay(6_000); set { it.copy(arrived = emptySet()) } }
-        show(); home()
+        show(); home(); tidyLent()
         val (title, text) = Notices.summary(f) ?: run { if (o.session != null) toast("Stopped. ${Labels.count(o.made.size, "item")} done first.", undoing(o.session!!)); return }
         val done = o.end == com.chimezie.tidy.core.browse.End.DONE && o.failed.isEmpty()
         toast(if (done) "$title to ${f.into}" else "$title. $text", o.session?.let(::undoing))
@@ -537,6 +541,54 @@ class BrowseModel(
         }
     }
 
+    // ---- shared by other apps
+
+    private val lent get() = File(e.context.cacheDir, "shared")
+    private var receiving = false
+
+    /** Clears out what other apps shared, once nothing is using it. */
+    private fun tidyLent() {
+        val busy = receiving || it.clip?.shared == true || it.sheet is Sheet.Arrived || queue.moving.value != null || it.viewers.any { v -> v.path in it.lent }
+        if (busy || it.lent.isEmpty()) return
+        set { it.copy(lent = emptySet()) }
+        work { lent.deleteRecursively() }
+    }
+
+    /** Takes a copy of what was shared while the other app still allows it, then asks what to do with it. */
+    fun receive(sent: Arrivals) {
+        val here = sent.files.singleOrNull()?.place
+        if (sent.look && here != null) { set { it.copy(sheet = null) }; return open(here.path) }
+        receiving = true
+        if (sent.files.any { it.place == null }) toast("Getting ${if (sent.files.size == 1) sent.files[0].name else Labels.count(sent.files.size, "file")}")
+        work {
+            try {
+                val dir = File(lent, now().toString()).apply { mkdirs() }
+                var missed = 0
+                val got = sent.files.mapNotNull { a ->
+                    val f = File(dir, com.chimezie.tidy.core.Names.free(a.name) { File(dir, it).exists() })
+                    try { (a.open() ?: throw IOException("nothing there")).use { from -> f.outputStream().use { from.copyTo(it) } }; f.path } catch (x: Exception) {
+                        if (x is CancellationException) throw x
+                        Log.w("Tidy", "couldn't take a shared file", x); f.delete(); missed++; null
+                    }
+                }
+                if (got.isEmpty()) return@work toast("That couldn’t be read. The other app may have closed it.")
+                if (missed > 0) toast("${Labels.count(missed, "file")} couldn’t be read") else set { it.copy(toast = null) }
+                set { it.copy(lent = it.lent + got) }
+                if (sent.look && Opens.of(got[0].substringAfterLast('/')) != null) open(got[0])
+                else sheet(Sheet.Arrived(got, Labels.of(got), got.sumOf { File(it).length() }))
+            } finally { receiving = false }
+        }
+    }
+
+    override fun keep(paths: List<String>) = set { it.copy(sheet = null, viewers = emptyList(), selected = emptySet(), clip = Clip(Op.COPY, paths, "Another app", Labels.of(paths), shared = true)) }
+
+    override fun keepInDownloads(paths: List<String>) {
+        val into = "$root/Download"
+        set { it.copy(sheet = null, viewers = emptyList()) }
+        openHere(into)
+        work { File(into).mkdirs(); start(Request(Op.COPY, paths, into), OnClash.KEEP_BOTH) }
+    }
+
     // ---- looking at files
 
     private val peek get() = File(e.context.cacheDir, "peek")
@@ -552,10 +604,10 @@ class BrowseModel(
     override fun open(path: String) {
         if (Opens.of(path.substringAfterLast('/')) == null) { asks.tryEmit(BrowseAsk.View(path)); return }
         // A file looked at from inside an archive is a temporary copy, so changes to it would be lost.
-        val temporary = path.startsWith(peek.path + "/")
+        val fixed = when { path.startsWith(peek.path + "/") -> "Unpack it to make changes"; path in it.lent -> "Save it to make changes"; else -> null }
         push(Viewer.Loading(path))
         work {
-            val read = Viewing.read(File(path), temporary)
+            val read = Viewing.read(File(path), fixed)
             // It may have been closed while still being read.
             set { u -> if ((u.viewer as? Viewer.Loading)?.path != path) u else u.copy(viewers = u.viewers.dropLast(1) + read) }
         }
@@ -563,7 +615,7 @@ class BrowseModel(
 
     private fun pop() {
         set { it.copy(viewers = it.viewers.dropLast(1)) }
-        if (it.viewers.isEmpty()) work { peek.deleteRecursively() }
+        if (it.viewers.isEmpty()) { work { peek.deleteRecursively() }; tidyLent() }
     }
 
     override fun closeViewer() {
@@ -628,9 +680,11 @@ class BrowseModel(
 
     override fun extract(into: String?) {
         val v = it.viewer as? Viewer.Archive ?: return
+        if (into == null && v.path in it.lent) return extractChoice(true)
         val archive = File(v.path)
         val only = v.marked.takeIf { m -> m.isNotEmpty() }
-        pop()
+        // Not pop(): that would clear away a shared archive before it has been unpacked.
+        set { it.copy(viewers = it.viewers.dropLast(1)) }
         unpack(archive, into ?: archive.parent.orEmpty(), only)
     }
 
@@ -672,7 +726,11 @@ class BrowseModel(
 
     // ---- view, sheets and messages
 
-    override fun sheet(s: Sheet?) = set { it.copy(sheet = s) }
+    override fun sheet(s: Sheet?) {
+        val gone = it.sheet is Sheet.Arrived && s == null
+        set { it.copy(sheet = s) }
+        if (gone) tidyLent()
+    }
 
     private fun remember(view: ViewMode?, sort: SortBy?) {
         val path = tabs.current.path

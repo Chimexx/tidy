@@ -168,6 +168,11 @@ sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); hold("Tab Target"); ti
 tap("New folder or file"); tap("Folder"); time.sleep(1); sh("input text Made"); time.sleep(.5); tap("Create"); until(lambda: has("Target/Made"), "makes a folder")
 hold("small.txt"); tap("Delete"); until(lambda: not has("Target/small.txt"), "Delete moves it to Trash"); tap("Undo"); until(lambda: has("Target/small.txt"), "Undo brings it back")
 
+print("\nFiles from other apps")
+put("Browse/note.txt", b"from another app")
+sh(f"am start -W -n {APP}/.MainActivity -a android.intent.action.VIEW -t text/plain -d file://{SD}/Browse/note.txt"); see("from another app"); shot("opened-from-outside"); sh("input keyevent BACK")
+sh(f"am start -W -n {APP}/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Shared words' --es android.intent.extra.SUBJECT Greeting"); see("Save to Downloads"); shot("shared"); tap("Save to Downloads"); until(lambda: has("Download/Greeting.txt"), "saves what another app shares")
+
 print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40); shot("dark-home"); tap("Files"); time.sleep(1); shot("dark-files"); tap("More options"); time.sleep(.7); shot("dark-menu"); tap("Tidy up"); time.sleep(1); shot("dark-tidy"); menu("History"); time.sleep(1); shot("dark-history"); menu("Settings"); time.sleep(1); shot("dark-settings"); tap("Colour and text"); time.sleep(1); shot("dark-look")
 
 crash = sh("logcat -d -b crash"); note(APP not in crash, "never crashed")

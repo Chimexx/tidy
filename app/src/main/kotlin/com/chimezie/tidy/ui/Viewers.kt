@@ -71,12 +71,12 @@ import com.chimezie.tidy.core.view.Table
 
 /** A file open over the browser. */
 @Composable
-fun ViewerScreen(v: Viewer, toast: Toast?, on: BrowseDo) {
+fun ViewerScreen(v: Viewer, toast: Toast?, on: BrowseDo, lent: Boolean = false) {
     val b = rememberBackdrop()
     // Nothing under the file can be tapped through it.
     Box(Modifier.fillMaxSize().background(c.bg).clickable(remember { MutableInteractionSource() }, null) {}.imePadding()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding()) {
-            ViewerHead(v, on)
+            ViewerHead(v, on, lent)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (v) {
                     is Viewer.Loading -> Middle("Opening…", "")
@@ -90,8 +90,12 @@ fun ViewerScreen(v: Viewer, toast: Toast?, on: BrowseDo) {
         }
         if (v is Viewer.Archive && !v.choosing) BottomGlass(b) {
             Row(Modifier.glass(b, 36.dp).padding(8.dp), Arrangement.spacedBy(8.dp)) {
-                Soft("Unpack to…", Modifier.weight(1f), 58.dp) { on.extractChoice(true) }
-                Main(if (v.marked.isEmpty()) "Unpack here" else "Unpack ${v.marked.size} here", Modifier.weight(1.4f)) { on.extract() }
+                val some = if (v.marked.isEmpty()) "" else " ${v.marked.size}"
+                if (lent) Main("Unpack$some to…", Modifier.weight(1f)) { on.extractChoice(true) }
+                else {
+                    Soft("Unpack to…", Modifier.weight(1f), 58.dp) { on.extractChoice(true) }
+                    Main("Unpack$some here", Modifier.weight(1.4f)) { on.extract() }
+                }
             }
         }
         if (v is Viewer.Archive && v.choosing) Panel(b, { on.extractChoice(false) }) {
@@ -120,7 +124,7 @@ private fun BoxScope.Panel(b: Backdrop, close: () -> Unit, content: @Composable 
 }
 
 @Composable
-private fun ViewerHead(v: Viewer, on: BrowseDo) {
+private fun ViewerHead(v: Viewer, on: BrowseDo, lent: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Press(Ic.BACK, "Close file", on::closeViewer)
         Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
@@ -140,6 +144,8 @@ private fun ViewerHead(v: Viewer, on: BrowseDo) {
                 Word(if (v.editing) "Done" else "Edit", c.ink) { on.edit(!v.editing) }
             }
         }
+        // Another app only lent this one, so it has to be saved to be kept.
+        if (lent && v !is Viewer.Loading) Word("Save", c.accent) { on.keep(listOf(v.path)) }
         if (v !is Viewer.Loading) Press(Ic.OPEN, "Open with another app") { on.openWith(v.path) }
     }
 }

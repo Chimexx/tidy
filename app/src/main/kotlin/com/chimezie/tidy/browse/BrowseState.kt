@@ -26,7 +26,7 @@ data class Pane(
 )
 
 /** Files picked up and waiting to be put down. */
-@Immutable data class Clip(val op: Op, val paths: List<String>, val from: String, val label: String)
+@Immutable data class Clip(val op: Op, val paths: List<String>, val from: String, val label: String, /** Shared by another app and not on the phone yet. */ val shared: Boolean = false)
 
 /** The copy or move running now. */
 @Immutable
@@ -52,6 +52,8 @@ sealed interface Sheet {
     data class Favourites(val dir: String, val folders: List<String>, val chosen: Set<String>) : Sheet
     /** A path to open in a new tab. */
     data class GoTo(val text: String, val problem: String? = null) : Sheet
+    /** Files another app shared, waiting to be opened or saved. */
+    data class Arrived(val paths: List<String>, val label: String, val size: Long) : Sheet
     /** Several marked things at once. */
     data class Many(val paths: List<String>, val title: String) : Sheet
     /** Packing [paths] into an archive called [name], put in [into]. */
@@ -81,6 +83,8 @@ data class BrowseUi(
     val viewers: List<Viewer> = emptyList(),
     /** The tabs sit under the files instead of above them. */
     val tabsBottom: Boolean = false,
+    /** Files another app lent, which vanish unless they are saved. */
+    val lent: Set<String> = emptySet(),
 ) {
     val viewer: Viewer? get() = viewers.lastOrNull()
     val pane: Pane? get() = panes.getOrNull(at)
@@ -139,6 +143,10 @@ interface BrowseDo {
     fun packAs(kind: Packing) {}
     fun packGo() {}
     fun tabsBottom(on: Boolean) {}
+    /** Picks a folder for shared files. */
+    fun keep(paths: List<String>) {}
+    /** Puts shared files in Downloads. */
+    fun keepInDownloads(paths: List<String>) {}
     fun shareOne(path: String) {}
     fun details(e: Entry) {}
     fun hide(e: Entry) {}

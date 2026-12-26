@@ -103,7 +103,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
         Root provides ui.root, Zoom provides ui.textSize.scale, LocalMenu provides menus,
     ) {
         val browsing = ui.screen == Screen.BROWSE
-        val homeSheet = ui.screen == Screen.HOME && browse.sheet != null
+        val borrows = ui.screen == Screen.HOME || ui.screen == Screen.SETTINGS
+        val homeSheet = borrows && browse.sheet != null
         val viewing = browse.viewer?.takeIf { browsing || ui.screen == Screen.HOME }
         BackHandler(viewing != null || homeSheet || menus.open != null || ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
             if (menus.open != null) menus.open = null else if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (homeSheet) files.sheet(null) else if (viewing != null) files.back() else if (!browsing || !files.back()) on.back()
@@ -122,20 +123,20 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                         Screen.PREVIEW -> Preview(here, on); Screen.SORTING -> Sorting(here, on, freeze); Screen.DONE -> Done(here, on); Screen.STOPPED -> Stopped(here, on)
                         Screen.GENRES -> GenresPage(here, on); Screen.ARTISTS -> ArtistsPage(here, on); Screen.MEMES -> MemesPage(here, on)
                         Screen.SEARCH -> SearchPage(here, on); Screen.DUPES -> DupesPage(here, on); Screen.LARGE -> LargePage(here, on)
-                        Screen.SETTINGS -> SettingsPage(here, on); Screen.AUTO -> AutoPage(here, on); Screen.TRASH -> TrashPage(here, on); Screen.SESSION -> SessionPage(here, on)
+                        Screen.SETTINGS -> SettingsPage(here, browse, on, files); Screen.AUTO -> AutoPage(here, on); Screen.TRASH -> TrashPage(here, on); Screen.SESSION -> SessionPage(here, on)
                         Screen.EDIT -> EditPage(here, on); Screen.FOLDERS -> FoldersPage(here, on); Screen.FILES -> FilesPage(here, on); Screen.MERGE -> MergePage(here, on); Screen.WHATSAPP -> WhatsAppPage(here, on); Screen.TYPES -> TypesPage(here, on); Screen.FOUND -> FoundPage(here, on); Screen.EMPTY -> EmptyPage(here, on)
                     }
                 }
             }
-            viewing?.let { ViewerScreen(it, browse.toast, files) }
+            viewing?.let { ViewerScreen(it, browse.toast, files, it.path in browse.lent) }
             // Unsorted shows its own messages at the top, where they don't cover the folders, and Files places its own.
             val message = if (ui.screen == Screen.INBOX || browsing || viewing != null) null else ui.toast ?: browse.toast
             message?.let { t ->
                 val low = if (ui.screen == Screen.RULES) 90.dp else 24.dp
                 ToastBar(b, t, { if (ui.toast != null) on.undoToast() else files.undo() }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, low))
             }
-            // Home shows the menu of a held file, so the browser's sheets appear there too.
-            val menu = if (browsing || ui.screen == Screen.HOME) browse.sheet else null
+            // Home shows the menu of a held file and Settings the side bar, so the browser's sheets appear there too.
+            val menu = if (browsing || borrows) browse.sheet else null
             val up = ui.sheet != null || menu != null
             fun close() = if (ui.sheet != null) on.closeSheet() else files.sheet(null)
             AnimatedVisibility(up, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) { Box(Modifier.fillMaxSize().background(c.scrim).semantics { contentDescription = "Close" }.clickable(remember { MutableInteractionSource() }, null) { close() }) }

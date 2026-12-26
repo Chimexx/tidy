@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import com.chimezie.tidy.browse.ViewMode
 import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.archive.Packing
 import com.chimezie.tidy.core.view.Opens
+import com.chimezie.tidy.core.Sizes
 import com.chimezie.tidy.core.browse.Op
 import com.chimezie.tidy.core.browse.SortBy
 
@@ -69,8 +71,9 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
                     }
                 }
             }
-            for ((by, label, ic) in listOf(Triple(SortBy.NAME, "name", Ic.TEXT), Triple(SortBy.DATE, "date", Ic.CLOCK), Triple(SortBy.SIZE, "size", Ic.SORT)))
-                Line(ic, "Sort by $label", modifier = Modifier.chosen(by == pane.sort), go = { on.sort(by) }) { Picked(by == pane.sort) }
+            T("Sort by", Modifier.padding(20.dp, 6.dp, 20.dp, 6.dp), 14.sp, 600, c.mute)
+            Segments(listOf(SortBy.NAME to "Name", SortBy.DATE to "Date", SortBy.SIZE to "Size"), pane.sort, pick = on::sort)
+            Box(Modifier.height(8.dp))
             Line(Ic.EYE, "Show hidden files", "Names that start with a dot", go = on::showHidden) { Toggle(ui.hidden, "Show hidden files", on::showHidden) }
             Line(Ic.DOWN_PLAIN, "Tabs at the bottom", "Within reach of your thumb", go = { on.tabsBottom(!ui.tabsBottom) }) { Toggle(ui.tabsBottom, "Tabs at the bottom") { on.tabsBottom(!ui.tabsBottom) } }
             if (pane.place != com.chimezie.tidy.browse.Place.KIND) Line(Ic.WAND, "Sort this folder", "Move files into place with your rules", go = { on.sheet(null); app.sortFolder(pane.path) })
@@ -131,6 +134,13 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             s.problem?.let { T(it, Modifier.padding(20.dp, 2.dp), 14.sp, color = c.danger, lines = 3) }
             Main("Open", Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), s.text.isNotBlank(), on::submitPath)
         }
+        is Menu.Arrived -> {
+            val one = s.paths.singleOrNull()
+            SheetHead(s.label, "Shared with Tidy, ${Sizes.text(s.size)}")
+            if (one != null) Line(Ic.OPEN, "Open", if (Opens.of(one.substringAfterLast('/')) == null) "In another app" else "Here in Tidy", go = { on.open(one) })
+            Line(Ic.DOWN, "Save to Downloads", go = { on.keepInDownloads(s.paths) })
+            Main("Save to a folder", Modifier.padding(16.dp, 10.dp, 16.dp, 0.dp)) { on.keep(s.paths) }
+        }
         is Menu.Many -> {
             SheetHead(s.title, "In ${folderOf(s.paths[0], ui.root)}")
             Line(Ic.ZIP, "Compress", "Pack into a ZIP or 7z file", go = { on.compress(s.paths) })
@@ -140,7 +150,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             SheetHead("Compress", "Saved in ${folderOf("${s.into}/x", ui.root)}")
             Field(s.name, on::typed, Modifier.padding(16.dp, 6.dp).fillMaxWidth().background(c.ink.copy(alpha = .08f), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp), hint = "Name", done = on::packGo)
             s.problem?.let { T(it, Modifier.padding(20.dp, 2.dp), 14.sp, color = c.danger, lines = 3) }
-            Segments(Packing.entries.map { it to it.label }, s.kind, Modifier.padding(horizontal = 16.dp), on::packAs)
+            Segments(Packing.entries.map { it to it.label }, s.kind, pick = on::packAs)
             T(if (s.kind == Packing.ZIP) "Opens on almost anything" else "Usually smaller, and slower to make", Modifier.padding(20.dp, 8.dp), 14.sp, color = c.mute, lines = 2)
             Main("Compress", Modifier.padding(16.dp, 4.dp, 16.dp, 0.dp), s.name.isNotBlank(), on::packGo)
         }

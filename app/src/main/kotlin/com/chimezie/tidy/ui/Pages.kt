@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -314,8 +315,16 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
                 Box(Modifier.padding(top = 8.dp).background(c.accent, CircleShape).padding(14.dp, 6.dp)) { T(if (ui.accent.startsWith("#")) "Your colour" else accent.label, size = 13.sp, weight = 600, color = c.onAccent) }
             }
         }
-        T("Colour", Modifier.padding(start = 22.dp, top = 26.dp, bottom = 8.dp), 19.sp, 600)
     }
+    item("more") {
+        @Composable fun head(t: String) = T(t, Modifier.padding(start = 22.dp, top = 22.dp, bottom = 8.dp), 19.sp, 600)
+        Column(Modifier.fillMaxWidth()) {
+            head("Light or dark"); Segments(listOf(Theme.SYSTEM to "System", Theme.LIGHT to "Light", Theme.DARK to "Dark"), ui.theme, pick = on::theme)
+            head("Dark background"); Segments(listOf(false to "Black", true to "Dark grey"), ui.darkGrey, pick = on::darkGrey)
+            head("Text size"); Segments(TextSize.entries.map { it to it.label }, ui.textSize, pick = on::textSize)
+        }
+    }
+    item("colour") { T("Colour", Modifier.padding(start = 22.dp, top = 26.dp, bottom = 8.dp), 19.sp, 600) }
     items(Accent.entries.filter { it != Accent.WALLPAPER || android.os.Build.VERSION.SDK_INT >= 31 }.chunked(4), { it.first().name }) { row ->
         Row(Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
             for (a in row) {
@@ -346,14 +355,6 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
             repeat(3 - row.size) { Box(Modifier.weight(1f)) }
         }
     }
-    item("more") {
-        @Composable fun head(t: String) = T(t, Modifier.padding(start = 22.dp, top = 22.dp, bottom = 8.dp), 19.sp, 600)
-        Column(Modifier.fillMaxWidth()) {
-            head("Light or dark"); Segments(listOf(Theme.SYSTEM to "System", Theme.LIGHT to "Light", Theme.DARK to "Dark"), ui.theme, Modifier.padding(horizontal = 16.dp), on::theme)
-            head("Dark background"); Segments(listOf(false to "Black", true to "Dark grey"), ui.darkGrey, Modifier.padding(horizontal = 16.dp), on::darkGrey)
-            head("Text size"); Segments(TextSize.entries.map { it to it.label }, ui.textSize, Modifier.padding(horizontal = 16.dp), on::textSize)
-        }
-    }
 }
 
 val OnClash.label get() = when (this) { OnClash.KEEP_BOTH -> "Keep both"; OnClash.SKIP -> "Skip"; OnClash.REPLACE -> "Replace" }
@@ -361,55 +362,51 @@ val OnClash.label get() = when (this) { OnClash.KEEP_BOTH -> "Keep both"; OnClas
 /** A page reached from a gear or a row: a way back, its name, and plain rows. */
 @Composable
 private fun Plain(title: String, back: () -> Unit, body: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize().background(c.bg)) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).semantics { contentDescription = "Back" }.tap(onClick = back), Alignment.Center) { Icon(Ic.BACK, 22.dp) }
-        T(title, Modifier.weight(1f).padding(start = 4.dp), 19.sp, 600)
-    }
+    PageHead(title, back)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp), content = body)
 }
 
+/** Settings that belong together, on one card under a small name. */
+private fun LazyListScope.group(name: String, rows: @Composable ColumnScope.() -> Unit) = item(name) {
+    T(name, Modifier.padding(start = 26.dp, top = 18.dp, bottom = 8.dp), 14.sp, 600, c.mute)
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(vertical = 4.dp), content = rows)
+}
+
 @Composable
-fun SettingsPage(ui: Ui, on: Do) = Plain("Settings", on::back) {
-    @Composable fun art(color: Color, icon: Ic) = GlassArt(color, icon, 4.dp)
+fun SettingsPage(ui: Ui, browse: BrowseUi, on: Do, browser: BrowseDo) = Plain("Settings", on::back) {
     @Composable fun nav(color: Color, icon: Ic, name: String, value: String, line: Boolean = true, go: () -> Unit) =
-        Item(name, value, line, go = go, art = { art(color, icon) }) { Icon(Ic.NEXT, 16.dp, c.mute) }
+        Item(name, value, line, go = go, art = { GlassArt(color, icon, 3.6.dp) }) { Icon(Ic.NEXT, 16.dp, c.mute) }
     @Composable fun flip(color: Color, icon: Ic, name: String, sub: String, checked: Boolean, line: Boolean = true, change: () -> Unit) =
-        Item(name, sub, line, go = change, art = { art(color, icon) }) { Toggle(checked, name, change) }
+        Item(name, sub, line, go = change, art = { GlassArt(color, icon, 3.6.dp) }) { Toggle(checked, name, change) }
     @Composable fun switch(color: Color, icon: Ic, name: String, sub: String, s: Switch, line: Boolean = true) =
         flip(color, icon, name, sub, s in ui.switches, line) { on.switch(s) }
-    val grey = Color(0xFF7C7C86); val indigo = Color(0xFF5B6CF0); val green = Color(0xFF2FA57F)
-    item("look") {
-        Section("Look", 12.dp)
-        nav(c.tint, Ic.PAINT, "Colour and text", "${ui.accent}, ${ui.textSize.label.lowercase()} text", line = false) { on.go(Screen.LOOK) }
+    val grey = Color(0xFF7C7C86); val indigo = Color(0xFF5B6CF0); val green = Color(0xFF2FA57F); val pink = Color(0xFFD2497E); val amber = Color(0xFFE29A2F)
+    group("Appearance") {
+        nav(c.tint, Ic.PAINT, "Colour and text", "${if (ui.accent.startsWith("#")) "Your colour" else ui.accent}, ${ui.textSize.label.lowercase()} text") { on.go(Screen.LOOK) }
+        flip(indigo, Ic.DOWN_PLAIN, "Tabs at the bottom", "Within reach of your thumb", browse.tabsBottom) { browser.tabsBottom(!browse.tabsBottom) }
+        nav(green, Ic.LINES, "Side bar", if (!browse.rail.on) "Off" else if (browse.rail.right) "On the right" else "On the left", line = false) { browser.sheet(com.chimezie.tidy.browse.Sheet.SideBar) }
     }
-    item("files") {
-        Section("Files")
+    group("Browsing") {
         flip(grey, Ic.EYE, "Show hidden files", "Names that start with a dot", ui.showHidden, change = on::showHiddenByDefault)
-        nav(indigo, Ic.COPY, "When a name is taken", ui.onClash.label, go = on::clashDefault)
-        flip(grey, Ic.HISTORY, "Reopen my tabs", "Instead of Home", ui.reopen, line = false, change = on::reopenTabs)
+        flip(c.tint, Ic.HISTORY, "Reopen my tabs", "Start where you left off", ui.reopen, change = on::reopenTabs)
+        nav(indigo, Ic.COPY, "When a name is taken", ui.onClash.label, line = false, go = on::clashDefault)
     }
-    item("sorting") {
-        Section("Sorting")
-        nav(c.tint, Ic.FOLDER, "Folders to sort", "${ui.sources.count { it.picked && it.id != "whatsapp" }}") { on.go(Screen.PICK) }
+    group("Sorting") {
+        nav(c.tint, Ic.FOLDER, "Folders to sort", files(ui.sources.count { it.picked && it.id != "whatsapp" }, "folder")) { on.go(Screen.PICK) }
         nav(indigo, Ic.CLOCK, "Automatic sorting", ui.whenAuto.short) { on.go(Screen.AUTO) }
+        nav(pink, Ic.MUSIC, "Genre folders", files(ui.genres.count { it.home }, "folder")) { on.go(Screen.GENRES) }
+        switch(pink, Ic.SEARCH, "Look up artists online", "Once for each new artist", Switch.ONLINE)
         nav(green, Ic.CHAT, "WhatsApp", if (ui.chats.none { it.on }) "Left alone" else if (Switch.WHATSAPP in ui.switches) "Copying" else "Moving", line = false) { on.go(Screen.WHATSAPP) }
     }
-    item("music") {
-        Section("Music")
-        nav(Color(0xFFD2497E), Ic.MUSIC, "Genre folders", "${ui.genres.count { it.home }}") { on.go(Screen.GENRES) }
-        switch(indigo, Ic.SEARCH, "Look up artists online", "Once for each new artist", Switch.ONLINE, line = false)
-    }
-    item("clean") {
-        Section("Clean-up")
+    group("Clean-up") {
         switch(green, Ic.COPY, "Tidy names", "Drops (1) and Copy", Switch.TIDY)
         nav(Color(0xFFD2553F), Ic.TRASH, "Trash", if (ui.trash.isEmpty()) "Empty" else files(ui.trash.size), line = false) { on.go(Screen.TRASH) }
     }
-    item("alerts") {
-        Section("Alerts")
-        switch(Color(0xFFE29A2F), Ic.BELL, "Daily summary", "Only if something moved", Switch.SUMMARY)
+    group("Notifications") {
+        switch(amber, Ic.BELL, "Daily summary", "Only if something moved", Switch.SUMMARY)
         switch(grey, Ic.TAP, "Haptics", "A light tap when files land", Switch.HAPTICS, line = false)
-        Sub("Tidy 2.0, made by Chimezie", Modifier.padding(22.dp, 26.dp))
     }
+    item("about") { T("Tidy 2.0, made by Chimezie", Modifier.fillMaxWidth().padding(top = 24.dp), 13.sp, color = c.mute, align = TextAlign.Center) }
 }
 
 /** Home and Files are one tap away from the pages that aren't either. */

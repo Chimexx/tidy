@@ -138,36 +138,33 @@ fun Round(ic: Ic, label: String, size: Dp = 48.dp, icon: Dp = 22.dp, bg: Color =
 
 @Composable fun Head(text: String, top: Dp = 26.dp) = T(text, Modifier.padding(top = top, bottom = 4.dp), 19.sp, 600)
 
-/** A scrolling page under a glass top bar, with an optional glass action at the bottom. */
+/** A way back, the page's name and what it needs at the end. The same on every page. */
+@Composable
+fun PageHead(title: String, back: () -> Unit, modifier: Modifier = Modifier, right: @Composable () -> Unit = {}) =
+    Row(modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = back), Alignment.Center) { Icon(Ic.BACK, 22.dp) }
+        T(title, Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), 19.sp, 600, lines = 2)
+        right()
+    }
+
+/** A scrolling page under its name, with an optional glass action at the bottom. */
 @Composable
 fun Page(
-    bar: String?, back: () -> Unit, title: String, sub: String?, action: String? = null, enabled: Boolean = true, onAction: () -> Unit = {},
-    right: (@Composable () -> Unit)? = null, second: Pair<String, () -> Unit>? = null, body: LazyListScope.() -> Unit,
+    back: () -> Unit, title: String, sub: String?, action: String? = null, enabled: Boolean = true, onAction: () -> Unit = {},
+    right: @Composable () -> Unit = {}, second: Pair<String, () -> Unit>? = null, body: LazyListScope.() -> Unit,
 ) {
     val b = rememberBackdrop()
     Box(Modifier.fillMaxSize().imePadding()) {
-        LazyColumn(
-            Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), rememberLazyListState(),
-            PaddingValues(20.dp, 86.dp, 20.dp, if (action != null) 150.dp else 60.dp),
-        ) {
-            item(key = "title") {
-                Title(title)
-                if (sub != null) T(sub, Modifier.padding(top = 6.dp, bottom = 10.dp), color = c.mute) else Gap(8.dp)
+        Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
+            PageHead(title, back, right = right)
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), rememberLazyListState(), PaddingValues(20.dp, 0.dp, 20.dp, if (action != null) 150.dp else 60.dp)) {
+                item(key = "title") { if (sub != null) T(sub, Modifier.padding(top = 2.dp, bottom = 12.dp), 15.sp, color = c.mute, lines = 3) else Gap(6.dp) }
+                body()
             }
-            body()
         }
-        if (bar != null) TopGlass(b, bar, back, right)
         if (action != null) BottomGlass(b) { if (second == null) Floating(action, enabled, onAction) else Row(Modifier.glass(b, 36.dp).padding(8.dp), Arrangement.spacedBy(8.dp)) { Soft(second.first, Modifier.weight(1f), 58.dp, second.second); Main(action, Modifier.weight(1.8f), enabled, onAction) } }
     }
 }
-
-@Composable
-fun BoxScope.TopGlass(b: Backdrop, title: String, back: () -> Unit, right: (@Composable () -> Unit)? = null) =
-    Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp, 12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp, shadow = false), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
-        T(title, Modifier.weight(1f), weight = 600)
-        right?.invoke()
-    }
 
 /**
  * A one-line text field that keeps the cursor where the person left it, and starts it after what's already there.
@@ -206,7 +203,7 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 
 /** The phone's storage, so any file's folder can be said as "VidMate › Video". */
 val Root = androidx.compose.runtime.staticCompositionLocalOf { "" }
-@Composable fun where(folder: String): String = com.chimezie.tidy.core.trail(folder.removePrefix(Root.current).trim('/'))
+@Composable fun where(folder: String): String = if ("/cache/shared" in folder) "Another app" else com.chimezie.tidy.core.trail(folder.removePrefix(Root.current).trim('/'))
 
 /** Where files are and where they will go, one under the other. */
 @Composable
