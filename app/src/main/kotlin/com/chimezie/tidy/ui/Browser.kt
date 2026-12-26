@@ -371,7 +371,8 @@ private fun EntryRow(e: Entry, shown: String?, details: Boolean, m: Mark, now: L
         Box(Modifier.width(40.dp), Alignment.Center) { EntryArt(e, art) }
         Row(Modifier.weight(1f).drawBehind { drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).alpha(if (e.hidden) .62f else 1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = if (details) 4.dp else 9.dp)) {
-                T(shown ?: e.name, size = if (details) 15.sp else 16.sp)
+                // The episode is often at the end, so a cleaned name may take a second line.
+                T(shown ?: e.name, size = if (details) 15.sp else 16.sp, lines = if (shown != null) 2 else 1, grow = shown == null)
                 // A cleaned name has lost its ending, so that goes with the size.
                 if (!details) T((if (m.arrived) "Just added, " else "") + (if (shown != null) "${e.name.substringAfterLast('.').uppercase()}, " else "") + sub(e, now), size = 14.sp, color = c.mute)
             }

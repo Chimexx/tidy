@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -143,6 +144,6 @@ private fun Chip(text: String, on: Boolean, go: () -> Unit) =
 @Composable
 private fun Removable(text: String, label: String, go: () -> Unit = {}, remove: () -> Unit) =
     Row(Modifier.height(40.dp).background(c.fill, CircleShape), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f, fill = false).height(40.dp).tap(onClick = go).padding(start = 16.dp), Alignment.Center) { T(text, size = 14.5.sp, grow = false) }
+        Box(Modifier.widthIn(max = 240.dp).height(40.dp).tap(onClick = go).padding(start = 16.dp), Alignment.Center) { T(text, size = 14.5.sp, grow = false) }
         Box(Modifier.size(38.dp, 40.dp).semantics { contentDescription = label }.tap(sink = .85f, onClick = remove), Alignment.Center) { Icon(Ic.CLOSE, 12.dp, c.mute) }
     }
