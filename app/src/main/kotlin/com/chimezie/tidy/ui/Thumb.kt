@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +49,8 @@ private object Thumbs {
 /** The file's own picture where it has one, or a drawn paper of its type. */
 @Composable
 fun Thumb(f: FileItem, modifier: Modifier, radius: Dp = 9.dp, em: Dp = 8.dp, kind: Paper = f.kind.paper, caption: Boolean = true) {
-    val pic by produceState(Thumbs.peek(f), f.path, f.modified) { if (value == null) value = withContext(Dispatchers.IO) { Thumbs.load(f) } }
+    // Keyed, so a row reused for another file never shows the last one's picture.
+    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Dispatchers.IO) { Thumbs.load(f) } } }
     val shape = RoundedCornerShape(radius)
     Box(modifier.clip(shape).border(1.dp, Color(0x14000000), shape)) {
         val p = pic
