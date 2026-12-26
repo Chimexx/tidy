@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches-ignore: [builds]
+    branches-ignore: [builds, try-phone]
   workflow_dispatch:
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
@@ -49,12 +49,15 @@ jobs:
       - name: Start the phone
         run: |
           sudo chmod 666 /dev/kvm
+          sudo apt-get install -yq libpulse0 libnss3 libxkbfile1 libxcb-cursor0 > /dev/null || true
+          export ANDROID_AVD_HOME=$HOME/avds; mkdir -p $ANDROID_AVD_HOME
           SDK=$ANDROID_HOME; export PATH=$PATH:$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           yes | sdkmanager --install emulator platform-tools "system-images;android-34;google_apis;x86_64" > /dev/null
           echo no | avdmanager create avd -n s21 -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
           (nohup emulator -avd s21 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 -no-snapshot > emulator.log 2>&1 &)
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 15; tail -5 emulator.log
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           adb shell wm size 1080x2400; adb shell wm density 480; sleep 20
       - name: Use the app
         run: python3 tools/phone_test.py out/Tidy.apk phone
