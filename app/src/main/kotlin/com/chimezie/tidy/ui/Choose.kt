@@ -159,7 +159,9 @@ private fun TreePage(ui: Ui, on: Do, title: String, hint: String, most: Int, dir
     val up = remember(ui.start) { ui.start?.split("/")?.runningReduce { a, x -> "$a/$x" }?.toSet().orEmpty() }
     var open by remember(ui.start) { mutableStateOf(up) }
     val spots = remember(ui.spots) { ui.spots.orEmpty().filter(dirs) }
-    val roots = if (asked.isEmpty()) spots.filter { '/' !in it.path }.sortedWith(compareBy({ it.all == 0 }, { it.look.name.lowercase() }))
+    // The tops of the tree: the phone's own folders, and each card.
+    val all = remember(spots) { spots.mapTo(HashSet()) { it.path } }
+    val roots = if (asked.isEmpty()) spots.filter { it.path.substringBeforeLast('/', "") !in all }.sortedWith(compareBy({ it.all == 0 }, { it.look.name.lowercase() }))
     else spots.filter { it.look.name.contains(asked, true) || it.path.substringAfterLast('/').contains(asked, true) }.sortedWith(compareBy({ it.all == 0 }, { !it.look.name.startsWith(asked, true) }, { it.look.name.lowercase() }))
     val list = nodes(spots, roots, open, ui.opened, most); val state = rememberLazyListState()
     LaunchedEffect(asked) { state.scrollToItem(0) }

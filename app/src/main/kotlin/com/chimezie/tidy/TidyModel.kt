@@ -124,8 +124,6 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private val filed = ArrayList<Filed>()
     private val skipped = HashSet<String>()
     private var index: List<FileItem> = emptyList()
-    /** Files on memory cards, read when search first needs them. */
-    @Volatile private var cardIndex: List<FileItem>? = null
     private var scan: Job? = null; private var deep: Job? = null; private var finding: Job? = null; private var toasting: Job? = null; private var counting: Job? = null; private var learning: Job? = null
 
     private fun basics() = set { u ->
@@ -230,7 +228,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     }
 
     /** A folder's whole path in words, from its place on disk. */
-    private fun where(folder: String) = trail(folder.removePrefix(e.root.path).trim('/'))
+    private fun where(folder: String) = trail(e.rel(folder))
     private fun from(l: List<FileItem>): String { val d = l.groupingBy { it.folder }.eachCount().entries.sortedByDescending { it.value }; return when (d.size) { 0 -> ""; 1 -> where(d[0].key); 2 -> "${where(d[0].key)} and ${where(d[1].key)}"; else -> "${where(d[0].key)} and ${files(d.size - 1, "other folder")}" } }
     private fun grp(id: String, l: List<FileItem>, one: String = "file") = GroupUi(e.look(id), l, sub = files(l.size, one), from = from(l), to = trail(e.pathOf(id)), home = !e.isGenre(id) || e.hasHome(id), new = !e.dirOf(id).isDirectory)
 
@@ -273,7 +271,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
             Screen.MERGE -> { set { it.copy(screen = s, marked = emptySet(), spots = null) }; loadSpots() }
             Screen.TRASH -> background { val t = e.trash.list(); set { it.copy(screen = s, trash = t, now = now()) } }
             Screen.INBOX -> set { it.copy(screen = s, sheet = null, picked = emptySet()) }
-            Screen.LARGE, Screen.SEARCH -> { set { it.copy(screen = s, picked = emptySet()) }; if (s == Screen.SEARCH) { cardIndex = null; search(it.query) } }
+            Screen.LARGE, Screen.SEARCH -> { set { it.copy(screen = s, picked = emptySet()) }; if (s == Screen.SEARCH) search(it.query) }
             else -> set { it.copy(screen = s, sheet = null) }
         }
     }
@@ -313,7 +311,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     /** The rules of the source this folder belongs to, or of the folder itself. */
     override fun sortFolder(path: String) {
-        val rel = path.removePrefix(e.root.path).trim('/')
+        val rel = e.rel(path)
         if (rel.isEmpty()) return toast("Open a folder to sort what’s in it")
         go(Screen.SORT)
         openSource(e.sourceAt(rel))
@@ -629,7 +627,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun ruleBy(b: By) {
         if (b != By.FILES) return edit { it.copy(by = b, exts = if (b == By.EXT) it.exts else emptySet(), kinds = if (b == By.KIND && it.kinds.isEmpty()) setOf(Kind.PDF) else it.kinds) }
-        val from = it.edit?.from?.let { dirs(it.id).firstOrNull { p -> File(e.root, p).isDirectory } }
+        val from = it.edit?.from?.let { dirs(it.id).firstOrNull { p -> e.at(p).isDirectory } }
         set { u -> u.copy(screen = Screen.FILES, opened = emptyMap(), start = from, query = "", narrow = Narrow(), hits = emptyList(), picked = u.edit?.files.orEmpty().map { it.path }.toSet()) }
         from?.let(::open); loadSpots()
     }
@@ -680,7 +678,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     private fun moveNow(d: DraftUi) {
         val to = d.to ?: return; val list = d.matches.orEmpty(); val target = e.dirOf(to.id)
-        val bases = d.from?.let { f -> dirs(f.id).map { File(e.root, it) } }.orEmpty()
+        val bases = d.from?.let { f -> dirs(f.id).map { e.at(it) } }.orEmpty()
         val jobs = list.map { f -> val at = File(f.path); val base = if (d.deep) bases.firstOrNull { f.path.startsWith(it.path + "/") } else null; Sorter.Job(at, if (base != null) Merge.place(at, base, target) else target, e.copies(f)) to to.id }
         if (d.keep && d.by != By.FILES) keepRule(d)
         begin(Work(Screen.SORT, "Files moved", to.id, to, jobs, null, there(list.size, to), if (d.keep && d.by != By.FILES) null else if (d.by == By.FILES) offer(list, to.id) else rule(d), if (d.by == By.FILES) list.map { it.folder }.distinct() else emptyList()))
@@ -691,7 +689,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     /** The rule that would do this move again: the same endings, from the same folder when there was only one. */
     private fun offer(list: List<FileItem>, to: String): Rule? {
         val ends = list.map { it.ext }.toSet(); if (ends.isEmpty() || ends.size > 6 || "" in ends) return null
-        val from = list.map { it.folder }.distinct().map { e.sourceAt(it.removePrefix(e.root.path).trim('/')) }.distinct()
+        val from = list.map { it.folder }.distinct().map { e.sourceAt(e.rel(it)) }.distinct()
         return Rule("r${now()}", ends.sorted().joinToString(", ") { ".$it" } + " files", to, source = from.singleOrNull(), exts = ends)
     }
 
@@ -705,7 +703,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         val w = work ?: return; val r = w.offer ?: return; val on = it.sort?.offered != true
         if (on) {
             val homes = (e.dests.map { it.path } + Genres.all.filter(e::hasHome).map(e::genrePath)).toSet()
-            val from = w.from.map { it.removePrefix(e.root.path).trim('/') }.filter { it.isNotEmpty() && it !in homes }
+            val from = w.from.map { e.rel(it) }.filter { it.isNotEmpty() && it !in homes }
             watch(listOfNotNull(r.source) + if (r.source == null) from.take(12).map(e::sourceAt) else emptyList())
             saveRules(listOf(r) + e.store.rules.filter { it.id != r.id })
         } else saveRules(e.store.rules.filter { it.id != r.id })
@@ -725,7 +723,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     /** Everything is ticked except what's already in a folder Tidy sorts into. */
     override fun showTypes() {
         val want = it.typed; if (want.isEmpty()) return
-        val homes = (e.dests.map { it.path } + Genres.all.map(e::genrePath) + e.store.rules.map { e.pathOf(it.dest) }).map { File(e.root, it).path }.filter { it != File(e.root, "Music").path }.toSet()
+        val homes = (e.dests.map { it.path } + Genres.all.map(e::genrePath) + e.store.rules.map { e.pathOf(it.dest) }).map { e.at(it).path }.filter { it != File(e.root, "Music").path }.toSet()
         val l = index.filter { it.ext in want && !isWhatsApp(it.path) }.sortedByDescending { it.modified }
         set { it.copy(screen = Screen.FOUND, found = l, filedIn = homes, picked = l.filter { it.folder !in homes }.map { it.path }.toSet()) }
     }
@@ -742,14 +740,14 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     // ---- empty folders
 
     private fun findEmpties() {
-        val l = Merge.empties(e.root, e.fixed).map { d -> val p = d.path.removePrefix(e.root.path).trim('/'); EmptyUi(p, e.look("/$p"), d.walkTopDown().count { it.isDirectory } - 1) }
+        val l = e.empties().map { d -> val p = e.rel(d.path); EmptyUi(p, e.look("/$p"), d.walkTopDown().count { it.isDirectory } - 1) }
         set { it.copy(empties = l, spared = it.spared.filter { p -> l.any { it.path == p } }.toSet()) }
     }
     override fun spare(path: String?) = set { it.copy(spared = if (path == null) (if (it.spared.isEmpty()) it.empties.orEmpty().map { it.path }.toSet() else emptySet()) else if (path in it.spared) it.spared - path else it.spared + path) }
     override fun clearEmpties() {
         val l = it.empties.orEmpty().filter { x -> x.path !in it.spared }; if (l.isEmpty()) return
         confirmed = { background {
-            val gone = l.flatMap { Merge.clear(File(e.root, it.path)) }
+            val gone = l.flatMap { Merge.clear(e.at(it.path)) }
             findEmpties()
             set { it.copy(screen = Screen.SORT) }
             toast("${files(gone.size, "folder")} removed") { background { gone.forEach { File(it).mkdirs() }; findEmpties(); toast("Folders put back") } }
@@ -793,7 +791,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         loadSpots()
     }
     private var extra: List<Look> = emptyList()
-    private fun loadSpots() { background { val l = e.folders(); e.meet(l); set { it.copy(spots = l, fresh = extra + e.dests.filter { d -> !File(e.root, d.path).isDirectory }.map { d -> e.look(d.look.id) }) } } }
+    private fun loadSpots() { background { val l = e.folders(); e.meet(l); set { it.copy(spots = l, fresh = extra + e.dests.filter { d -> !e.at(d.path).isDirectory }.map { d -> e.look(d.look.id) }) } } }
 
     /** Folders used lately, then ones that suit the files. */
     private fun near(like: List<FileItem>): List<Look> = (e.store.recent + bins(like).map { it.id } + listOf("Work", "Images", "Music", "PDFs")).distinctBy { e.pathOf(it) }.filter { d -> like.isEmpty() || like.any { it.folder != e.dirOf(d).path } }.take(6).map(e::look)
@@ -816,7 +814,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         val l = marked(); if (l.size < 2) return
         mergeTo(l, l.maxBy { it.all }.path)
     }
-    private fun mergeTo(l: List<SpotUi>, into: String) { background { val n = Merge.jobs(l.map { File(e.root, it.path) }, File(e.root, into)).size; set { it.copy(sheet = Sheet.MergeInto(l, "/$into", n)) } } }
+    private fun mergeTo(l: List<SpotUi>, into: String) { background { val n = Merge.jobs(l.map { e.at(it.path) }, e.at(into)).size; set { it.copy(sheet = Sheet.MergeInto(l, "/$into", n)) } } }
     override fun mergeInto(id: String?) {
         val s = it.sheet as? Sheet.MergeInto ?: return
         if (id != null) mergeTo(s.folders, id.drop(1)) else choose("Merge into") { mergeTo(s.folders, e.pathOf(it)) }
@@ -824,7 +822,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun mergeNow() {
         val s = it.sheet as? Sheet.MergeInto ?: return
-        val from = s.folders.map { File(e.root, it.path) }; val into = File(e.root, s.into.drop(1)); val id = e.destAt(s.into.drop(1)); val keep = e.fixed
+        val from = s.folders.map { e.at(it.path) }; val into = e.at(s.into.drop(1)); val id = e.destAt(s.into.drop(1)); val keep = e.fixed
         val jobs = Merge.jobs(from, into).map { it to id }
         if (jobs.isEmpty()) { Merge.clean(from, into, keep); toast("Folders merged"); go(Screen.SORT); return }
         set { it.copy(sheet = null) }
@@ -904,8 +902,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         finding = background {
             if (index.isEmpty() && e.access) index = e.everything()
             val time = now()
-            val also = cardIndex ?: e.onCards().also { cardIndex = it }
-            val pool = (index + also).filter { f -> n.holds(f, time) }.sortedByDescending { it.modified }
+            val pool = index.filter { f -> n.holds(f, time) }.sortedByDescending { it.modified }
             val named = pool.filter { f -> val name = f.name.lowercase(); words.all { it in name } }.take(MOST_HITS)
             fun show(l: List<FileItem>, done: Boolean) = set { u -> if (u.query == q && u.narrow == n) u.copy(hits = l, finding = !done) else u }
             val deeper = n.inside && words.isNotEmpty()
@@ -941,7 +938,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     private fun changed(id: Long, r: Sorter.Result, text: String) {
         e.announce(r.touched)
-        index = e.everything(); cardIndex = null; search(it.query)
+        index = e.everything(); search(it.query)
         toast(text) { background { val b = e.lock.withLock { e.sorter.undo(id) }; e.announce(b.touched); index = e.everything(); search(it.query); told(b, "Put back"); refresh() } }
         refresh()
     }

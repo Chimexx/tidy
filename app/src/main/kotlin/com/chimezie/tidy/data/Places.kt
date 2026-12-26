@@ -35,6 +35,8 @@ private val hues = listOf(0xFF5B6472, 0xFF2F5BFF, 0xFF0FA897, 0xFF7A4DFF, 0xFFFF
 /** A folder already on the phone, coloured by where it lives. Its id is "/" and its path. */
 fun folderLook(path: String): Look {
     val p = path.trim('/')
+    // The top of a card has a name nobody would recognise.
+    if (Regex("storage/[^/]+").matches(p) && !p.endsWith("emulated")) return Look("SD card", Color(0xFF7C7C86), listOf(DOC, IMG, VID), null, "/$p", p)
     val (color, paper) = when (p.substringBefore('/')) {
         "Pictures", "DCIM" -> 0xFF1F9BFF to IMG; "Movies" -> 0xFF7A4DFF to VID
         "Music", "Ringtones", "Alarms", "Notifications", "Podcasts", "Audiobooks", "Recordings" -> 0xFFFF4F8B to AUD

@@ -23,7 +23,7 @@ enum class Switch { WHATSAPP, ONLINE, TIDY, SUMMARY, HAPTICS }
 @Immutable data class Look(val name: String, val color: Color, val papers: List<Paper>, val icon: Ic? = null, val id: String = name, val path: String = "")
 /** A folder already on the phone. [files] are directly in it, [all] counts the folders inside too. */
 @Immutable data class SpotUi(val look: Look, val path: String, val files: Int, val all: Int) {
-    val place get() = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "Phone storage" else it.replace("Download", "Downloads").replace("/", ", ") }
+    val place get() = com.chimezie.tidy.core.trail(path.substringBeforeLast('/', "").let { if (it == "storage") "" else it })
 }
 /** What decides which files a rule or a move takes. */
 enum class By(val label: String) { ALL("All"), KIND("Type"), EXT("Ending"), NAME("Name"), FILES("Pick") }

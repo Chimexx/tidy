@@ -168,7 +168,7 @@ class BrowseModel(
 
     private fun everything(): List<Entry> {
         kinds?.let { (at, list) -> if (now() - at < 5_000) return list }
-        val list = (e.everything() + e.onCards()).map { Entry(it.path, false, it.size, it.modified) }
+        val list = e.everything().map { Entry(it.path, false, it.size, it.modified) }
         kinds = now() to list
         return list
     }

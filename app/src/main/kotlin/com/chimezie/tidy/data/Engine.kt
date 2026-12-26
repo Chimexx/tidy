@@ -55,6 +55,30 @@ class Engine(
 
     // ---- places
 
+    @Volatile private var known: Pair<Long, List<File>>? = null
+    /** The cards, asked for again every few seconds at most, since listing files needs them over and over. */
+    private fun mounted(): List<File> {
+        known?.let { (at, l) -> if (System.nanoTime() - at < 3_000_000_000L) return l }
+        return cards().also { known = System.nanoTime() to it }
+    }
+
+    /** The card a file or folder is on, or null when it's on the phone. */
+    private fun cardOf(path: String): File? = mounted().firstOrNull { path == it.path || path.startsWith(it.path + "/") }
+
+    /** A folder by the path Tidy knows it by: from the top of the phone's storage, or the whole path without its first "/" on a card. */
+    fun at(path: String): File = cardOf("/$path")?.let { File("/$path") } ?: File(root, path)
+    /** The other way round. */
+    fun rel(path: String): String = path.removePrefix(root.path).trim('/')
+
+    /** Where a source's files are. The camera and downloads may be on a card as well as the phone. */
+    private fun placesOf(s: SourceDef): List<File> = s.dirs.flatMap { d -> listOf(at(d)) + if (s.id.startsWith("x:") || s.id == WHATSAPP) emptyList() else mounted().map { File(it, d) } }
+
+    /** Where [dest] puts a file. One on a card stays on that card, unless the person chose an exact folder. */
+    fun dirFor(f: FileItem, dest: String): File {
+        val card = cardOf(f.path)
+        return if (card == null || dest.startsWith("/") || dest in store.genreFolders) dirOf(dest) else File(card, pathOf(dest)).takeIf { cardOf("/${pathOf(dest)}") == null } ?: dirOf(dest)
+    }
+
     val sources: List<SourceDef> get() = builtInSources + store.customSources.map(::customSource)
     /** Folders the person already has that do the same job as one of Tidy's, by name. Tidy uses theirs rather than making another. */
     @Volatile private var theirs: Map<String, String> = emptyMap()
@@ -64,6 +88,7 @@ class Engine(
     fun meet(spots: List<SpotUi> = folders()) {
         val out = HashMap<String, String>()
         fun plain(n: String) = n.lowercase().filter { it.isLetterOrDigit() }.removeSuffix("s")
+        val spots = spots.filter { cardOf("/${it.path}") == null }
         // Another app's folder, or one being sorted from, is never taken for a place to sort into.
         val from = sources.flatMap { it.dirs }.toSet(); val usual = setOf("Documents", "Pictures", "Movies", "Music", "DCIM", "Download")
         for (d in builtInDests) if (!File(root, d.path).isDirectory) spots.filter { it.path !in from && ('/' !in it.path || it.path.substringBefore('/') in usual) && plain(it.path.substringAfterLast('/')) == plain(d.look.name) }.maxByOrNull { it.files }?.let { out[d.look.name] = it.path }
@@ -80,7 +105,7 @@ class Engine(
     fun hasHome(g: String) = g in store.genreFolders || "genre:$g" in theirs || File(root, "Music/$g").isDirectory
     /** The path a destination stands for. One starting with "/" is a folder that was already on the phone. */
     fun pathOf(dest: String): String = if (dest.startsWith("/")) dest.drop(1) else if (isGenre(dest)) genrePath(dest) else dests.firstOrNull { it.look.name == dest }?.path ?: "Documents/$dest"
-    fun dirOf(dest: String): File = File(root, pathOf(dest))
+    fun dirOf(dest: String): File = at(pathOf(dest))
     /** The other way round: a folder Tidy already has a name for goes by that name. */
     fun destAt(path: String): String = dests.firstOrNull { it.path == path }?.look?.name ?: Genres.all.firstOrNull { it == path.substringAfterLast('/') && genrePath(it) == path } ?: "/$path"
     fun sourceAt(path: String): String = builtInSources.firstOrNull { it.id != WHATSAPP && path in it.dirs }?.id ?: "x:$path"
@@ -106,8 +131,8 @@ class Engine(
     /** Files waiting in a source. WhatsApp files that were copied before are left out. */
     fun waiting(s: SourceDef, now: Long = System.currentTimeMillis()): List<FileItem> {
         val copied = if (s.copy) copiedBefore() else emptySet()
-        val targets = (dests.map { File(root, it.path).path } + Genres.all.filter(::hasHome).map { dirOf(it).path }).toSet() - s.dirs.map { File(root, it).path }.toSet()
-        return s.dirs.map { File(root, it) }.filter { it.isDirectory && (s.id.startsWith("x:") || it.path !in targets) }.flatMap(::list).filter { !Skip.settling(it, now) && it.path !in copied }
+        val targets = (dests.map { File(root, it.path).path } + Genres.all.filter(::hasHome).map { dirOf(it).path }).toSet() - placesOf(s).map { it.path }.toSet()
+        return placesOf(s).filter { it.isDirectory && (s.id.startsWith("x:") || it.path !in targets) }.flatMap(::list).filter { !Skip.settling(it, now) && it.path !in copied }
     }
 
     private fun copiedBefore(): Set<String> = history.all().flatMap { it.entries }.filter { it.act == Act.COPY && !it.undone }.map { it.from }.toSet() + copiedLog()
@@ -125,20 +150,8 @@ class Engine(
             }
         }
         walk(root, 0)
+        mounted().forEach { walk(it, 0) }
         for (p in builtInSources.first { it.id == "whatsapp" }.dirs) if (p.startsWith("Android/")) out += list(File(root, p))
-        return out
-    }
-
-    /** The same for memory cards. Apart, because sorting works on the phone's own folders only. */
-    fun onCards(): List<FileItem> {
-        val out = ArrayList<FileItem>()
-        fun walk(d: File, depth: Int) {
-            if (depth > 12) return
-            for (f in d.listFiles().orEmpty()) if (!f.name.startsWith(".")) {
-                if (f.isDirectory) { if (!(depth == 0 && f.name == "Android")) walk(f, depth + 1) } else if (f.isFile && !Skip.file(f.name)) out += FileItem.of(f)
-            }
-        }
-        cards().forEach { walk(it, 0) }
         return out
     }
 
@@ -149,22 +162,26 @@ class Engine(
             val at = out.size; var n = 0; var deep = 0
             for (f in d.listFiles().orEmpty().sortedBy { it.name.lowercase() }) {
                 if (f.name.startsWith(".")) continue
-                if (f.isDirectory) { val p = if (path.isEmpty()) f.name else "$path/${f.name}"; if (p != "Android" && !isWhatsApp(f.path + "/") && depth < 10) deep += walk(f, p, depth + 1) }
+                if (f.isDirectory) { val p = if (path.isEmpty()) f.name else "$path/${f.name}"; if (p != "Android" && !p.endsWith("/Android") && !isWhatsApp(f.path + "/") && depth < 10) deep += walk(f, p, depth + 1) }
                 else if (f.isFile && !Skip.file(f.name)) n++
             }
             if (path.isNotEmpty()) out.add(at, SpotUi(spotLook(path), path, n, n + deep))
             return n + deep
         }
         walk(root, "", 0)
+        for (card in mounted()) walk(card, card.path.drop(1), 0)
         // The phone makes plenty of folders nobody uses, so empty ones go last.
         return out.sortedBy { it.all == 0 }
     }
 
     /** What's in one folder right now, including files that only just arrived. */
-    fun inside(path: String, deep: Boolean = false): List<FileItem> = Merge.files(File(root, path), deep = deep).map(FileItem::of)
+    fun inside(path: String, deep: Boolean = false): List<FileItem> = Merge.files(at(path), deep = deep).map(FileItem::of)
 
     /** The phone's own folders, which stay even when a merge empties them. */
-    val fixed get() = (listOf("DCIM", "DCIM/Camera", "Pictures", "Movies", "Music", "Documents", "Download", "Ringtones", "Alarms", "Notifications", "Podcasts", "Audiobooks", "Recordings") + sources.flatMap { it.dirs }).map { File(root, it).path }.toSet()
+    val fixed get() = (listOf("DCIM", "DCIM/Camera", "Pictures", "Movies", "Music", "Documents", "Download", "Ringtones", "Alarms", "Notifications", "Podcasts", "Audiobooks", "Recordings") + sources.flatMap { it.dirs }).flatMap { d -> listOf(at(d)) + mounted().map { File(it, d) } }.map { it.path }.toSet() + mounted().map { it.path }
+
+    /** Folders with nothing in them, on the phone and on any card. */
+    fun empties(): List<File> = (listOf(root) + mounted()).flatMap { Merge.empties(it, fixed) }
 
     // ---- rules
 
@@ -184,12 +201,12 @@ class Engine(
         // WhatsApp only follows rules made for it, never the ones for any folder.
         val p = RuleEngine.plan(waiting(s), s.id, if (s.id == WHATSAPP) store.rules.filter { it.source == WHATSAPP } else store.rules, facts)
         // A file already in the right folder has nowhere to go.
-        return p.copy(matches = p.matches.filter { File(it.item.folder) != dirOf(it.dest) })
+        return p.copy(matches = p.matches.filter { File(it.item.folder) != dirFor(it.item, it.dest) })
     }
 
     // ---- changing things
 
-    fun jobs(files: List<Pair<FileItem, String>>, copy: Boolean) = files.map { (f, dest) -> Sorter.Job(File(f.path), dirOf(dest), copy) }
+    fun jobs(files: List<Pair<FileItem, String>>, copy: Boolean) = files.map { (f, dest) -> Sorter.Job(File(f.path), dirFor(f, dest), copy) }
 
     fun copies(s: SourceDef) = s.copy && Switch.WHATSAPP in store.switches
     fun copies(f: FileItem) = Switch.WHATSAPP in store.switches && isWhatsApp(f.path)

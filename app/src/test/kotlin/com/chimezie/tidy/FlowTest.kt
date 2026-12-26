@@ -330,6 +330,20 @@ class FlowTest {
         assertEquals("nothing left to do", 0, e.auto())
     }
 
+    @Test fun sortsACardWithoutTakingItsFilesAway() {
+        val card = tmp.newFolder("card")
+        File(card, "Download").mkdirs(); File(card, "Download/Lease.pdf").apply { writeText("x"); setLastModified(old) }; put("Download/Bill.pdf")
+        val e = com.chimezie.tidy.data.Engine(androidx.test.core.app.ApplicationProvider.getApplicationContext(), root, { true }, cards = { listOf(card) })
+        val plan = e.plan(e.source("downloads")!!); assertEquals(setOf("Lease.pdf", "Bill.pdf"), plan.matches.map { it.item.name }.toSet())
+        e.sorter.run("t", "s", e.jobs(plan.matches.map { it.item to it.dest }, false))
+        assertTrue(File(card, "Documents/PDFs/Lease.pdf").exists()); assertTrue(has("Documents/PDFs/Bill.pdf"))
+        val spot = card.path.drop(1) + "/Documents/PDFs"
+        assertTrue(e.folders().any { it.path == spot }); assertEquals(File(card, "Documents/PDFs"), e.at(spot)); assertEquals(1, e.inside(spot).size)
+        // A folder chosen by hand is used as it is, on the card or off it.
+        assertEquals(File(card, "Documents/PDFs"), e.dirFor(com.chimezie.tidy.core.FileItem("${root.path}/a.pdf", 1, 1), "/$spot"))
+        assertEquals(File(root, "Documents"), e.dirFor(com.chimezie.tidy.core.FileItem("${card.path}/a.pdf", 1, 1), "/Documents"))
+    }
+
     @Test fun searchLooksInsideAndRemembers() {
         put("Download/plan.txt").writeText("Ring the plumber"); put("Download/plumber.jpg"); start(); m.go(Screen.SEARCH)
         m.search("plumber"); until("by name") { !ui.finding && ui.hits.map { it.name } == listOf("plumber.jpg") }
