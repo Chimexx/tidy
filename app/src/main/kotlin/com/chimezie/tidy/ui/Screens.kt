@@ -114,7 +114,7 @@ fun Welcome(on: Do) = Column(Modifier.fillMaxSize().background(c.bg).statusBarsP
 fun Access(on: Do) = Box(Modifier.fillMaxSize()) {
     Page(on::back, "Allow access to your files", "Turn on access for Tidy, then come back.") {
         item {
-            @Composable fun point(ic: Ic, a: String, b: String) = Row3(pad = 16.dp, gap = 16.dp) { Icon(ic, 26.dp); Words(a, b) }
+            @Composable fun point(ic: Ic, a: String, b: String) = Row3(pad = 14.dp, gap = 16.dp, inset = 40.dp) { Icon(ic, 24.dp); Words(a, b) }
             point(Ic.LOCK, "Your files stay on this phone", "No account, and nothing is uploaded")
             point(Ic.REDO, "Every move can be undone", "For 30 days, one file or a whole sort")
             point(Ic.TRASH, "Nothing is deleted without asking", "Deleted files wait in Trash first")
@@ -127,7 +127,7 @@ fun Access(on: Do) = Box(Modifier.fillMaxSize()) {
 fun Pick(ui: Ui, on: Do) {
     val n = ui.sources.count { it.picked && it.id != "whatsapp" }
     Page(on::back, "Which folders get messy?", "Tidy only looks in the ones you tick.", if (n == 0) "Pick at least one folder" else "Look through ${files(n, "folder")}", n > 0, on::pickDone) {
-        items(ui.sources.filter { it.id != "whatsapp" }, { it.id }) { s -> Row3(pad = 11.dp) { Folder(s.look.color, 5.6.dp, s.look.papers); Words(s.look.name, s.sub); Check(s.picked, "Include ${s.look.name}") { on.pickSource(s.id) } } }
+        items(ui.sources.filter { it.id != "whatsapp" }, { it.id }) { s -> Row3(pad = 11.dp) { Folder(s.look.color, 4.dp, s.look.papers); Words(s.look.name, s.sub); Check(s.picked, "Include ${s.look.name}") { on.pickSource(s.id) } } }
         item { Row(Modifier.height(60.dp).tap(onClick = on::addSource), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Ic.PLUS); T("Choose another folder", weight = 600) } }
     }
 }
@@ -177,7 +177,7 @@ private fun InboxList(ui: Ui, on: Do, roomy: Boolean) {
     val bar: (@Composable RowScope.() -> Unit)? = if (n == 0) null else ({
         Box(Modifier.size(56.dp).semantics { contentDescription = "Clear ticks" }.tap(sink = .9f) { on.tick(ui.inbox, false) }, Alignment.Center) { Icon(Ic.CLOSE, 22.dp) }
         Row(Modifier.weight(1f).height(56.dp).tap(onClick = on::deleteTicked), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Icon(Ic.TRASH, 22.dp); T("Delete", weight = 600) }
-        Box(Modifier.weight(1.35f).height(56.dp).tap(onClick = on::moveTicked).background(c.ink, CircleShape), Alignment.Center) { T("Move ${"%,d".format(n)}", size = 17.sp, weight = 600, color = c.bg) }
+        Box(Modifier.weight(1.35f).height(56.dp).tap(onClick = on::moveTicked).background(c.accent, RoundedCornerShape(18.dp)), Alignment.Center) { T("Move ${"%,d".format(n)}", weight = 600, color = c.onAccent) }
     })
     Tabbed(ui, on, if (ui.inbox.isEmpty()) "Nothing to place" else "${"%,d".format(ui.inbox.size)} unsorted", bar) { m ->
         Column(m) {
@@ -293,14 +293,14 @@ fun Rules(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on, "Rules") { m 
         item {
             Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("When two rules match, the higher one wins.", Modifier.weight(1f).padding(end = 12.dp), 15.sp, color = c.mute, lines = 3)
-                Row(Modifier.height(44.dp).tap { on.editRule(null) }.background(c.ink, CircleShape).padding(14.dp, 0.dp, 20.dp, 0.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(Ic.PLUS, 20.dp, c.bg, 2.4f); T("New rule", weight = 600, color = c.bg) }
+                Row(Modifier.height(44.dp).tap { on.editRule(null) }.background(c.accent, CircleShape).padding(14.dp, 0.dp, 18.dp, 0.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(Ic.PLUS, 20.dp, c.onAccent, 2.4f); T("New rule", weight = 600, color = c.onAccent) }
             }
         }
         itemsIndexed(ui.rules, { _, r -> r.id }) { i, r ->
             val l = look(r.dest); val at = r.source; val from = "From ${if (at == null) "any folder" else if (at.startsWith("x:")) com.chimezie.tidy.core.trail(at.drop(2)) else ui.sources.firstOrNull { it.id == at }?.look?.name ?: "any folder"}"
             Row3(Modifier.animateItem(), 14.dp) {
-                Folder(l.color, 5.6.dp, if (r.special == Special.MEME) listOf(Paper.MEME1, Paper.MEME2, Paper.MEME3) else l.papers, Modifier.alpha(if (r.enabled) 1f else .4f))
-                Column(Modifier.weight(1f).tap { on.editRule(i) }) { T(r.title, weight = 600); Sub(from, lines = 2); Sub("To ${if (r.special == Special.GENRE) "your genre folders" else com.chimezie.tidy.core.trail(l.path.ifEmpty { l.name })}", lines = 2) }
+                Folder(l.color, 4.dp, if (r.special == Special.MEME) listOf(Paper.MEME1, Paper.MEME2, Paper.MEME3) else l.papers, Modifier.alpha(if (r.enabled) 1f else .4f))
+                Column(Modifier.weight(1f).tap { on.editRule(i) }) { Name(r.title); Sub(from, lines = 2); Sub("To ${if (r.special == Special.GENRE) "your genre folders" else com.chimezie.tidy.core.trail(l.path.ifEmpty { l.name })}", lines = 2) }
                 Toggle(r.enabled, r.title) { on.toggleRule(i) }
             }
         }
@@ -325,7 +325,7 @@ fun SessionPage(ui: Ui, on: Do) {
         itemsIndexed(s.entries) { i, e ->
             @Composable fun dir(p: String) = where(p.substringBeforeLast('/', ""))
             Row3(pad = 11.dp) {
-                Thumb(FileItem(if (e.undone || e.act == Act.COPY) e.from else e.to, 0, 0), Modifier.size(40.dp, 48.dp))
+                Thumb(FileItem(if (e.undone || e.act == Act.COPY) e.from else e.to, 0, 0), Modifier.size(40.dp))
                 Words2(if (e.act == Act.MADE) e.to.substringAfterLast('/') else e.name, when { e.act == Act.MADE -> if (e.undone) "In Trash" else "New in ${dir(e.to)}"; e.undone -> "Back in ${dir(e.from)}"; e.act == Act.TRASH -> "${dir(e.from)} to Trash"; e.act == Act.RENAME -> "Now ${e.to.substringAfterLast('/')}"; e.act == Act.COPY -> "Copied to ${dir(e.to)}"; else -> "${dir(e.from)} to ${dir(e.to)}" })
                 Round(if (e.undone) Ic.CHECK else Ic.UNDO, if (e.undone) "Move again: ${e.name}" else "Put back: ${e.name}", 44.dp, 20.dp) { on.undoEntry(i) }
             }
@@ -351,7 +351,7 @@ private fun RowScope.Words2(title: String, sub: String) = Column(Modifier.weight
 @Composable
 private fun Targets(s: SortUi, full: Boolean, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), Arrangement.Center) {
     for (g in s.into.take(5)) Column(Modifier.width(70.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Folder(g.look.color, 6.2.dp, if (full || g.open) g.look.papers else emptyList()); T(g.look.name, Modifier.padding(top = 8.dp), 14.sp, 500, align = TextAlign.Center); T("${g.count}", size = 14.sp, color = c.mute, mono = true)
+        Folder(g.look.color, 4.dp, if (full || g.open) g.look.papers else emptyList()); T(g.look.name, Modifier.padding(top = 8.dp), 14.sp, 500, align = TextAlign.Center); T("${g.count}", size = 14.sp, color = c.mute, mono = true)
     }
 }
 
@@ -388,7 +388,7 @@ fun Done(ui: Ui, on: Do) {
         Folder(s.look.color, if (s.into.size > 2) 13.dp else 19.dp, emptyList(), mark = Ic.CHECK)
         Title(s.title, Modifier.padding(top = 34.dp), 34f, TextAlign.Center)
         T(if (s.failed > 0) "${files(s.moved)} done. ${s.failed} couldn’t be moved." else "${files(s.moved)} ${if (s.copied) "copied. Originals are still there." else "moved. Nothing was deleted."}", Modifier.padding(top = 8.dp), color = c.mute)
-        Column(Modifier.padding(top = 22.dp).weight(1f).verticalScroll(rememberScrollState())) { for (g in s.into.filter { it.count > 0 }) Row3(pad = 9.dp) { Folder(g.look.color, 5.dp, g.look.papers); Column(Modifier.weight(1f)) { T(g.look.name, weight = 600); Sub("In ${g.to}", lines = 2) }; T("%,d".format(g.count), weight = 600, mono = true) } }
+        Column(Modifier.padding(top = 22.dp).weight(1f).verticalScroll(rememberScrollState())) { for (g in s.into.filter { it.count > 0 }) Row3(pad = 9.dp) { Folder(g.look.color, 4.dp, g.look.papers); Column(Modifier.weight(1f)) { Name(g.look.name); Sub("In ${g.to}", lines = 2) }; T("%,d".format(g.count), weight = 600, mono = true) } }
         if (s.canKeep) Row(Modifier.padding(top = 16.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) { Words("Keep ${s.look.name.let { if (it == "Songs" || it == "Memes") it.lowercase() else it }} sorted", "New files will move by themselves"); Toggle(s.auto, "Keep ${s.look.name} sorted", on::keepSorted) }
         if (s.offer != null) Row(Modifier.padding(top = 16.dp).fillMaxWidth().tap(sink = 1f, onClick = on::saveOffer).background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) { T(if (s.offered) "Saved as a rule" else "Save this as a rule?", weight = 600); Sub(s.offer, lines = 2) }; Toggle(s.offered, "Save this as a rule", on::saveOffer)
@@ -426,13 +426,13 @@ fun GenresPage(ui: Ui, on: Do) {
         for (g in ui.genres.filter { it.count > 0 }) group(g, on, "song")
         val idle = ui.genres.filter { it.count == 0 }
         if (idle.isNotEmpty()) item("idle") { Head("No songs waiting", 30.dp) }
-        items(idle, { "idle/" + it.look.id }) { x -> Row3(Modifier.tap { on.retarget(x.look.id) }, 11.dp) { Words(x.look.name, if (x.home) "In ${x.to}" else "No folder chosen"); Pill(if (x.home) "Change" else "Choose", pad = 14.dp) { on.retarget(x.look.id) } } }
+        items(idle, { "idle/" + it.look.id }) { x -> Row3(Modifier.tap { on.retarget(x.look.id) }, 11.dp, inset = 0.dp) { Words(x.look.name, if (x.home) "In ${x.to}" else "No folder chosen"); Pill(if (x.home) "Change" else "Choose", pad = 14.dp) { on.retarget(x.look.id) } } }
     }
 }
 
 @Composable
 fun ArtistsPage(ui: Ui, on: Do) = Page(on::back, if (ui.artists.any { it.genre == null }) "New artists" else "Every artist is set", "Pick once. Tidy remembers each artist.", "Done", onAction = { on.go(Screen.GENRES) }) {
-    items(ui.artists, { it.name.orEmpty() }) { a -> Row3 { Folder(if (a.genre == null) Gray else a.color, 5.6.dp, List(3) { Paper.AUD }); Words(a.name ?: "No artist name", files(a.songs, "song")); Pill(a.genre ?: "Choose", a.genre == null) { on.chooseArtist(a) } } }
+    items(ui.artists, { it.name.orEmpty() }) { a -> Row3 { Folder(if (a.genre == null) Gray else a.color, 4.dp, List(3) { Paper.AUD }); Words(a.name ?: "No artist name", files(a.songs, "song")); Pill(a.genre ?: "Choose", a.genre == null) { on.chooseArtist(a) } } }
 }
 
 @Composable
@@ -492,7 +492,7 @@ fun LargePage(ui: Ui, on: Do) {
     Page(on::back, if (all.isEmpty()) "No large files" else files(all.size, "large file"), if (all.isEmpty()) "Nothing big and old is left." else "Older than 6 months. Pick any to remove.", if (all.isEmpty()) null else if (sel.isEmpty()) "Pick files to remove" else "Remove ${sel.size}, free ${Sizes.text(sel.sumOf { it.size })}", sel.isNotEmpty(), on::removeLarge) {
         items(all, { it.path }) { f ->
             Row3(Modifier.animateItem(), 12.dp) {
-                Thumb(f, Modifier.size(40.dp, 48.dp))
+                Thumb(f, Modifier.size(40.dp))
                 Column(Modifier.weight(1f).tap { on.openFile(f) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { T(f.name, Modifier.weight(1f), weight = 500); T(Sizes.text(f.size), weight = 600, mono = true) }
                     Box(Modifier.padding(top = 9.dp).fillMaxWidth().height(6.dp).background(c.fill, CircleShape)) { Box(Modifier.fillMaxWidth((f.size / top.toFloat()).coerceIn(.03f, 1f)).fillMaxHeight().background(f.kind.tone, CircleShape)) }
@@ -511,13 +511,13 @@ val Kind.tone get() = when (this) { Kind.VIDEO -> Color(0xFF7A4DFF); Kind.IMAGE 
 fun AutoPage(ui: Ui, on: Do) = Page(on::back, "Automatic sorting", "Files with no rule wait in Unsorted.") {
     items(listOf(Triple(When.ARRIVE, "As files arrive", "A minute after each download"), Triple(When.NIGHT, "Every night", "At 02:00, while you sleep"), Triple(When.OFF, "Only when I tap Sort", "Nothing moves by itself"))) { (w, a, b) ->
         val o = ui.whenAuto == w; val ring by animateFloatAsState(if (o) 8f else 2f, spring(.6f, 500f), label = "ring")
-        Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.auto(w) }) { Words(a, b); Box(Modifier.padding(end = 9.dp).size(26.dp).border(ring.dp, if (o) c.accent else c.mute, CircleShape)) }
+        Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.auto(w) }, inset = 0.dp) { Words(a, b); Box(Modifier.padding(end = 9.dp).size(26.dp).border(ring.dp, if (o) c.accent else c.mute, CircleShape)) }
     }
     item { Head("Folders", 30.dp) }
-    items(ui.sources.filter { it.picked }, { it.id }) { s -> val live = s.auto && ui.whenAuto != When.OFF; Row3(Modifier.tap(sink = 1f) { on.autoSource(s.id) }, 11.dp) { Folder(s.look.color, 5.6.dp, s.look.papers); Words(s.look.name, if (live) "Sorted by itself" else "Waits for you"); Toggle(live, s.look.name) { on.autoSource(s.id) } } }
+    items(ui.sources.filter { it.picked }, { it.id }) { s -> val live = s.auto && ui.whenAuto != When.OFF; Row3(Modifier.tap(sink = 1f) { on.autoSource(s.id) }, 11.dp) { Folder(s.look.color, 4.dp, s.look.papers); Words(s.look.name, if (live) "Sorted by itself" else "Waits for you"); Toggle(live, s.look.name) { on.autoSource(s.id) } } }
 }
 
 @Composable
 fun TrashPage(ui: Ui, on: Do) = Page(on::back, if (ui.trash.isEmpty()) "Trash is empty" else "${files(ui.trash.size)} in Trash", "Deleted for good after 30 days.", if (ui.trash.isEmpty()) null else "Empty Trash", onAction = on::emptyTrash, busy = ui.emptying, onCancel = on::stopEmptying) {
-    items(ui.trash, { it.file.path }) { t -> Row3(Modifier.animateItem(), 11.dp) { Thumb(FileItem(t.file.path, 0, 0), Modifier.size(40.dp, 48.dp)); Words(t.name, "${files(t.daysLeft(ui.now), "day")} left", weight = 500); Soft("Restore", height = 44.dp) { on.restore(t) } } }
+    items(ui.trash, { it.file.path }) { t -> Row3(Modifier.animateItem(), 11.dp) { Thumb(FileItem(t.file.path, 0, 0), Modifier.size(40.dp)); Words(t.name, "${files(t.daysLeft(ui.now), "day")} left"); Soft("Restore", height = 44.dp) { on.restore(t) } } }
 }

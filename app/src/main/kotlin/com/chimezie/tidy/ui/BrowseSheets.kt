@@ -48,7 +48,7 @@ private fun SheetHead(title: String, sub: String = "") = Column(Modifier.padding
 private fun Line(icon: Ic, title: String, sub: String = "", color: Color = c.ink, modifier: Modifier = Modifier, go: () -> Unit, end: @Composable RowScope.() -> Unit = {}) =
     Row(modifier.fillMaxWidth().tap(sink = .99f, onClick = go).heightIn(min = 54.dp * Zoom.current).padding(horizontal = 20.dp, vertical = 6.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Icon(icon, 22.dp, color)
-        Column(Modifier.weight(1f)) { T(title, color = color); if (sub.isNotEmpty()) T(sub, size = 13.5.sp, color = c.mute, lines = 2) }
+        Column(Modifier.weight(1f)) { T(title, color = color); if (sub.isNotEmpty()) T(sub, size = 14.sp, color = c.mute, lines = 2) }
         end()
     }
 

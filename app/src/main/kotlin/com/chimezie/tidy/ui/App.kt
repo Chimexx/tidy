@@ -99,7 +99,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
     LaunchedEffect(ui.screen, ui.sheet, browse.sheet) { menus.open = null }
     CompositionLocalProvider(
         Colors provides palette(dark, ui.darkGrey, shade, tint), LocalDensity provides Density(real.density * fit, real.fontScale * ui.textSize.scale),
-        Header provides HeaderArt.of(ui.header),
+        Header provides HeaderArt.of(ui.header), FolderStyle provides ui.folderStyle, FileStyle provides ui.fileStyle,
         Root provides ui.root, Zoom provides ui.textSize.scale, LocalMenu provides menus,
     ) {
         val browsing = ui.screen == Screen.BROWSE
@@ -160,8 +160,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
 
 private val newer = setOf(Screen.HOME, Screen.BROWSE, Screen.SORT, Screen.HISTORY, Screen.SETTINGS, Screen.LOOK)
 
-@Composable private fun H(text: String) = T(text, size = 24.sp, weight = 700, tight = true, lines = 2)
-@Composable private fun P(text: String) = T(text, Modifier.padding(top = 8.dp, bottom = 18.dp), lines = 4)
+@Composable private fun H(text: String) = T(text, size = 19.sp, weight = 600, lines = 2)
+@Composable private fun P(text: String) = T(text, Modifier.padding(top = 4.dp, bottom = 16.dp), 15.sp, color = c.mute, lines = 4)
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -183,7 +183,7 @@ private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Lo
         is Sheet.MergeInto -> {
             H("Which folder stays?"); P("The rest move into it. Emptied folders are removed.")
             val all = s.folders.map { Triple(it.look, "${it.place}, ${files(it.all)}", "/" + it.path) } + if (s.folders.none { "/" + it.path == s.into }) listOf(Triple(look(s.into), "Picked by you", s.into)) else emptyList()
-            for ((l, sub, id) in all) { val o = id == s.into; Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.mergeInto(id) }, 11.dp) { Folder(l.color, 5.dp, l.papers); Words(l.name, sub); Box(Modifier.size(26.dp).border(if (o) 8.dp else 2.dp, if (o) c.accent else c.mute, CircleShape)) } }
+            for ((l, sub, id) in all) { val o = id == s.into; Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.mergeInto(id) }, 11.dp) { Folder(l.color, 4.dp, l.papers); Words(l.name, sub); Box(Modifier.size(26.dp).border(if (o) 8.dp else 2.dp, if (o) c.accent else c.mute, CircleShape)) } }
             Row(Modifier.height(60.dp).tap { on.mergeInto(null) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Ic.PLUS); T("Another folder", weight = 600) }
             Gap(6.dp); Main(if (s.files == 0) "Merge" else "Merge ${files(s.files)}", onClick = on::mergeNow); Plain("Cancel", onClick = on::closeSheet)
         }
@@ -208,7 +208,7 @@ private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Lo
 }
 
 @Composable
-private fun Choice(title: String, sub: String, go: () -> Unit) = Row3(Modifier.tap(onClick = go), 14.dp) { Words(title, sub); Icon(Ic.NEXT, 18.dp, c.mute) }
+private fun Choice(title: String, sub: String, go: () -> Unit) = Row3(Modifier.tap(onClick = go), 14.dp, inset = 0.dp) { Words(title, sub); Icon(Ic.NEXT, 18.dp, c.mute) }
 
 @Composable
 internal fun Grid(all: List<Look>, pick: (String) -> Unit, new: (() -> Unit)?) = Column(Modifier.padding(top = 24.dp, bottom = 8.dp), Arrangement.spacedBy(22.dp)) {

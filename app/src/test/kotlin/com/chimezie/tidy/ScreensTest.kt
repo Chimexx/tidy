@@ -47,7 +47,7 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
     @Test @Config(qualifiers = "w360dp-h370dp-xhdpi") fun drawsInSplitScreen() { if (dark) draw("half", strict = false) }
 
     private fun draw(kind: String, strict: Boolean = true) {
-        val ui = Sample.screens.getValue(name).copy(header = Sample.lights[name] ?: "NONE", theme = if (dark) Theme.DARK else Theme.LIGHT)
+        val ui = Sample.screens.getValue(name).copy(header = Sample.lights[name] ?: "NONE", folderStyle = com.chimezie.tidy.ui.IconStyle.of(Sample.styles[name]?.name), fileStyle = com.chimezie.tidy.ui.IconStyle.of(Sample.styles[name]?.name), theme = if (dark) Theme.DARK else Theme.LIGHT)
         // The sorting screen never comes to rest, so it is held at one moment.
         rule.setContent { CompositionLocalProvider(LocalPdf provides { Pages }) { TidyApp(ui, object : Do {}, Sample::look, freeze = .3f, browse = Sample.browsing[name] ?: Sample.files) } }
         rule.waitForIdle()

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="100" android:viewportHeight="100">
-<path android:pathData="M20,42V30a7,7 0,0 1,7 -7h13c3,0 5,1 7,3l4,4h22a7,7 0,0 1,7 7v5" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-<path android:pathData="M26,43h48a9,9 0,0 1,9 9v18a9,9 0,0 1,-9 9h-48a9,9 0,0 1,-9 -9v-18a9,9 0,0 1,9 -9z" android:fillColor="#FFFFFFFF"/>
+<!-- A T whose top is the tab of a folder. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+<group android:scaleX="0.33" android:scaleY="0.33" android:translateX="-5.82" android:translateY="-7.057500000000001">
+<path android:pathData="M27,33.5h17.5a6,6 0,0 1,4.4 1.9l3.6,3.9H81a4,4 0,0 1,4 4V47a4,4 0,0 1,-4 4H63v26.5a4.5,4.5 0,0 1,-4.5 4.5h-9a4.5,4.5 0,0 1,-4.5 -4.5V51H27a4,4 0,0 1,-4 -4v-9.5a4,4 0,0 1,4 -4z" android:fillColor="#FFFFFFFF"/>
+</group>
 </vector>

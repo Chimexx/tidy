@@ -82,28 +82,28 @@ fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, label: Strin
 @Composable fun Gap(h: Dp) = Spacer(Modifier.height(h))
 
 @Composable
-fun Row3(modifier: Modifier = Modifier, pad: Dp = 13.dp, gap: Dp = 14.dp, line: Boolean = true, content: @Composable RowScope.() -> Unit) {
+fun Row3(modifier: Modifier = Modifier, pad: Dp = 13.dp, gap: Dp = 14.dp, line: Boolean = true, /** Where the line below starts: under the words, past a picture. */ inset: Dp = 54.dp, content: @Composable RowScope.() -> Unit) {
     val color = c.line
     Row(
-        modifier.fillMaxWidth().then(if (line) Modifier.drawBehind { drawRect(color, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) } else Modifier).padding(vertical = pad),
+        modifier.fillMaxWidth().then(if (line) Modifier.drawBehind { drawRect(color, Offset(inset.toPx(), size.height - 1.dp.toPx()), Size(size.width - inset.toPx(), 1.dp.toPx())) } else Modifier).padding(vertical = pad),
         Arrangement.spacedBy(gap), Alignment.CenterVertically, content,
     )
 }
 
 @Composable
-fun RowScope.Words(title: String, sub: String, modifier: Modifier = Modifier, weight: Int = 600, size: Float = 16f, extra: String? = null) =
+fun RowScope.Words(title: String, sub: String, modifier: Modifier = Modifier, extra: String? = null) =
     Column(modifier.weight(1f)) {
-        T(title, size = size.sp, weight = weight)
+        Name(title)
         if (sub.isNotEmpty()) Sub(sub)
-        if (extra != null) T(extra, size = 15.sp, weight = 500)
+        if (extra != null) Name(extra, size = 14.sp)
     }
 
 @Composable
 fun Check(on: Boolean, label: String, onClick: () -> Unit) = Box(Modifier.size(44.dp).semantics { contentDescription = label; stateDescription = if (on) "Selected" else "Not selected" }.tap(role = Role.Checkbox, sink = .85f, onClick = onClick), Alignment.Center) {
     val p = c
-    val fill by animateColorAsState(if (on) p.ink else p.ink.copy(alpha = 0f), label = "check")
-    Box(Modifier.size(26.dp).background(fill, RoundedCornerShape(9.dp)).border(2.dp, if (on) p.ink else p.mute, RoundedCornerShape(9.dp)), Alignment.Center) {
-        if (on) Icon(Ic.CHECK, 16.dp, p.bg, 3.2f)
+    val fill by animateColorAsState(if (on) p.accent else p.accent.copy(alpha = 0f), label = "check")
+    Box(Modifier.size(24.dp).background(fill, RoundedCornerShape(9.dp)).border(1.7.dp, if (on) p.accent else p.mute, RoundedCornerShape(9.dp)), Alignment.Center) {
+        if (on) Icon(Ic.CHECK, 15.dp, p.onAccent, 3f)
     }
 }
 
@@ -134,16 +134,16 @@ fun Main(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, o
 
 @Composable
 fun Soft(text: String, modifier: Modifier = Modifier, height: Dp = 54.dp, onClick: () -> Unit) =
-    Box(modifier.height(height).tap(onClick = onClick).background(c.fill, RoundedCornerShape(24.dp)), Alignment.Center) { T(text, Modifier.padding(horizontal = 18.dp), weight = 600) }
+    Box(modifier.height(height).tap(onClick = onClick).background(c.fill, RoundedCornerShape(18.dp)), Alignment.Center) { T(text, Modifier.padding(horizontal = 18.dp), if (height < 50.dp) 14.5.sp else 16.sp, 600) }
 
 @Composable
 fun Plain(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Box(modifier.fillMaxWidth().height(50.dp).tap(onClick = onClick), Alignment.Center) { T(text, weight = 600) }
 
 @Composable
-fun Pill(text: String, on: Boolean = false, idle: Color = c.fill, pad: Dp = 16.dp, height: Dp = 44.dp, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (on) c.ink else idle, label = "pill")
-    Box(Modifier.height(height).semantics { if (on) stateDescription = "Selected" }.tap(onClick = onClick).background(bg, CircleShape), Alignment.Center) { T(text, Modifier.padding(horizontal = pad).midCaps(15.sp), 15.sp, 600, if (on) c.bg else c.ink) }
+fun Pill(text: String, on: Boolean = false, idle: Color = c.fill, pad: Dp = 16.dp, height: Dp = 40.dp, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (on) c.accent else idle, label = "pill")
+    Box(Modifier.height(height).semantics { if (on) stateDescription = "Selected" }.tap(onClick = onClick).background(bg, CircleShape), Alignment.Center) { T(text, Modifier.padding(horizontal = pad).midCaps(14.5.sp), 14.5.sp, if (on) 600 else 500, if (on) c.onAccent else c.ink) }
 }
 
 @Composable
@@ -236,7 +236,7 @@ fun LazyListScope.group(g: GroupUi, on: Do, one: String = "file") {
     item(g.look.id) {
         Column(Modifier.fillMaxWidth().semantics { stateDescription = if (g.open) "Expanded" else "Collapsed" }.tap(sink = .99f) { on.expand(g.look.id) }.padding(top = 14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (g.home) Folder(g.look.color, 6.dp, g.look.papers, open = g.open) else Box(Modifier.size(60.dp, 50.dp), Alignment.Center) { Box(Modifier.size(48.dp).background(g.look.color, CircleShape), Alignment.Center) { Icon(Ic.MUSIC, 24.dp, Color.White, 2f) } }
+                if (g.home) Folder(g.look.color, 4.dp, g.look.papers, open = g.open) else Box(Modifier.size(60.dp, 50.dp), Alignment.Center) { Box(Modifier.size(48.dp).background(g.look.color, CircleShape), Alignment.Center) { Icon(Ic.MUSIC, 24.dp, Color.White, 2f) } }
                 Words(g.look.name, g.sub, size = 17f)
                 if (g.home) Check(g.on, "Include ${g.look.name}") { on.toggleGroup(g.look.id) } else Pill("Choose folder", true, pad = 14.dp) { on.retarget(g.look.id) }
             }

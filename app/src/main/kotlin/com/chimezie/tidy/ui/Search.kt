@@ -137,8 +137,8 @@ private fun Lately(all: List<String>, on: Do) = Column(Modifier.padding(horizont
 
 @Composable
 private fun Chip(text: String, on: Boolean, go: () -> Unit) =
-    Box(Modifier.height(40.dp).semantics { stateDescription = if (on) "Selected" else "Not selected" }.tap(onClick = go).background(if (on) c.accent.copy(alpha = .18f) else Color.Transparent, CircleShape).border(if (on) 1.6.dp else 1.dp, if (on) c.accent else c.ink.copy(alpha = .22f), CircleShape).padding(horizontal = 16.dp), Alignment.Center) {
-        T(text, Modifier.midCaps(14.5.sp), 14.5.sp, if (on) 600 else 400, grow = false)
+    Box(Modifier.height(40.dp).semantics { stateDescription = if (on) "Selected" else "Not selected" }.tap(onClick = go).background(if (on) c.accent else c.fill, CircleShape).padding(horizontal = 16.dp), Alignment.Center) {
+        T(text, Modifier.midCaps(14.5.sp), 14.5.sp, if (on) 600 else 500, if (on) c.onAccent else c.ink, grow = false)
     }
 
 @Composable

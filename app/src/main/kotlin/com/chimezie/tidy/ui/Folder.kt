@@ -93,6 +93,8 @@ private val back by lazy { PathParser().parsePathString("M0 12C0 5 5 0 12 0h22c4
 /** A glass-fronted folder, 10×8.4 [u]. The files show through its front, blurred. */
 @Composable
 fun Folder(color: Color, u: Dp, papers: List<Paper>, modifier: Modifier = Modifier, icon: Ic? = null, open: Boolean = false, mark: Ic? = null) {
+    // In lists it is the same folder as everywhere else. Only the large ones that open and fill are built in layers.
+    if (u <= 9.dp || FolderStyle.current != IconStyle.GLASS) return FolderArt(color, u, modifier, mark ?: icon, papers.isNotEmpty())
     val t by animateFloatAsState(if (open) 1f else 0f, spring(0.62f, Spring.StiffnessMediumLow), label = "open")
     val deep = lerp(color, Color.Black, .16f)
     Box(modifier.requiredSize(u * 10, u * 8.4f)) {

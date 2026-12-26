@@ -128,7 +128,7 @@ private fun ViewerHead(v: Viewer, on: BrowseDo, lent: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Press(Ic.BACK, "Close file", on::closeViewer)
         Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-            T(middle(v.name, 30), size = 17.sp, weight = 600, grow = false, tight = true)
+            Name(v.name, size = 17.sp, weight = 600)
             val sub = when (v) {
                 is Viewer.Text -> if (v.changed) "Not saved" else v.readOnly ?: ""
                 is Viewer.Grid -> "${v.table.rows.size}${if (v.table.more) "+" else ""} rows, ${v.table.columns} columns"
@@ -163,9 +163,6 @@ private fun Middle(title: String, sub: String, more: @Composable () -> Unit = {}
         if (sub.isNotEmpty()) T(sub, Modifier.padding(top = 6.dp), 15.sp, color = c.mute, align = TextAlign.Center, lines = 4)
         more()
     }
-
-/** Long names keep their start and their ending. */
-internal fun middle(name: String, max: Int) = if (name.length <= max) name else name.take(max - 11) + "…" + name.takeLast(10)
 
 // ---- text
 
@@ -333,8 +330,8 @@ private fun ArchiveView(v: Viewer.Archive, on: BrowseDo) {
             Row(Modifier.fillMaxWidth().background(if (marked) c.accent.copy(alpha = .13f) else Color.Transparent).tap(sink = .99f) { if (p.folder) on.archiveDir(p.path) else on.archiveOpen(p.path) }.heightIn(min = 62.dp * Zoom.current).padding(start = 20.dp, end = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Box(Modifier.width(40.dp), Alignment.Center) { EntryArt(e, 40.dp) }
                 Column(Modifier.weight(1f)) {
-                    T(middle(p.name, 34), size = 16.sp)
-                    T(if (p.folder) "Folder" else Sizes.text(p.size), size = 13.5.sp, color = c.mute)
+                    Name(p.name)
+                    T(if (p.folder) "Folder" else Sizes.text(p.size), size = 14.sp, color = c.mute)
                 }
                 Check(marked, "Mark ${p.name}") { on.archiveMark(p.path) }
             }

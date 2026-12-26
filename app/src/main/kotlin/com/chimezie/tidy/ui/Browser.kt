@@ -310,7 +310,7 @@ private fun PaneHead(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
                 val quiet = if (Header.current == HeaderArt.NONE) c.mute else c.ink.copy(alpha = .82f)
                 shown.forEachIndexed { i, (name, path) ->
                     val last = i == shown.lastIndex
-                    Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else quiet) }
+                    Box((if (last) Modifier.weight(1f, fill = false) else Modifier.widthIn(max = 104.dp)).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { if (last) Name(name, size = 14.sp, weight = 600) else T(name, size = 14.sp, color = quiet) }
                     if (!last) Icon(Ic.NEXT, 12.dp, quiet, modifier = Modifier.padding(horizontal = 3.dp))
                 }
             }
@@ -392,8 +392,7 @@ private fun EntryRow(e: Entry, shown: String?, details: Boolean, m: Mark, now: L
         Box(Modifier.width(40.dp), Alignment.Center) { EntryArt(e, art) }
         Row(Modifier.weight(1f).drawBehind { drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).alpha(if (e.hidden) .62f else 1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = if (details) 4.dp else 9.dp)) {
-                // The episode is often at the end, so a cleaned name may take a second line.
-                T(shown ?: e.name, size = if (details) 15.sp else 16.sp, lines = if (shown != null) 2 else 1, grow = shown == null)
+                Name(shown ?: e.name, size = if (details) 15.sp else 16.sp)
                 // A cleaned name has lost its ending, so that goes with the size.
                 if (!details) T((if (m.arrived) "Just added, " else "") + (if (shown != null) "${e.name.substringAfterLast('.').uppercase()}, " else "") + sub(e, now), size = 14.sp, color = c.mute)
             }
@@ -465,7 +464,7 @@ private fun Overview(ui: BrowseUi, on: BrowseDo) {
                     T(p.crumbs.dropLast(1).joinToString(" › ") { it.first }.ifEmpty { " " }, Modifier.padding(top = 2.dp, bottom = 4.dp), 12.sp, color = c.mute)
                     for (e in p.rows.orEmpty().take(5)) Row(Modifier.height(31.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Box(Modifier.width(22.dp), Alignment.Center) { EntryArt(e, 21.dp) }
-                        T(e.name, size = 12.5.sp)
+                        Name(e.name, size = 12.5.sp)
                     }
                 }
                 if (ui.panes.size > 1) Box(Modifier.align(Alignment.TopEnd).size(30.dp).semantics { contentDescription = "Close ${p.title}" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp, c.mute) }

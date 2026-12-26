@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.runtime.mutableStateOf
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
@@ -100,13 +101,13 @@ fun Modifier.midCaps(size: TextUnit) = layout { text, room ->
 /** How tall Onest's capitals and figures are for its size. */
 private const val CAPS = .707f
 
-/** All text goes through here. [lines] = 1 never wraps; it ends in "…" when it can't fit. */
+/** All text goes through here. One line stays one line and ends in "…" when it can't fit, however large the phone's text is. */
 @Composable
 fun T(
     text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, weight: Int = 400, color: Color = c.ink,
-    lines: Int = 1, align: TextAlign = TextAlign.Start, tight: Boolean = false, mono: Boolean = false, grow: Boolean = true,
+    lines: Int = 1, align: TextAlign = TextAlign.Start, tight: Boolean = false, mono: Boolean = false, grow: Boolean = lines > 1,
 ) = BasicText(
-    // Someone who has turned their phone's text size up gets another line rather than cut words.
+    // Sentences get another line when the phone's text size is turned up, rather than losing words.
     text, modifier, maxLines = if (grow && LocalDensity.current.fontScale > 1.05f) lines + 1 else lines, overflow = TextOverflow.Ellipsis,
     style = TextStyle(
         color = color, fontFamily = Onest, fontWeight = FontWeight(weight), fontSize = size, textAlign = align,
@@ -114,6 +115,22 @@ fun T(
         lineBreak = LineBreak.Simple, fontFeatureSettings = if (mono) "tnum" else null,
     ),
 )
+
+/** A name that keeps its ending when it is too long, since that is where the type and the number of an episode are. */
+@Composable
+fun Name(text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, weight: Int = 400, color: Color = c.ink) {
+    var shown by remember(text) { mutableStateOf(text) }
+    BasicText(
+        shown, modifier, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        style = TextStyle(color = color, fontFamily = Onest, fontWeight = FontWeight(weight), fontSize = size, lineHeight = 1.35.em),
+        onTextLayout = {
+            if (it.hasVisualOverflow && shown == text) {
+                val fits = it.getLineEnd(0, visibleEnd = true); val tail = minOf(10, fits / 2)
+                if (fits > 8) shown = text.take(fits - tail - 2).trimEnd(' ', '.', '-', '_') + "…" + text.takeLast(tail).trimStart()
+            }
+        },
+    )
+}
 
 /** A short centred name that gets a little smaller before it is cut, and never breaks onto a second line. */
 @Composable
@@ -138,7 +155,7 @@ fun Title(text: String, modifier: Modifier = Modifier, size: Float = 30f, align:
     )
 }
 
-@Composable fun Sub(text: String, modifier: Modifier = Modifier, color: Color = c.mute, lines: Int = 1) = T(text, modifier, 15.sp, 400, color, lines)
+@Composable fun Sub(text: String, modifier: Modifier = Modifier, color: Color = c.mute, lines: Int = 1) = T(text, modifier, 14.sp, 400, color, lines)
 
 /** Outline icons on a 24-unit grid. */
 enum class Ic(val d: String) {

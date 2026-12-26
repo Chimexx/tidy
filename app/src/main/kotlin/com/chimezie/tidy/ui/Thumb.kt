@@ -1,5 +1,7 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import android.graphics.Bitmap
@@ -80,8 +82,10 @@ fun Thumb(f: FileItem, modifier: Modifier, radius: Dp = 9.dp, em: Dp = 8.dp, kin
     // Keyed, so a row reused for another file never shows the last one's picture.
     val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Thumbs.queue) { Thumbs.load(context, f) } } }
     val shape = RoundedCornerShape(radius)
+    val p = pic
+    // Without a picture it is drawn like any other file. Memes keep their faces.
+    if (p == null && !kind.name.startsWith("MEME")) return Box(modifier, Alignment.Center) { BoxWithConstraints { GlassArt(f.kind.hue(f.name), f.kind.mark, minOf(maxWidth, maxHeight, 160.dp) / 10) } }
     Box(modifier.clip(shape).border(1.dp, Color(0x14000000), shape)) {
-        val p = pic
         if (p != null) Image(p.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { paper(kind, em.toPx(), caption) }
     }

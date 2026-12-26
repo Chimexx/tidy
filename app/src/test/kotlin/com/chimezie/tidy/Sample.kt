@@ -136,10 +136,13 @@ object Sample {
     private fun seen(v: Viewer) = files.copy(viewers = listOf(v))
     private val zip get() = Viewer.Archive("$R/Download/Holiday photos.zip", listOf(Packed("Day one", true, 0, now), Packed("Day one/IMG_1.jpg", false, 3_400_000, now), Packed("readme.txt", false, 1_200, now), Packed("route.pdf", false, 640_000, now)))
 
+    /** Folders and files drawn in each style. */
+    val styles: Map<String, com.chimezie.tidy.ui.IconStyle> = com.chimezie.tidy.ui.IconStyle.entries.associateBy { "style" + it.name.lowercase() }
+
     /** Folders drawn with a coloured path. */
     val lights: Map<String, String> = listOf("AURORA", "SUNSET", "GOLD", "ORCHID", "MATCH", "MOON").associateBy { "light" + it.lowercase() }
 
-    val browsing: Map<String, BrowseUi> = lights.keys.associateWith { files.copy(tabsBottom = it.length % 2 == 0) } + mapOf(
+    val browsing: Map<String, BrowseUi> = lights.keys.associateWith { files.copy(tabsBottom = it.length % 2 == 0) } + styles.keys.associateWith { files } + mapOf(
         "files" to files, "filesdetails" to front { it.copy(view = ViewMode.DETAILS) }, "filesgrid" to front { it.copy(view = ViewMode.GRID) }, "fileslarge" to front { it.copy(view = ViewMode.LARGE) },
         "filesselect" to files.copy(selected = three), "filesclip" to files.copy(at = 1, clip = clip), "filesclipsame" to files.copy(clip = clip),
         "filesmoving" to files.copy(at = 1, moving = Moving(Op.COPY, "3 files", "Video", "$R/VidMate/Video", 900_000_000, 1_500_000_000, 12, 48_000_000, false, 0)),

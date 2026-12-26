@@ -47,6 +47,8 @@ class Store(context: Context) {
 
     var accent: String get() = p.getString("accent", null) ?: "Ocean"; set(v) = put("accent", v)
     var header: String get() = p.getString("header", null) ?: "NONE"; set(v) = put("header", v)
+    var folderStyle: String? get() = p.getString("folderstyle", null); set(v) = p.edit().putString("folderstyle", v).apply()
+    var fileStyle: String? get() = p.getString("filestyle", null); set(v) = p.edit().putString("filestyle", v).apply()
     var darkGrey: Boolean get() = p.getBoolean("darkgrey", false); set(v) = p.edit().putBoolean("darkgrey", v).apply()
     var textSize: TextSize get() = TextSize.entries.firstOrNull { it.name == p.getString("textsize", null) } ?: TextSize.STANDARD; set(v) = put("textsize", v.name)
 

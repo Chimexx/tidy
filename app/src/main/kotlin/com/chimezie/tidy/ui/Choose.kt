@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.lazy.LazyListScope
@@ -85,12 +86,12 @@ fun EditPage(ui: Ui, on: Do) {
                     By.ALL -> {}
                 }
             }
-            if (d.once && (d.inside > 0 || d.deep) && d.by != By.FILES) Row3(Modifier.padding(top = 14.dp).tap(sink = 1f, onClick = on::ruleDeep), 10.dp) { Words("Include folders inside", "${files(d.inside)} more", weight = 500); Toggle(d.deep, "Include folders inside", on::ruleDeep) }
-            if (d.once && d.by != By.FILES) Row3(Modifier.tap(sink = 1f, onClick = on::ruleKeep), 10.dp) { Words("Do this from now on", "Saves it as a rule", weight = 500); Toggle(d.keep, "Do this from now on", on::ruleKeep) }
+            if (d.once && (d.inside > 0 || d.deep) && d.by != By.FILES) Row3(Modifier.padding(top = 14.dp).tap(sink = 1f, onClick = on::ruleDeep), 10.dp, inset = 0.dp) { Words("Include folders inside", "${files(d.inside)} more"); Toggle(d.deep, "Include folders inside", on::ruleDeep) }
+            if (d.once && d.by != By.FILES) Row3(Modifier.tap(sink = 1f, onClick = on::ruleKeep), 10.dp, inset = 0.dp) { Words("Do this from now on", "Saves it as a rule"); Toggle(d.keep, "Do this from now on", on::ruleKeep) }
             if (d.index != null) Row(Modifier.padding(top = 18.dp), Arrangement.spacedBy(8.dp)) { if (d.index > 0) Soft("Move up", Modifier.weight(1f), 50.dp, on::raiseRule); Soft("Delete rule", Modifier.weight(1f), 50.dp, on::deleteRule) }
             if (hits != null && d.narrowed && (d.from != null || !d.once || d.by == By.FILES)) Head(if (n == 0) "No files match right now" else "${files(n)} ${if (n == 1) "matches" else "match"} right now")
         }
-        items(hits.orEmpty().take(60), { it.path }) { f -> Row3(Modifier.tap { on.peek(f) }, 10.dp) { Thumb(f, Modifier.size(40.dp, 48.dp)); Words(f.name, "${Sizes.text(f.size)}, in ${where(f.folder)}", weight = 500); Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 20.dp, c.mute) } }
+        items(hits.orEmpty().take(60), { it.path }) { f -> Row3(Modifier.tap { on.peek(f) }, 10.dp) { Thumb(f, Modifier.size(40.dp)); Words(f.name, "${Sizes.text(f.size)}, in ${where(f.folder)}"); Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 20.dp, c.mute) } }
         if (n > 60) item { T("and ${n - 60} more", Modifier.padding(top = 14.dp), 15.sp, 500) }
     }
 }
@@ -107,7 +108,7 @@ private fun RowScope.End(label: String, l: Look?, none: String, go: () -> Unit) 
 
 /** A smaller choice under the main ones, blue so the two rows read apart. */
 @Composable
-private fun Pick(text: String, on: Boolean, go: () -> Unit) = Box(Modifier.height(40.dp).semantics { contentDescription = text }.tap(onClick = go).background(if (on) c.accent else c.fill, RoundedCornerShape(14.dp)), Alignment.Center) { T(text, Modifier.padding(horizontal = 13.dp), 15.sp, 600, if (on) androidx.compose.ui.graphics.Color.White else c.ink) }
+private fun Pick(text: String, on: Boolean, go: () -> Unit) = Box(Modifier.height(40.dp).semantics { contentDescription = text }.tap(onClick = go).background(if (on) c.accent else c.fill, CircleShape), Alignment.Center) { T(text, Modifier.padding(horizontal = 14.dp).midCaps(14.5.sp), 14.5.sp, if (on) 600 else 500, if (on) c.onAccent else c.ink) }
 
 @Composable
 private fun Filter(text: String, hint: String, change: (String) -> Unit) = Row(Modifier.padding(vertical = 8.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -117,7 +118,7 @@ private fun Filter(text: String, hint: String, change: (String) -> Unit) = Row(M
 private fun List<SpotUi>.like(q: String) = q.trim().let { t -> if (t.isEmpty()) this else filter { it.path.contains(t, true) || it.look.name.contains(t, true) } }
 
 @Composable
-private fun SpotRow(s: SpotUi, modifier: Modifier, count: Int, end: @Composable () -> Unit = {}) = Row3(modifier, 11.dp) { Folder(s.look.color, 5.dp, if (count > 0) s.look.papers else emptyList()); Words(s.look.name, "${s.place}, ${if (count == 0) "empty" else files(count)}"); end() }
+private fun SpotRow(s: SpotUi, modifier: Modifier, count: Int, end: @Composable () -> Unit = {}) = Row3(modifier, 11.dp) { Folder(s.look.color, 4.dp, if (count > 0) s.look.papers else emptyList()); Words(s.look.name, "${s.place}, ${if (count == 0) "empty" else files(count)}"); end() }
 
 private sealed interface Node { val key: String
     data class Dir(val s: SpotUi, val depth: Int, val open: Boolean, val kids: Int, val top: Boolean) : Node { override val key get() = "d/" + s.path }
@@ -146,7 +147,7 @@ private fun DirRow(n: Node.Dir, search: Boolean, modifier: Modifier, tap: () -> 
     val turn by animateFloatAsState(if (n.open) 90f else 0f, spring(.7f, 500f), label = "open"); val s = n.s
     Row(modifier.padding(start = 12.dp + 18.dp * n.depth, end = 20.dp).semantics { stateDescription = if (n.open) "Open" else "Closed" }.tap(sink = .99f, onClick = tap).padding(vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Icon(Ic.NEXT, 18.dp, if (s.all > 0 || n.kids > 0) c.ink else c.off, 2.2f, Modifier.rotate(turn))
-        Folder(s.look.color, 4.6.dp, if (s.all > 0) s.look.papers else emptyList())
+        Folder(s.look.color, 4.dp, if (s.all > 0) s.look.papers else emptyList())
         Words(s.look.name, if (search && n.top) "${s.place}, ${if (s.all == 0) "empty" else files(s.all)}" else if (s.all == 0) "Empty" else if (n.kids > 0) "${files(n.kids, "folder")}, ${files(s.all)}" else files(s.all))
         end()
     }
@@ -166,8 +167,15 @@ private fun TreePage(ui: Ui, on: Do, title: String, hint: String, most: Int, dir
     val list = nodes(spots, roots, open, ui.opened, most); val state = rememberLazyListState()
     LaunchedEffect(asked) { state.scrollToItem(0) }
     Box(Modifier.fillMaxSize().imePadding()) {
-        LazyColumn(Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), state, PaddingValues(0.dp, 86.dp, 0.dp, if (bottom != null) 150.dp else 60.dp)) {
-            item("title") { Title(title, Modifier.padding(20.dp, 0.dp), 22f); if (asked.isEmpty()) Sub("Tap a folder to open it.", Modifier.padding(20.dp, 6.dp, 20.dp, 4.dp)) }
+        Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
+        PageHead(title, on::back)
+        Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(48.dp).background(c.fill, RoundedCornerShape(18.dp)), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp, 48.dp), Alignment.Center) { Icon(Ic.SEARCH, 20.dp, c.mute) }
+            Field(q, { q = it; search?.invoke(it) }, Modifier.weight(1f).padding(vertical = 13.dp), hint)
+            if (q.isNotEmpty()) Box(Modifier.size(46.dp, 48.dp).semantics { contentDescription = "Clear" }.tap(sink = .9f) { q = ""; search?.invoke("") }, Alignment.Center) { Icon(Ic.CLOSE, 18.dp) }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state, PaddingValues(0.dp, 8.dp, 0.dp, if (bottom != null) 150.dp else 60.dp)) {
+            item("title") { if (asked.isEmpty()) Sub("Tap a folder to open it.", Modifier.padding(20.dp, 6.dp, 20.dp, 4.dp)) }
             if (asked.isEmpty()) top()
             if (ui.spots == null) item("wait") { Sub("Looking…", Modifier.padding(20.dp, 14.dp)) }
             items(list, { it.key }) { n ->
@@ -179,10 +187,6 @@ private fun TreePage(ui: Ui, on: Do, title: String, hint: String, most: Int, dir
             }
             last(asked)
         }
-        Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
-            Field(q, { q = it; search?.invoke(it) }, Modifier.weight(1f).padding(vertical = 17.dp), hint)
-            if (q.isNotEmpty()) Box(Modifier.size(52.dp, 56.dp).semantics { contentDescription = "Clear" }.tap(sink = .9f) { q = ""; search?.invoke("") }, Alignment.Center) { Icon(Ic.CLOSE, 20.dp) } else Box(Modifier.size(52.dp, 56.dp), Alignment.Center) { Icon(Ic.SEARCH, 20.dp, c.mute) }
         }
         bottom?.invoke(this, b)
     }
@@ -199,18 +203,18 @@ fun FoldersPage(ui: Ui, on: Do) {
     fun choose(id: String) { if (p.from) on.chooseSource(id) else on.chooseFolder(id) }
     TreePage(ui, on, p.title, "Find a folder", 6, { !p.from || it.all > 0 },
         top = {
-            if (p.from && p.any) item("any") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.chooseSource(null) }, 11.dp) { Dashed(50.dp, 39.dp, icon = Ic.SEARCH); Words("Any folder", "All the folders Tidy sorts") } }
+            if (p.from && p.any) item("any") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.chooseSource(null) }, 11.dp) { Dashed(40.dp, 34.dp, icon = Ic.SEARCH); Words("Any folder", "All the folders Tidy sorts") } }
             if (!p.from) item("near") {
                 Row(Modifier.padding(16.dp, 14.dp, 16.dp, 14.dp)) {
-                    for (l in ui.near.take(4)) Column(Modifier.weight(1f).semantics { contentDescription = "Suggested ${l.name}" }.tap { on.chooseFolder(l.id) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(l.color, 6.2.dp, l.papers); Label(l.name, Modifier.padding(3.dp, 8.dp, 3.dp, 0.dp), 14f) }
+                    for (l in ui.near.take(4)) Column(Modifier.weight(1f).semantics { contentDescription = "Suggested ${l.name}" }.tap { on.chooseFolder(l.id) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(l.color, 4.dp, l.papers); Label(l.name, Modifier.padding(3.dp, 8.dp, 3.dp, 0.dp), 14f) }
                     Column(Modifier.weight(1f).tap(onClick = on::newFolder), horizontalAlignment = Alignment.CenterHorizontally) { Dashed(62.dp, 48.dp); Label("New", Modifier.padding(3.dp, 8.dp, 3.dp, 0.dp), 14f) }
                 }
             }
         },
         last = { q ->
             if (!p.from) {
-                items(ui.fresh.filter { it.name.contains(q, true) }, { "new/" + it.id }) { l -> Row(Modifier.padding(start = 40.dp, end = 20.dp).padding(vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Folder(l.color, 4.6.dp, emptyList()); Words(l.name, if (l.path.isEmpty()) "Tidy will create it" else "New, in " + com.chimezie.tidy.core.trail(l.path.substringBeforeLast('/', ""))); Choose(l.name) { on.chooseFolder(l.id) } } }
-                if (q.isNotEmpty() && ui.spots.orEmpty().none { it.look.name.equals(q, true) } && ui.fresh.none { it.name.equals(q, true) }) item("make") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.makeFolder(q) }, 11.dp) { Dashed(50.dp, 39.dp); Words("Create “$q”", "A new folder in ${p.base}") } }
+                items(ui.fresh.filter { it.name.contains(q, true) }, { "new/" + it.id }) { l -> Row(Modifier.padding(start = 40.dp, end = 20.dp).padding(vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Folder(l.color, 4.dp, emptyList()); Words(l.name, if (l.path.isEmpty()) "Tidy will create it" else "New, in " + com.chimezie.tidy.core.trail(l.path.substringBeforeLast('/', ""))); Choose(l.name) { on.chooseFolder(l.id) } } }
+                if (q.isNotEmpty() && ui.spots.orEmpty().none { it.look.name.equals(q, true) } && ui.fresh.none { it.name.equals(q, true) }) item("make") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.makeFolder(q) }, 11.dp) { Dashed(40.dp, 34.dp); Words("Create “$q”", "A new folder in ${p.base}") } }
             } else if (q.isNotEmpty() && ui.spots.orEmpty().none { it.all > 0 && it.look.name.contains(q, true) }) item("none") { Sub("No folder has that name", Modifier.padding(20.dp, 14.dp)) }
         },
         end = { s -> Choose(s.look.name) { choose(s.look.id) } }, leaf = { f, m -> Glance(f, m, on) })
@@ -225,7 +229,7 @@ fun FilesPage(ui: Ui, on: Do) {
     val n = ui.picked.size
     val counts = remember(ui.picked) { HashMap<String, Int>().apply { for (p in ui.picked) { var d = p.substringBeforeLast('/', ""); while (d.isNotEmpty()) { merge(d, 1, Int::plus); d = d.substringBeforeLast('/', "") } } } }
     fun ticked(s: SpotUi) = counts[ui.root + "/" + s.path] ?: 0
-    @Composable fun file(f: FileItem, m: Modifier) { val o = f.path in ui.picked; Row(m.fillMaxWidth().tap(sink = .99f) { on.togglePick(f) }.padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Box(Modifier.semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }) { Thumb(f, Modifier.size(42.dp, 50.dp)) }; Words(f.name, Sizes.text(f.size), weight = 500); Check(o, "Pick ${f.name}") { on.togglePick(f) } } }
+    @Composable fun file(f: FileItem, m: Modifier) { val o = f.path in ui.picked; Row(m.fillMaxWidth().tap(sink = .99f) { on.togglePick(f) }.padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Box(Modifier.semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }) { Thumb(f, Modifier.size(42.dp, 50.dp)) }; Words(f.name, Sizes.text(f.size)); Check(o, "Pick ${f.name}") { on.togglePick(f) } } }
     val hits = ui.hits.filter { !com.chimezie.tidy.core.isWhatsApp(it.path) }
     TreePage(ui, on, "Pick files", "Find a file or folder", 300, { it.all > 0 }, on::search,
         last = { q -> if (q.isNotEmpty()) { if (hits.isNotEmpty()) item("files") { T("Files", Modifier.padding(20.dp, 22.dp, 20.dp, 4.dp), 19.sp, 600) }; items(hits, { "h/" + it.path }) { f -> file(f, Modifier.padding(horizontal = 20.dp)) } } },
@@ -243,7 +247,7 @@ fun TypesPage(ui: Ui, on: Do) {
         for ((k, l) in kinds) {
             item("k/$k") { Head(k.label, 22.dp) }
             items(l, { it.ext }) { t -> val o = t.ext in ui.typed
-                Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap(sink = .99f) { on.pickType(t.ext) }, 9.dp) { PaperCard(k.paper, 36.dp, 44.dp, 7.dp, 8.dp); Words(".${t.ext}", "${files(t.files)} in ${files(t.folders, "folder")}, ${Sizes.text(t.bytes)}"); Check(o, "Pick .${t.ext}") { on.pickType(t.ext) } }
+                Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap(sink = .99f) { on.pickType(t.ext) }, 9.dp) { GlassArt(k.hue(""), k.mark, 4.dp); Words(".${t.ext}", "${files(t.files)} in ${files(t.folders, "folder")}, ${Sizes.text(t.bytes)}"); Check(o, "Pick .${t.ext}") { on.pickType(t.ext) } }
             }
         }
     }
@@ -266,7 +270,7 @@ fun FoundPage(ui: Ui, on: Do) {
                 }
             }
             if (o) items(l.take(400), { it.path }) { f -> val t = f.path in ui.picked
-                Row(Modifier.animateItem().fillMaxWidth().tap(sink = .99f) { on.togglePick(f) }.padding(start = 32.dp).padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Box(Modifier.semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }) { Thumb(f, Modifier.size(42.dp, 50.dp)) }; Words(shownName(f), Sizes.text(f.size), weight = 500); Check(t, "Pick ${f.name}") { on.togglePick(f) } }
+                Row(Modifier.animateItem().fillMaxWidth().tap(sink = .99f) { on.togglePick(f) }.padding(start = 32.dp).padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Box(Modifier.semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }) { Thumb(f, Modifier.size(42.dp, 50.dp)) }; Words(shownName(f), Sizes.text(f.size)); Check(t, "Pick ${f.name}") { on.togglePick(f) } }
             }
         }
     }
@@ -278,7 +282,7 @@ fun EmptyPage(ui: Ui, on: Do) {
     Page(on::back, if (all == null) "Looking…" else if (all.isEmpty()) "No empty folders" else files(all.sumOf { it.inside + 1 }, "empty folder"), if (all.isNullOrEmpty()) null else "Nothing is in them, not even hidden files.", if (all.isNullOrEmpty()) null else if (n == 0) "Tick some folders" else "Remove ${files(n, "folder")}", n > 0, on::clearEmpties) {
         if (!all.isNullOrEmpty()) {
             item("all") { Row(Modifier.fillMaxWidth().tap(sink = .99f) { on.spare(null) }, verticalAlignment = Alignment.CenterVertically) { T(if (ui.spared.isEmpty()) "Untick all" else "Tick all", Modifier.weight(1f), weight = 600); Check(ui.spared.isEmpty(), "Tick all") { on.spare(null) } } }
-            items(all, { it.path }) { x -> val o = x.path !in ui.spared; Row3(Modifier.animateItem().tap(sink = .99f) { on.spare(x.path) }, 10.dp) { Folder(x.look.color, 5.dp, emptyList()); Words(x.look.name, x.path.substringBeforeLast('/', "").let { p -> if (p.isEmpty()) "Phone storage" else p.replace("/", ", ") } + if (x.inside > 0) ", ${x.inside} more inside" else ""); Check(o, "Tick ${x.look.name}") { on.spare(x.path) } } }
+            items(all, { it.path }) { x -> val o = x.path !in ui.spared; Row3(Modifier.animateItem().tap(sink = .99f) { on.spare(x.path) }, 10.dp) { Folder(x.look.color, 4.dp, emptyList()); Words(x.look.name, x.path.substringBeforeLast('/', "").let { p -> if (p.isEmpty()) "Phone storage" else p.replace("/", ", ") } + if (x.inside > 0) ", ${x.inside} more inside" else ""); Check(o, "Tick ${x.look.name}") { on.spare(x.path) } } }
         }
     }
 }
@@ -305,10 +309,10 @@ fun WhatsAppPage(ui: Ui, on: Do) = Page(on::back, "WhatsApp", if (ui.chats.none 
     }
     items(ui.chats, { it.kind }) { x ->
         val name = if (x.kind == Kind.MUSIC) "Audio" else x.kind.label
-        Row3(pad = 11.dp) { Row(Modifier.weight(1f).semantics { contentDescription = "Choose a folder for $name" }.tap { on.chatFolder(x.kind) }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Folder(x.to.color, 5.6.dp, if (x.on) x.to.papers else emptyList()); Words(name, "To ${x.to.name}") }; Toggle(x.on, name) { on.chat(x.kind) } }
+        Row3(pad = 11.dp) { Row(Modifier.weight(1f).semantics { contentDescription = "Choose a folder for $name" }.tap { on.chatFolder(x.kind) }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Folder(x.to.color, 4.dp, if (x.on) x.to.papers else emptyList()); Words(name, "To ${x.to.name}") }; Toggle(x.on, name) { on.chat(x.kind) } }
     }
     item {
         Head("Keep it safe", 28.dp); val o = Switch.WHATSAPP in ui.switches
-        Row3(Modifier.tap(sink = 1f) { on.switch(Switch.WHATSAPP) }) { Words("Copy, don’t move", if (o) "Chats still open every file" else "Moved files won’t open in chats"); Toggle(o, "Copy, don’t move") { on.switch(Switch.WHATSAPP) } }
+        Row3(Modifier.tap(sink = 1f) { on.switch(Switch.WHATSAPP) }, inset = 0.dp) { Words("Copy, don’t move", if (o) "Chats still open every file" else "Moved files won’t open in chats"); Toggle(o, "Copy, don’t move") { on.switch(Switch.WHATSAPP) } }
     }
 }

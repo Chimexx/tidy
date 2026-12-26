@@ -1,5 +1,7 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -30,6 +32,16 @@ import com.chimezie.tidy.core.FileItem
 import com.chimezie.tidy.core.Kind
 import com.chimezie.tidy.core.browse.Entry
 
+/** The ways folders and files can be drawn. Each works for both, and they are chosen apart. */
+enum class IconStyle(val label: String) {
+    GLASS("Glass"), FLAT("Flat"), OUTLINE("Outline"), PAPER("Paper"), SOFT("Soft");
+
+    companion object { fun of(name: String?) = entries.firstOrNull { it.name == name } ?: GLASS }
+}
+
+val FolderStyle = staticCompositionLocalOf { IconStyle.GLASS }
+val FileStyle = staticCompositionLocalOf { IconStyle.GLASS }
+
 /** The colour and picture of each sort of file. */
 fun Kind.hue(name: String): Color = when {
     name.startsWith(".") -> Color(0xFF7C7C86)
@@ -54,19 +66,57 @@ fun folderMark(name: String): Ic? = when (name.lowercase()) {
     else -> null
 }
 
-private fun DrawScope.glyph(path: androidx.compose.ui.graphics.Path, left: Float, top: Float, size: Float, width: Float, color: Color) =
+private fun DrawScope.glyph(path: Path, left: Float, top: Float, size: Float, width: Float, color: Color) =
     translate(left, top) { scale(size / 24f, Offset.Zero) { drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
 
 @Composable private fun parsed(ic: Ic?) = remember(ic) { ic?.let { PathParser().parsePathString(it.d).toPath() } }
 
 private fun DrawScope.round(color: Color, x: Float, y: Float, w: Float, h: Float, r: Float) = drawRoundRect(color, Offset(x, y), Size(w, h), CornerRadius(r))
 
-/** A glass folder, drawn rather than layered so long lists stay smooth. [em] is a tenth of its width. */
+private fun DrawScope.outline(color: Color, x: Float, y: Float, w: Float, h: Float, r: Float, width: Float) = drawRoundRect(color, Offset(x, y), Size(w, h), CornerRadius(r), style = Stroke(width))
+
+/** The outline of a folder with its tab, 10 by 8.4 [u]. */
+private fun shell(u: Float, inset: Float) = Path().apply {
+    val l = inset; val t = .6f * u + inset; val r = 10f * u - inset; val b = 8.3f * u - inset; val k = 1.3f * u; val step = 1.2f * u
+    moveTo(l, t + k); quadraticTo(l, t, l + k, t); lineTo(3.4f * u, t); quadraticTo(4f * u, t, 4.4f * u, t + step * .5f); lineTo(4.9f * u, t + step)
+    lineTo(r - k, t + step); quadraticTo(r, t + step, r, t + step + k); lineTo(r, b - k); quadraticTo(r, b, r - k, b); lineTo(l + k, b); quadraticTo(l, b, l, b - k); close()
+}
+
+/** A folder in the chosen style, drawn rather than layered so long lists stay smooth. [em] is a tenth of its width. */
 @Composable
-fun FolderArt(color: Color, em: Dp, modifier: Modifier = Modifier, icon: Ic? = null, papers: Boolean = true) {
-    val mark = parsed(icon)
+fun FolderArt(color: Color, em: Dp, modifier: Modifier = Modifier, icon: Ic? = null, papers: Boolean = true, style: IconStyle = FolderStyle.current) {
+    val mark = parsed(icon); val dark = c.dark
     Canvas(modifier.size(em * 10, em * 8.4f)) {
         val u = size.width / 10f
+        when (style) {
+            IconStyle.GLASS -> Unit
+            IconStyle.FLAT -> {
+                drawPath(shell(u, 0f), lerp(color, Color.Black, .24f))
+                round(color, 0f, 2.9f * u, 10f * u, 5.4f * u, 1.3f * u)
+                if (mark != null) glyph(mark, 3.2f * u, 3.8f * u, 3.6f * u, 2.3f, Color.White)
+                return@Canvas
+            }
+            IconStyle.OUTLINE -> {
+                val ink = if (dark) lerp(color, Color.White, .25f) else color; val w = .75f * u
+                drawPath(shell(u, w / 2), ink.copy(alpha = .12f)); drawPath(shell(u, w / 2), ink, style = Stroke(w, join = StrokeJoin.Round))
+                if (mark != null) glyph(mark, 3.2f * u, 3.4f * u, 3.6f * u, 2.3f, ink)
+                return@Canvas
+            }
+            IconStyle.PAPER -> {
+                drawPath(shell(u, 0f), lerp(color, Color.Black, .3f))
+                if (papers) { round(Color(0xFFDADCE6), 1.1f * u, .2f * u, 7f * u, 6f * u, .5f * u); round(Color.White, 1.9f * u, .9f * u, 7.2f * u, 6f * u, .5f * u); for (i in 0..1) round(Color(0xFFC3C6D2), 2.8f * u, (1.9f + i) * u, (4.6f - 1.4f * i) * u, .38f * u, .19f * u) }
+                round(color, 0f, 4.2f * u, 10f * u, 4.1f * u, 1.2f * u)
+                if (mark != null) glyph(mark, 3.5f * u, 4.75f * u, 3f * u, 2.4f, Color.White)
+                return@Canvas
+            }
+            IconStyle.SOFT -> {
+                round(color.copy(alpha = if (dark) .24f else .16f), .8f * u, 0f, 8.4f * u, 8.4f * u, 2.4f * u)
+                val ink = if (dark) lerp(color, Color.White, .3f) else color
+                translate(2.55f * u, 2.1f * u) { drawPath(shell(.49f * u, 0f), ink) }
+                if (mark != null) glyph(mark, 4.1f * u, 3.55f * u, 1.8f * u, 3f, if (dark) Color(0xFF17171A) else Color.White)
+                return@Canvas
+            }
+        }
         val back = lerp(color, Color.Black, .22f)
         // Back and its tab.
         round(back, 0f, .5f * u, 4.6f * u, 2.6f * u, u)
@@ -84,12 +134,42 @@ fun FolderArt(color: Color, em: Dp, modifier: Modifier = Modifier, icon: Ic? = n
     }
 }
 
-/** A glass tile for a file with no picture of its own. */
+/** A tile in the chosen style, for a file with no picture of its own and for the app's own rows. */
 @Composable
-fun GlassArt(color: Color, icon: Ic, em: Dp, modifier: Modifier = Modifier) {
-    val mark = parsed(icon); val plate = c.plate
+fun GlassArt(color: Color, icon: Ic, em: Dp, modifier: Modifier = Modifier, style: IconStyle = FileStyle.current) {
+    val mark = parsed(icon); val plate = c.plate; val dark = c.dark
     Canvas(modifier.size(em * 10)) {
         val u = size.width / 10f
+        when (style) {
+            IconStyle.GLASS -> Unit
+            IconStyle.FLAT -> {
+                round(color, .7f * u, .7f * u, 8.6f * u, 8.6f * u, 2.3f * u)
+                if (mark != null) glyph(mark, 2.5f * u, 2.5f * u, 5f * u, 2f, Color.White)
+                return@Canvas
+            }
+            IconStyle.OUTLINE -> {
+                val ink = if (dark) lerp(color, Color.White, .25f) else color; val w = .7f * u
+                round(ink.copy(alpha = .12f), .7f * u, .7f * u, 8.6f * u, 8.6f * u, 2.3f * u); outline(ink, .7f * u + w / 2, .7f * u + w / 2, 8.6f * u - w, 8.6f * u - w, 2f * u, w)
+                if (mark != null) glyph(mark, 2.6f * u, 2.6f * u, 4.8f * u, 2f, ink)
+                return@Canvas
+            }
+            IconStyle.PAPER -> {
+                // A sheet with its corner turned down, and a band in the file's colour.
+                val l = 1.5f * u; val r = 8.5f * u; val t = .5f * u; val b = 9.5f * u; val k = 2.3f * u; val e = 1f * u
+                val sheet = Path().apply { moveTo(l, t + e); quadraticTo(l, t, l + e, t); lineTo(r - k, t); lineTo(r, t + k); lineTo(r, b - e); quadraticTo(r, b, r - e, b); lineTo(l + e, b); quadraticTo(l, b, l, b - e); close() }
+                drawPath(sheet, if (dark) Color(0xFFECEDF3) else Color(0xFFF1F2F7))
+                if (!dark) drawPath(sheet, Color(0x1F000000), style = Stroke(1.dp.toPx()))
+                drawPath(Path().apply { moveTo(r - k, t); lineTo(r, t + k); lineTo(r - k + .5f * u, t + k); quadraticTo(r - k, t + k, r - k, t + k - .5f * u); close() }, Color(0xFFC3C6D2))
+                if (mark != null) glyph(mark, 2.9f * u, 3.6f * u, 4.2f * u, 2.4f, color)
+                round(color, l + .9f * u, 8.2f * u, r - l - 1.8f * u, .55f * u, .28f * u)
+                return@Canvas
+            }
+            IconStyle.SOFT -> {
+                round(color.copy(alpha = if (dark) .24f else .16f), .7f * u, .7f * u, 8.6f * u, 8.6f * u, 2.5f * u)
+                if (mark != null) glyph(mark, 2.5f * u, 2.5f * u, 5f * u, 2.1f, if (dark) lerp(color, Color.White, .35f) else color)
+                return@Canvas
+            }
+        }
         rotate(-9f, Offset(4.7f * u, 4f * u)) { round(lerp(Color.White, color, plate), 1.5f * u, .5f * u, 6.4f * u, 7f * u, 1.4f * u) }
         val x = 1.3f * u; val y = 2.1f * u; val w = 7.9f * u; val h = 7.3f * u
         round(color.copy(alpha = .82f), x, y, w, h, 2.2f * u)

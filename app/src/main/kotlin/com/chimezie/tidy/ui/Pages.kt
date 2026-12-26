@@ -110,7 +110,7 @@ internal fun Item(
         Column(Modifier.weight(1f).then(if (line) Modifier.drawBehind { drawRect(color, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) } else Modifier).heightIn(min = 62.dp * Zoom.current).padding(vertical = 9.dp), Arrangement.Center) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    T(title, size = 17.sp, lines = lines)
+                    T(title, lines = lines)
                     if (sub.isNotEmpty()) T(sub, size = 14.sp, color = c.mute, lines = 3)
                 }
                 end()
@@ -212,7 +212,7 @@ private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width
         else EntryArt(e, 48.dp)
     }
     T(since(e.modified, now), Modifier.padding(top = 7.dp), 12.sp, 600, grow = false)
-    T(middle(e.name), size = 12.sp, color = c.mute, grow = false)
+    Name(e.name, size = 12.sp, color = c.mute)
 }
 
 @Composable
@@ -335,7 +335,7 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
     val accent = Accent.of(ui.accent)
     item("preview") {
         Row(Modifier.padding(16.dp, 4.dp, 16.dp, 0.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(16.dp, 20.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-            FolderArt(c.tint, 8.4.dp)
+            FolderArt(c.tint, 7.dp, icon = Ic.PICTURE)
             Column {
                 T("Holiday photos", size = 17.sp); T("214 items", size = 14.sp, color = c.mute)
                 Box(Modifier.padding(top = 8.dp).background(c.accent, CircleShape).padding(14.dp, 6.dp)) { T(if (ui.accent.startsWith("#")) "Your colour" else accent.label, size = 13.sp, weight = 600, color = c.onAccent) }
@@ -349,6 +349,12 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
             head("Dark background"); Segments(listOf(false to "Black", true to "Dark grey"), ui.darkGrey, pick = on::darkGrey)
             head("Text size"); Segments(TextSize.entries.map { it to it.label }, ui.textSize, pick = on::textSize)
         }
+    }
+    item("icons") {
+        T("Folder icons", Modifier.padding(start = 22.dp, top = 24.dp, bottom = 10.dp), 19.sp, 600)
+        Styles(ui.folderStyle, "folder", on::folderStyle) { FolderArt(c.tint, 4.4.dp, icon = Ic.DOWN, style = it) }
+        T("File icons", Modifier.padding(start = 22.dp, top = 20.dp, bottom = 10.dp), 19.sp, 600)
+        Styles(ui.fileStyle, "file", on::fileStyle) { Row(horizontalArrangement = Arrangement.spacedBy((-9).dp)) { GlassArt(Kind.PDF.hue(""), Ic.DOC, 3.2.dp, style = it); GlassArt(Kind.MUSIC.hue(""), Ic.MUSIC, 3.2.dp, style = it) } }
     }
     item("colour") { T("Colour", Modifier.padding(start = 22.dp, top = 26.dp, bottom = 8.dp), 19.sp, 600) }
     items(Accent.entries.filter { it != Accent.WALLPAPER || android.os.Build.VERSION.SDK_INT >= 31 }.chunked(4), { it.first().name }) { row ->
@@ -382,6 +388,20 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
         }
     }
 }
+
+/** One card for each way of drawing something. */
+@Composable
+private fun Styles(now: IconStyle, what: String, pick: (IconStyle) -> Unit, art: @Composable (IconStyle) -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(6.dp)) {
+        for (s in IconStyle.entries) {
+            val o = s == now
+            Column(
+                Modifier.weight(1f).semantics { contentDescription = "${s.label} $what icons"; stateDescription = if (o) "Selected" else "Not selected" }.tap { pick(s) }
+                    .background(c.fill, RoundedCornerShape(18.dp)).border(2.dp, if (o) c.accent else Color.Transparent, RoundedCornerShape(18.dp)).padding(vertical = 12.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
+            ) { Box(Modifier.height(40.dp), Alignment.Center) { art(s) }; T(s.label, size = 12.sp, align = TextAlign.Center) }
+        }
+    }
 
 val OnClash.label get() = when (this) { OnClash.KEEP_BOTH -> "Keep both"; OnClash.SKIP -> "Skip"; OnClash.REPLACE -> "Replace" }
 
@@ -453,5 +473,3 @@ internal fun since(then: Long, now: Long): String {
     }
 }
 
-/** Cut from the middle, so both the start of a name and its ending stay readable. */
-internal fun middle(name: String) = if (name.length <= 13) name else name.take(4) + "…" + name.takeLast(7)
