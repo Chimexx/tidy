@@ -11,7 +11,7 @@ object Sample {
     private const val DAY = 86_400_000L
     val now: Long = java.time.LocalDateTime.of(2026, 12, 26, 8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     fun f(path: String, mb: Double = 1.2) = FileItem("/s/$path", (mb * 1_000_000).toLong(), now - 200 * DAY)
-    private fun many(dir: String, n: Int, vararg names: String) = names.map { f("$dir/$it") } + List(n - names.size) { f("$dir/x$it.${names[0].substringAfterLast('.')}") }
+    private fun many(dir: String, n: Int, vararg names: String) = names.map { f("$dir/$it") } + List((n - names.size).coerceAtLeast(0)) { f("$dir/x$it.${names[0].substringAfterLast('.')}") }
 
     fun look(n: String): Look = plain(n).let { l -> if (l.path.isEmpty()) l.copy(path = builtInDests.firstOrNull { it.look.name == n }?.path ?: "") else l }
     private fun plain(n: String): Look = if (n.startsWith("/")) folderLook(n) else genreLooks.firstOrNull { it.name == n } ?: builtInDests.firstOrNull { it.look.name == n }?.look ?: builtInSources.firstOrNull { it.look.name == n }?.look ?: customDest(n).look
@@ -55,7 +55,7 @@ object Sample {
         large = listOf("Wedding full cut.mp4" to 1100.0, "screen-recording-1103.mp4" to 740.0, "Course module 6.mp4" to 520.0, "old phone backup.zip" to 410.0, "drone clip 02.mov" to 330.0, "live set raw.wav" to 240.0, "game-installer.apk" to 200.0, "Atlas scans.pdf" to 160.0, "panorama stitch.tif" to 100.0).map { f("Download/${it.first}", it.second) },
         preview = sources[0], groups = groups, sort = sort(92), rules = rules, sessions = sessions, session = sessions[0],
         inbox = listOf(f("Download/Invoice_0412.pdf"), f("Download/Invoice_0398.pdf"), f("WhatsApp/IMG-20261224-WA0017.jpg", 3.4), f("Download/recording 12.m4a"), f("Documents/scan 3.pdf")), bins = listOf("PDFs", "Receipts", "Work").map(::look),
-        genres = listOf(songs("Pop", 106), songs("Hip-hop", 71).copy(open = true, files = many("Music", 2, "Drake - Hotline.mp3"), count = 2, sub = "2 songs"), songs("Afrobeats", 96), songs("Gospel", 58), songs("R&B", 41), songs("Amapiano", 23), songs("Highlife", 19), songs("Reggae", 15), songs("Fuji", 0), songs("Highlife", 0).copy(look = look("Highlife").copy(id = "h2"))),
+        genres = listOf(songs("Pop", 106), songs("Hip-hop", 71).copy(open = true, files = many("Music", 2, "Drake - Hotline.mp3"), count = 2, sub = "2 songs"), songs("Afrobeats", 96), songs("Gospel", 58), songs("R&B", 41), songs("Amapiano", 23), songs("Highlife", 19), songs("Reggae", 15), songs("Fuji", 0).copy(files = emptyList()), songs("Highlife", 0).copy(look = look("Highlife").copy(id = "h2"), files = emptyList(), count = 0)),
         artists = listOf(ArtistUi("Kola Vibez", 12, "Afrobeats", look("Afrobeats").color), ArtistUi("Sister Adaeze", 9, "Gospel", look("Gospel").color), ArtistUi("DJ Mellow K", 8, null, Color.Gray), ArtistUi("Tobi North", 5, null, Color.Gray), ArtistUi(null, 3, null, Color.Gray)),
         memes = List(96) { meme(it, it != 4) }, maybe = List(116) { meme(it, it == 0 || it == 5) }, picked = setOf("/s/Download/Wedding full cut.mp4", "/s/Download/old phone backup.zip"),
         query = "dec", hits = listOf(f("Music/sermon 14 Dec.mp3", 8.6), f("Receipts/Transfer receipt 12 Dec.png"), f("Receipts/Fuel 09 Dec.jpg", 8.6), f("Work/Meeting notes 11 Dec.docx", 3.4)),
