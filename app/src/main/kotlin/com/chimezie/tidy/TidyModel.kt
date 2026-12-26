@@ -1,5 +1,6 @@
 package com.chimezie.tidy
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chimezie.tidy.core.placeName
@@ -47,6 +48,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,7 +79,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private val it get() = state.value
     private fun set(f: (Ui) -> Ui) = state.update(f)
     private fun ask(a: Ask) { asks.tryEmit(a) }
-    private fun background(block: suspend () -> Unit): Job = viewModelScope.launch(io) { try { block() } catch (x: CancellationException) { throw x } catch (_: Exception) { set { it.copy(busy = false) }; toast("Something changed while Tidy was looking. Try again.") } }
+    private fun background(block: suspend () -> Unit): Job = viewModelScope.launch(io) { try { block() } catch (x: CancellationException) { throw x } catch (x: Exception) { Log.w("Tidy", "background work failed", x); set { it.copy(busy = false) }; toast("Something changed while Tidy was looking. Try again.") } }
 
     // ---- what the current sort is made of
     private data class Work(val origin: Screen, val title: String, val source: String, val look: Look, val jobs: List<Pair<Sorter.Job, String>>, val keepId: String?)
@@ -145,7 +147,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private val notSongs = listOf("ringtones", "notifications", "alarms", "recordings", "voice recorder", "call", "audiobooks", "podcasts", "whatsapp")
 
     private suspend fun look() {
-        val job = deep
+        // This run's own job. The field may still hold the one it replaced.
+        val job = currentCoroutineContext()[Job]
         fun off() = job?.isActive == false
         val all = e.everything(::off); index = all
         if (it.screen == Screen.SEARCH) search(it.query)
@@ -192,7 +195,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private fun learn(all: List<FileItem>) {
         if (learning?.isActive == true) return
         learning = background {
-            val me = learning
+            val me = currentCoroutineContext()[Job]
             val done = e.learn(candidates(all), { me?.isActive == false }, rounds = 30) { left -> set { it.copy(genreNote = "Looking up ${files(left, "artist")}…") }; if (left % 5 == 0) songs(all) }
             set { it.copy(genreNote = when (done) { Engine.Learned.ALL -> ""; Engine.Learned.OFFLINE -> "Offline. Some artists will wait."; else -> "Some artists will be looked up later." }) }
             songs(all)

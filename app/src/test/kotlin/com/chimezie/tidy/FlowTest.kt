@@ -51,7 +51,7 @@ class FlowTest {
 
     private fun until(what: String, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + 15_000
-        while (!ok()) { shadowOf(Looper.getMainLooper()).idle(); if (System.currentTimeMillis() > end) fail("never: $what. On ${ui.screen}, toast=${ui.toast?.text}, sheet=${ui.sheet}"); Thread.sleep(10) }
+        while (!ok()) { shadowOf(Looper.getMainLooper()).idle(); if (System.currentTimeMillis() > end) fail(org.robolectric.shadows.ShadowLog.getLogsForTag("Tidy").joinToString { it.throwable?.stackTraceToString().orEmpty() } + "\nnever: $what. On ${ui.screen}, toast=${ui.toast?.text}, sheet=${ui.sheet}"); Thread.sleep(10) }
         shadowOf(Looper.getMainLooper()).idle()
     }
     private fun settle() = until("finished looking") { !ui.busy && ui.dupes != null }
