@@ -19,7 +19,7 @@ jobs:
       - name: Compile
         run: ./gradlew :app:compileDebugUnitTestKotlin --continue
       - name: App and screen tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest || { python3 tools/failures.py app/build/test-results/testDebugUnitTest; exit 1; }
       - name: Lint
         if: always()
         run: |

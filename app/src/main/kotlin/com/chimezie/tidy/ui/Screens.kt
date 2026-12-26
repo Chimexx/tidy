@@ -1,5 +1,10 @@
 package com.chimezie.tidy.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -115,9 +120,9 @@ fun Access(on: Do) = Box(Modifier.fillMaxSize()) {
 
 @Composable
 fun Pick(ui: Ui, on: Do) {
-    val n = ui.sources.count { it.picked }
+    val n = ui.sources.count { it.picked && it.id != "whatsapp" }
     Page("", on::back, "Which folders get messy?", "Tidy only looks in the ones you tick.", if (n == 0) "Pick at least one folder" else "Look through ${files(n, "folder")}", n > 0, on::pickDone) {
-        items(ui.sources, { it.id }) { s -> Row3(pad = 11.dp) { Folder(s.look.color, 5.6.dp, s.look.papers); Words(s.look.name, s.sub); Check(s.picked, "Include ${s.look.name}") { on.pickSource(s.id) } } }
+        items(ui.sources.filter { it.id != "whatsapp" }, { it.id }) { s -> Row3(pad = 11.dp) { Folder(s.look.color, 5.6.dp, s.look.papers); Words(s.look.name, s.sub); Check(s.picked, "Include ${s.look.name}") { on.pickSource(s.id) } } }
         item { Row(Modifier.height(60.dp).tap(onClick = on::addSource), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Ic.PLUS); T("Choose another folder", weight = 600) } }
     }
 }
@@ -171,6 +176,9 @@ fun Home(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
             Head("Sort by what’s inside", 36.dp)
             Row3(Modifier.tap(ui.access) { on.go(Screen.GENRES) }, 12.dp) { Folder(Color(0xFFFF4F8B), 5.6.dp, List(3) { Paper.AUD }); Words("Songs by genre", when (ui.songs) { null -> "Looking…"; 0 -> "All sorted"; else -> files(ui.songs, "song") }); Icon(Ic.NEXT, 18.dp, c.mute) }
             Row3(Modifier.tap(ui.access) { on.go(Screen.MEMES) }, 12.dp) { Folder(Color(0xFFF2A900), 5.6.dp, listOf(Paper.MEME1, Paper.MEME3, Paper.MEME2)); Words("Memes", ui.memeSummary.ifEmpty { "Looking…" }); Icon(Ic.NEXT, 18.dp, c.mute) }
+            Head("Move and merge", 32.dp)
+            Row3(Modifier.tap(ui.access, onClick = on::moveFiles), 12.dp) { Folder(Blue, 5.6.dp, listOf(Paper.DOC, Paper.IMG, Paper.AUD)); Words("Move files", "From one folder to another"); Icon(Ic.NEXT, 18.dp, c.mute) }
+            Row3(Modifier.tap(ui.access) { on.go(Screen.MERGE) }, 12.dp) { Folder(Color(0xFF7A4DFF), 5.6.dp, List(3) { Paper.DOC }); Words("Merge folders", "Turn several into one"); Icon(Ic.NEXT, 18.dp, c.mute) }
             Head("Free up space", 32.dp)
             val d = ui.dupes?.flatMap { it.gone }; val undecided = ui.dupes?.count { it.keep == null } ?: 0
             Row3(Modifier.tap(ui.access && !ui.dupes.isNullOrEmpty()) { on.go(Screen.DUPES) }) {
@@ -189,30 +197,44 @@ private val Fling = CubicBezierEasing(.5f, 0f, .6f, 1f)
 
 @Composable
 fun Inbox(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
-    val f = ui.inbox.firstOrNull()
-    Column(m.statusBarsPadding().padding(20.dp, 24.dp, 20.dp, 100.dp).navigationBarsPadding()) {
-        Title(if (f == null) "All filed" else "${"%,d".format(ui.inbox.size)} unsorted", size = 34f)
-        T(if (f == null) "Files with no matching rule wait here." else "No rule matched. Drag it to a folder.", Modifier.padding(top = 6.dp), color = c.mute)
-        if (f == null) { if (ui.filed > 0) { Gap(28.dp); Soft("Undo last ${ui.filed}", height = 52.dp) { on.undoInbox() } }; return@Column }
+    val f = ui.inbox.firstOrNull(); val n = ui.inbox.size
+    Column(m.statusBarsPadding().padding(20.dp, 24.dp, 20.dp, 96.dp).navigationBarsPadding()) {
+        Title(if (f == null) "Nothing to place" else "Where does this go?", size = 34f)
+        val t = ui.toast
+        Row(Modifier.padding(top = 2.dp).heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (t != null) { T(t.text, Modifier.weight(1f, false), weight = 600); if (t.undo) Box(Modifier.height(34.dp).tap(onClick = on::undoToast).padding(horizontal = 14.dp), Alignment.Center) { T("Undo", weight = 700, color = if (c.dark) Color(0xFF8FA8FF) else Blue) } }
+            else T(if (f == null) "Files that match no rule wait here." else "${"%,d".format(n)} left. Tap a folder to move it there.", color = c.mute)
+        }
+        if (f == null) { if (ui.filed > 0) { Gap(24.dp); Soft("Undo last ${ui.filed}", height = 52.dp) { on.undoInbox() } }; return@Column }
         var hot by remember { mutableIntStateOf(-1) }
+        val like = ui.inbox.count { it.ext == f.ext }; val spots = ui.bins.size + 1
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val h = minOf(318.dp, maxHeight - 56.dp - 116.dp).coerceAtLeast(190.dp)
-            val step = with(LocalDensity.current) { (maxWidth / ui.bins.size.coerceAtLeast(1)).toPx() }
+            val h = minOf(290.dp, maxHeight - 44.dp - 100.dp - (if (f.ext.isEmpty()) 0.dp else 76.dp) - 48.dp).coerceAtLeast(150.dp)
+            val step = with(LocalDensity.current) { (maxWidth / spots).toPx() }
             val fall = with(LocalDensity.current) { (h * .85f).toPx() }; val near = with(LocalDensity.current) { 80.dp.toPx() }
             Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
                 Box(contentAlignment = Alignment.Center) {
-                    if (ui.inbox.size > 1) Box(Modifier.size(236.dp, h).rotate(5f).background(c.fill, RoundedCornerShape(28.dp)))
-                    key(f.path) { DragCard(f, h, ui.bins.size, step, fall, near, { hot = it }, on) }
+                    if (n > 1) Box(Modifier.size(236.dp, h).rotate(4f).background(c.fill, RoundedCornerShape(28.dp)))
+                    key(f.path) { DragCard(f, h, spots, step, fall, near, { hot = it }, on) }
                 }
                 Row(Modifier.fillMaxWidth()) {
                     ui.bins.forEachIndexed { i, b ->
-                        Column(Modifier.weight(1f).semantics { contentDescription = "Move to ${b.name}" }.tap { on.file(i) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(b.color, 7.4.dp, b.papers, open = hot == i); T(b.name, Modifier.padding(top = 8.dp), 15.sp, 500) }
+                        Column(Modifier.weight(1f).semantics { contentDescription = "Move to ${b.name}" }.tap { on.file(i) }, horizontalAlignment = Alignment.CenterHorizontally) { Folder(b.color, 7.dp, b.papers, open = hot == i); T(b.name, Modifier.padding(top = 8.dp), 15.sp, 600) }
                     }
+                    Column(Modifier.weight(1f).semantics { contentDescription = "Move to another folder" }.tap { on.file(ui.bins.size) }, horizontalAlignment = Alignment.CenterHorizontally) { Dashed(70.dp, 55.dp, hot == ui.bins.size); T("Other", Modifier.padding(top = 8.dp), 15.sp, 600) }
                 }
-                Box(Modifier.height(44.dp).tap(onClick = on::skip).padding(horizontal = 20.dp), Alignment.Center) { T("Skip for now", weight = 500, color = c.mute) }
+                if (f.ext.isNotEmpty()) Row(Modifier.fillMaxWidth().tap(sink = 1f, onClick = on::alike).background(c.fill, RoundedCornerShape(24.dp)).padding(18.dp, 9.dp, 16.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) { val a = if (like > 1) "Move all $like .${f.ext} files" else "Always move .${f.ext} files"; Words(a, "And remember for next time"); Toggle(ui.alike, a, on::alike) }
+                Box(Modifier.height(44.dp).tap(onClick = on::skip).padding(horizontal = 20.dp), Alignment.Center) { T("Skip for now", weight = 600, color = c.mute) }
             }
         }
     }
+}
+
+/** An empty folder outline: somewhere the person picks. */
+@Composable
+internal fun Dashed(w: Dp, h: Dp, on: Boolean = false, icon: Ic = Ic.PLUS) {
+    val m = if (on) Blue else c.mute
+    Box(Modifier.padding(top = 4.dp).size(w, h).drawBehind { drawRoundRect(m, cornerRadius = CornerRadius(12.dp.toPx()), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))) }, Alignment.Center) { Icon(icon, 24.dp, if (on) Blue else c.ink) }
 }
 
 @Composable
@@ -231,7 +253,7 @@ private fun DragCard(f: FileItem, h: Dp, bins: Int, step: Float, fall: Float, ne
                     val b = bin(); hot(-1)
                     scope.launch {
                         if (b < 0) { launch { x.animateTo(0f, spring(.55f, 500f)) }; y.animateTo(0f, spring(.55f, 500f)) }
-                        else { launch { x.animateTo((b - (bins - 1) / 2f) * step, tween(260, easing = Fling)) }; launch { y.animateTo(fall, tween(260, easing = Fling)) }; out.animateTo(1f, tween(260, easing = Fling)); act.file(b) }
+                        else { launch { x.animateTo((b - (bins - 1) / 2f) * step, tween(260, easing = Fling)) }; launch { y.animateTo(fall, tween(260, easing = Fling)) }; out.animateTo(1f, tween(260, easing = Fling)); act.file(b); delay(900); x.snapTo(0f); y.snapTo(0f); out.snapTo(0f) }
                     }
                 },
                 onDragCancel = { hot(-1); scope.launch { launch { x.animateTo(0f) }; y.animateTo(0f) } },
@@ -245,8 +267,11 @@ private fun DragCard(f: FileItem, h: Dp, bins: Int, step: Float, fall: Float, ne
             scaleX = 1f - .86f * out.value; scaleY = scaleX; alpha = 1f - .8f * out.value
         }.softShadow(28.dp, c.shadow).background(if (c.dark) Color(0xFF26262D) else Color.White, RoundedCornerShape(28.dp)).border(1.dp, c.line, RoundedCornerShape(28.dp)).padding(14.dp),
     ) {
-        Thumb(f, Modifier.weight(1f).fillMaxWidth(), 16.dp, 34.dp)
-        T(f.name, Modifier.padding(top = 12.dp), weight = 600); Sub("${Sizes.text(f.size)}, from ${placeName(f.folder)}")
+        Box(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = "Look inside" }.tap(sink = .98f) { act.peek(f) }) {
+            Thumb(f, Modifier.fillMaxSize(), 16.dp, if (h < 230.dp) 22.dp else 30.dp)
+            Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(44.dp).background(Color(0xCC0C0C10), CircleShape), Alignment.Center) { Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 22.dp, Color.White) }
+        }
+        T(shownName(f), Modifier.padding(top = 12.dp), weight = 600); Sub("${f.kind.one}, ${Sizes.text(f.size)}, in ${placeName(f.folder)}")
     }
 }
 
@@ -264,7 +289,7 @@ fun Rules(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on) { m ->
             val l = look(r.dest); val from = "From ${ui.sources.firstOrNull { it.id == r.source }?.look?.name ?: "any folder"}"
             Row3(Modifier.animateItem(), 14.dp) {
                 Folder(l.color, 5.6.dp, if (r.special == Special.MEME) listOf(Paper.MEME1, Paper.MEME2, Paper.MEME3) else l.papers, Modifier.alpha(if (r.enabled) 1f else .4f))
-                Column(Modifier.weight(1f).tap { on.editRule(i) }) { T(r.title, weight = 600); Sub(if (r.special == Special.GENRE) "$from, by genre" else "$from to ${r.dest}") }
+                Column(Modifier.weight(1f).tap { on.editRule(i) }) { T(r.title, weight = 600); Sub(if (r.special == Special.GENRE) "$from, by genre" else "$from to ${l.name}") }
                 Toggle(r.enabled, r.title) { on.toggleRule(i) }
             }
         }
@@ -286,7 +311,7 @@ fun HistoryTab(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on) { m ->
     }
 }
 
-internal val com.chimezie.tidy.core.Session.shown get() = if (undone) title.replace(Regex(" (sorted|moved|copied|removed|filed|renamed|tidied)$"), " put back") else title
+internal val com.chimezie.tidy.core.Session.shown get() = if (undone) title.replace(Regex(" (sorted|moved|copied|merged|removed|filed|renamed|tidied)$"), " put back") else title
 
 internal fun ago(then: Long, now: Long): String {
     val z = java.time.ZoneId.systemDefault()
@@ -320,15 +345,15 @@ fun Preview(ui: Ui, on: Do) {
     Page(s.look.name, on::back, "${files(all)}, ${files(ui.groups.size, "folder")}", if (ui.copies) "Copied, so your chats still open them." else "Untick anything you want left alone.", if (n > 0) (if (ui.copies) "Copy ${files(n)}" else "Sort ${files(n)}") else "Pick at least one folder", n > 0, on::sort,
         right = { Box(Modifier.height(56.dp).tap { on.go(Screen.RULES) }.padding(horizontal = 22.dp), Alignment.Center) { T("Edit rules", weight = 500) } }) {
         for (g in ui.groups) {
-            item(g.look.name) {
+            item(g.look.id) {
                 Row3(line = !g.open) {
-                    Row(Modifier.weight(1f).semantics { stateDescription = if (g.open) "Expanded" else "Collapsed" }.tap { on.expand(g.look.name) }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Folder(g.look.color, 6.dp, g.look.papers, open = g.open); Words(g.look.name, g.sub, size = 17f) }
-                    Check(g.on, "Include ${g.look.name}") { on.toggleGroup(g.look.name) }
+                    Row(Modifier.weight(1f).semantics { stateDescription = if (g.open) "Expanded" else "Collapsed" }.tap { on.expand(g.look.id) }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Folder(g.look.color, 6.dp, g.look.papers, open = g.open); Words(g.look.name, g.sub, size = 17f) }
+                    Check(g.on, "Include ${g.look.name}") { on.toggleGroup(g.look.id) }
                 }
             }
             if (g.open) {
-                items(g.files.take(200), { g.look.name + it.path }) { f -> Row(Modifier.animateItem().padding(start = 76.dp, bottom = 9.dp)) { Sub(f.name) } }
-                item(g.look.name + "/end") { if (g.count > g.files.size.coerceAtMost(200)) T("and ${g.count - g.files.size.coerceAtMost(200)} more", Modifier.padding(start = 76.dp), 15.sp, 500); Row3(pad = 5.dp) {} }
+                items(g.files.take(200), { g.look.id + it.path }) { f -> Row(Modifier.animateItem().fillMaxWidth().semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }.padding(start = 76.dp, bottom = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Thumb(f, Modifier.size(32.dp, 38.dp), 7.dp, 6.dp); Sub(f.name, Modifier.weight(1f)) } }
+                item(g.look.id + "/end") { if (g.count > g.files.size.coerceAtMost(200)) T("and ${g.count - g.files.size.coerceAtMost(200)} more", Modifier.padding(start = 76.dp), 15.sp, 500); Row3(pad = 5.dp) {} }
             }
         }
     }
@@ -406,7 +431,7 @@ fun GenresPage(ui: Ui, on: Do) {
         if (waiting.isNotEmpty()) item {
             Row(Modifier.padding(bottom = 6.dp).fillMaxWidth().tap { on.go(Screen.ARTISTS) }.background(c.fill, RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) { Words("${files(waiting.size, "artist")} ${if (waiting.size == 1) "needs" else "need"} a genre", "${files(waiting.sumOf { it.songs }, "song")} waiting"); Icon(Ic.NEXT, 18.dp) }
         }
-        items(ui.genres, { it.look.name }) { x -> Row3 { Row(Modifier.weight(1f).tap { on.pickGenreFolder(x.look.name) }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Folder(x.look.color, 6.dp, x.look.papers, Modifier.alpha(if (x.count == 0) .45f else 1f)); Words(x.look.name, x.sub, size = 17f) }; if (x.count > 0) Check(x.on, "Include ${x.look.name}") { on.toggleGroup(x.look.name) } } }
+        items(ui.genres, { it.look.name }) { x -> Row3 { Row(Modifier.weight(1f).tap { on.pickGenreFolder(x.look.name) }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Folder(x.look.color, 6.dp, x.look.papers, Modifier.alpha(if (x.count == 0) .45f else 1f)); Words(x.look.name, x.sub, size = 17f) }; if (x.count > 0) Check(x.on, "Include ${x.look.name}") { on.toggleGroup(x.look.id) } } }
     }
 }
 
@@ -518,11 +543,11 @@ fun SettingsPage(ui: Ui, on: Do) = Page("", on::back, "Settings", null) {
     item {
         T("Appearance", Modifier.padding(4.dp, 10.dp, 4.dp, 10.dp), weight = 600)
         Row(Modifier.fillMaxWidth().background(c.fill, RoundedCornerShape(26.dp)).padding(4.dp), Arrangement.spacedBy(4.dp)) { for ((t, n) in listOf(Theme.SYSTEM to "System", Theme.LIGHT to "Light", Theme.DARK to "Dark")) { val o = ui.theme == t; Box(Modifier.weight(1f).height(48.dp).semantics { if (o) stateDescription = "Selected" }.tap { on.theme(t) }.background(if (o) c.ink else Color.Transparent, RoundedCornerShape(22.dp)), Alignment.Center) { T(n, weight = 600, color = if (o) c.bg else c.ink) } } }
-        section("Sorting") { Card { nav(Ic.FOLDER, "Folders to sort", "${ui.sources.count { it.picked }}") { on.go(Screen.PICK) }; rule(); nav(Ic.CLOCK, "Automatic sorting", ui.whenAuto.short) { on.go(Screen.AUTO) }; rule(); flip(Ic.CHAT, "Copy WhatsApp files", "So chats still open them", Switch.WHATSAPP) } }
+        section("Sorting") { Card { nav(Ic.FOLDER, "Folders to sort", "${ui.sources.count { it.picked && it.id != "whatsapp" }}") { on.go(Screen.PICK) }; rule(); nav(Ic.CLOCK, "Automatic sorting", ui.whenAuto.short) { on.go(Screen.AUTO) }; rule(); nav(Ic.CHAT, "WhatsApp", if (ui.chats.none { it.on }) "Left alone" else if (Switch.WHATSAPP in ui.switches) "Copying" else "Moving") { on.go(Screen.WHATSAPP) } } }
         section("Music") { Card { nav(Ic.MUSIC, "Genre folders", "${ui.genres.size}") { on.go(Screen.GENRES) }; rule(); flip(Ic.SEARCH, "Look up artists online", "Once for each new artist", Switch.ONLINE) } }
         section("Clean-up") { Card { flip(Ic.COPY, "Tidy names", "Drops (1) and Copy", Switch.TIDY); rule(); nav(Ic.TRASH, "Trash", if (ui.trash.isEmpty()) "Empty" else files(ui.trash.size)) { on.go(Screen.TRASH) } } }
         section("Alerts") { Card { flip(Ic.BELL, "Daily summary", "Only if something moved", Switch.SUMMARY); rule(); flip(Ic.TAP, "Haptics", "A light tap when files land", Switch.HAPTICS) } }
-        Sub("Tidy 1.0, made by Chimezie", Modifier.padding(4.dp, 26.dp))
+        Sub("Tidy 1.1, made by Chimezie", Modifier.padding(4.dp, 26.dp))
     }
 }
 

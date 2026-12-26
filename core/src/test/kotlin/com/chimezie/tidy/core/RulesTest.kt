@@ -53,11 +53,28 @@ class RulesTest {
         assertNull("camera photos stay put", at("20261226_071200.jpg", "camera"))
         assertNull("so do ordinary screenshots", at("Screenshot_20261226_071200_Chrome.jpg", "screenshots"))
         assertEquals("Chats", at("Screenshot_20261226_071200_WhatsApp.jpg", "screenshots"))
-        assertEquals("Videos", at("VID-20261226-WA0001.mp4", "whatsapp")); assertNull(at("IMG-20261226-WA0001.jpg", "whatsapp"))
+        assertNull("WhatsApp is left alone", at("VID-20261226-WA0001.mp4", "whatsapp")); assertNull(at("IMG-20261226-WA0001.jpg", "whatsapp"))
     }
 
     @Test fun rulesSurviveBeingSaved() {
         assertEquals(RuleEngine.starter, RuleEngine.starter.map { RuleEngine.read(RuleEngine.write(it)) })
         assertNull(RuleEngine.read("nonsense"))
+    }
+
+    @Test fun matchesByExtension() {
+        val r = Rule("x", "", "Work", exts = setOf("docx", "xyz"), source = "downloads")
+        assertNotNull(RuleEngine.match(f("A.DOCX"), "downloads", listOf(r))); assertNotNull(RuleEngine.match(f("b.xyz"), "downloads", listOf(r)))
+        assertNull(RuleEngine.match(f("docx.pdf"), "downloads", listOf(r))); assertEquals(r, RuleEngine.read(RuleEngine.write(r)))
+    }
+
+    @Test fun everythingOnlyFromOneFolder() {
+        val r = Rule("x", "", "/Documents/Old", source = "x:Telegram")
+        assertNotNull(RuleEngine.match(f("a.bin"), "x:Telegram", listOf(r))); assertNull(RuleEngine.match(f("a.bin"), "downloads", listOf(r)))
+        assertNull("never the whole phone", RuleEngine.match(f("a.bin"), "downloads", listOf(r.copy(source = null))))
+    }
+
+    @Test fun rulesSavedByTheFirstVersionStillLoad() {
+        val old = RuleEngine.write(Rule("x", "PDFs", "PDFs", setOf(Kind.PDF))).let { Line.of(*Line.parse(it).dropLast(1).toTypedArray()) }
+        assertEquals(setOf(Kind.PDF), RuleEngine.read(old)!!.kinds)
     }
 }

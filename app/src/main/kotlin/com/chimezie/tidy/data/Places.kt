@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.chimezie.tidy.core.FileItem
 import com.chimezie.tidy.core.Genres
 import com.chimezie.tidy.core.Place
+import com.chimezie.tidy.core.placeName
 import com.chimezie.tidy.ui.Ic
 import com.chimezie.tidy.ui.Look
 import com.chimezie.tidy.ui.Paper
@@ -27,7 +28,20 @@ val builtInSources = listOf(
     SourceDef("bluetooth", look("Bluetooth", 0xFFFF4F8B, Ic.LINK, AUD, IMG, AUD), listOf("Download/Bluetooth", "Bluetooth")),
 )
 
-fun customSource(path: String) = SourceDef("x:$path", look(path.substringAfterLast('/'), 0xFF5B6472, Ic.FOLDER, DOC, IMG, DOC), listOf(path))
+fun customSource(path: String) = SourceDef("x:$path", folderLook(path).copy(icon = Ic.FOLDER, id = "x:$path"), listOf(path))
+
+private val hues = listOf(0xFF5B6472, 0xFF2F5BFF, 0xFF0FA897, 0xFF7A4DFF, 0xFFFF8A1F)
+
+/** A folder already on the phone, coloured by where it lives. Its id is "/" and its path. */
+fun folderLook(path: String): Look {
+    val p = path.trim('/')
+    val (color, paper) = when (p.substringBefore('/')) {
+        "Pictures", "DCIM" -> 0xFF1F9BFF to IMG; "Movies" -> 0xFF7A4DFF to VID
+        "Music", "Ringtones", "Alarms", "Notifications", "Podcasts", "Audiobooks", "Recordings" -> 0xFFFF4F8B to AUD
+        else -> hues[Math.floorMod(p.hashCode(), hues.size)] to DOC
+    }
+    return Look(placeName(p), Color(color), List(3) { paper }, null, "/$p")
+}
 
 data class DestDef(val look: Look, val path: String)
 

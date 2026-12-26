@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import com.chimezie.tidy.core.isWhatsApp
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.chimezie.tidy.core.FileItem
@@ -9,13 +10,30 @@ import com.chimezie.tidy.core.Rule
 import com.chimezie.tidy.core.Session
 import com.chimezie.tidy.core.Trashed
 
-enum class Screen { WELCOME, ACCESS, PICK, HOME, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION }
+enum class Screen { WELCOME, ACCESS, PICK, HOME, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION, EDIT, FOLDERS, FILES, MERGE, WHATSAPP }
 enum class Theme { SYSTEM, LIGHT, DARK }
 enum class When(val short: String) { ARRIVE("On arrival"), NIGHT("Nightly"), OFF("Off") }
 enum class Switch { WHATSAPP, ONLINE, TIDY, SUMMARY, HAPTICS }
 
 /** A folder as drawn: a colour and what pokes out of it. */
-@Immutable data class Look(val name: String, val color: Color, val papers: List<Paper>, val icon: Ic? = null)
+@Immutable data class Look(val name: String, val color: Color, val papers: List<Paper>, val icon: Ic? = null, val id: String = name)
+/** A folder already on the phone. [files] are directly in it, [all] counts the folders inside too. */
+@Immutable data class SpotUi(val look: Look, val path: String, val files: Int, val all: Int) {
+    val place get() = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "Phone storage" else it.replace("Download", "Downloads").replace("/", ", ") }
+}
+/** What decides which files a rule or a move takes. */
+enum class By(val label: String) { ALL("All files"), KIND("Type"), EXT("Ending"), NAME("Name"), FILES("Pick files") }
+/** A move or a rule being put together. [once] moves files now, and [keep] saves it as a rule as well. */
+@Immutable data class DraftUi(
+    val index: Int? = null, val once: Boolean = false, val by: By = By.KIND, val kinds: Set<Kind> = emptySet(), val exts: Set<String> = emptySet(), val word: String = "",
+    val fixed: String? = null, val from: Look? = null, val to: Look? = null, val toGenre: Boolean = false, val keep: Boolean = false, val deep: Boolean = false, val inside: Int = 0,
+    val endings: List<Pair<String, Int>> = emptyList(), val files: List<FileItem> = emptyList(), val matches: List<FileItem>? = null,
+) {
+    val narrowed get() = fixed != null || when (by) { By.ALL -> from != null; By.KIND -> kinds.isNotEmpty(); By.EXT -> exts.isNotEmpty(); By.NAME -> word.isNotBlank(); By.FILES -> files.isNotEmpty() }
+    val ready get() = narrowed && (to != null || toGenre) && (!once || (from != null || by == By.FILES) && !matches.isNullOrEmpty())
+}
+@Immutable data class Picker(val title: String, val from: Boolean, val any: Boolean, val back: Screen)
+@Immutable data class ChatUi(val kind: Kind, val on: Boolean, val to: Look)
 @Immutable data class SourceUi(val id: String, val look: Look, val count: Int, val sub: String, val picked: Boolean = true, val auto: Boolean = false)
 @Immutable data class GroupUi(val look: Look, val files: List<FileItem>, val on: Boolean = true, val open: Boolean = false, val sub: String = "${files.size} ${if (files.size == 1) "file" else "files"}", val count: Int = files.size)
 @Immutable data class SortUi(val look: Look, val title: String, val total: Int, val moved: Int, val into: List<GroupUi>, val copied: Boolean, val full: Boolean = false, val auto: Boolean = false, val canKeep: Boolean = true, val failed: Int = 0)
@@ -23,14 +41,14 @@ enum class Switch { WHATSAPP, ONLINE, TIDY, SUMMARY, HAPTICS }
 @Immutable data class MemeUi(val item: FileItem, val on: Boolean, val paper: Paper)
 @Immutable data class DupeUi(val group: Group, val keep: Int?, val tidy: Boolean) {
     val kept get() = keep?.let { group.versions[it].item }
-    val gone get() = if (keep == null) emptyList() else group.versions.filterIndexed { i, _ -> i != keep }.map { it.item }
+    val gone get() = if (keep == null) emptyList() else group.versions.filterIndexed { i, v -> i != keep && !isWhatsApp(v.item.path) }.map { it.item }
 }
 
 sealed interface Sheet {
     data class Suggest(val word: String, val dest: String) : Sheet
-    data class EditRule(val index: Int?, val kind: Kind?, val source: String?, val dest: String, val fixed: String?, val matches: Int?) : Sheet
+    data class Like(val files: Int, val endings: String, val word: String?) : Sheet
+    data class MergeInto(val folders: List<SpotUi>, val into: String, val files: Int) : Sheet
     data class File(val item: FileItem, val sub: String) : Sheet
-    data class Folders(val title: String) : Sheet
     data class Genre(val artist: String?) : Sheet
     data class Name(val title: String, val button: String, val text: String) : Sheet
     data class Clash(val names: List<Pair<String, String>>, val dest: String) : Sheet
@@ -55,7 +73,9 @@ data class Ui(
     val dupes: List<DupeUi>? = null, val large: List<FileItem>? = null,
     val preview: SourceUi? = null, val copies: Boolean = false, val groups: List<GroupUi> = emptyList(),
     val sort: SortUi? = null,
-    val inbox: List<FileItem> = emptyList(), val bins: List<Look> = emptyList(), val filed: Int = 0,
+    val inbox: List<FileItem> = emptyList(), val bins: List<Look> = emptyList(), val filed: Int = 0, val alike: Boolean = false,
+    val edit: DraftUi? = null, val picker: Picker? = null, val spots: List<SpotUi>? = null, val marked: Set<String> = emptySet(), val pickFrom: List<FileItem>? = null,
+    val peek: FileItem? = null, val chats: List<ChatUi> = emptyList(),
     val rules: List<Rule> = emptyList(),
     val sessions: List<Session> = emptyList(), val session: Session? = null,
     val genres: List<GroupUi> = emptyList(), val genreNote: String = "", val artists: List<ArtistUi> = emptyList(),
@@ -91,9 +111,28 @@ interface Do {
     fun undoInbox() {}
     fun acceptSuggestion() {}
     fun editRule(i: Int?) {}
+    fun moveFiles() {}
+    fun ruleBy(b: By) {}
     fun ruleKind(k: Kind) {}
-    fun ruleSource(id: String?) {}
-    fun ruleDest(name: String?) {}
+    fun ruleExt(x: String?) {}
+    fun ruleWord(w: String) {}
+    fun ruleFrom() {}
+    fun ruleTo() {}
+    fun ruleKeep() {}
+    fun ruleDeep() {}
+    fun useFiles() {}
+    fun likeThese(b: By) {}
+    fun chooseSource(id: String?) {}
+    fun mark(id: String) {}
+    fun merge() {}
+    fun mergeInto(id: String?) {}
+    fun mergeNow() {}
+    fun chat(k: Kind) {}
+    fun chatFolder(k: Kind) {}
+    fun peek(f: FileItem?) {}
+    fun peekMove() {}
+    fun peekOpen() {}
+    fun alike() {}
     fun saveRule() {}
     fun deleteRule() {}
     fun raiseRule() {}

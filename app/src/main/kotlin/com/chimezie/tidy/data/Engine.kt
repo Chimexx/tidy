@@ -1,5 +1,8 @@
 package com.chimezie.tidy.data
 
+import com.chimezie.tidy.ui.SpotUi
+import com.chimezie.tidy.core.isWhatsApp
+import com.chimezie.tidy.core.Merge
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.os.Environment
@@ -51,13 +54,18 @@ class Engine(
     fun source(id: String) = sources.firstOrNull { it.id == id }
     fun isGenre(name: String) = name in Genres.all
     fun genrePath(g: String) = store.genreFolders[g] ?: "Music/$g"
-    fun dirOf(dest: String): File = File(root, if (isGenre(dest)) genrePath(dest) else dests.firstOrNull { it.look.name == dest }?.path ?: "Documents/$dest")
+    /** The path a destination stands for. One starting with "/" is a folder that was already on the phone. */
+    fun pathOf(dest: String): String = if (dest.startsWith("/")) dest.drop(1) else if (isGenre(dest)) genrePath(dest) else dests.firstOrNull { it.look.name == dest }?.path ?: "Documents/$dest"
+    fun dirOf(dest: String): File = File(root, pathOf(dest))
+    /** The other way round: a folder Tidy already has a name for goes by that name. */
+    fun destAt(path: String): String = dests.firstOrNull { it.path == path }?.look?.name ?: Genres.all.firstOrNull { genrePath(it) == path } ?: "/$path"
+    fun sourceAt(path: String): String = builtInSources.firstOrNull { it.id != WHATSAPP && path in it.dirs }?.id ?: "x:$path"
 
     /** How to draw a folder, whether it is a genre, somewhere files go, or somewhere they come from. */
-    fun look(name: String): Look = genreLooks.firstOrNull { it.name == name } ?: dests.firstOrNull { it.look.name == name }?.look
+    fun look(name: String): Look = if (name.startsWith("/")) folderLook(name) else genreLooks.firstOrNull { it.name == name } ?: dests.firstOrNull { it.look.name == name }?.look
         ?: sources.firstOrNull { it.look.name == name }?.look ?: when (name) { "Songs" -> songsLook; "Duplicates" -> dupesLook; else -> customDest(name).look }
 
-    val place get() = dests.map { it.path }.plus(Genres.all.map(::genrePath)).let { all -> HomePlace(root) { all } }
+    val place get() = dests.map { it.path }.plus(Genres.all.map(::genrePath)).plus(store.rules.filter { it.dest.startsWith("/") }.map { pathOf(it.dest) }).let { all -> HomePlace(root) { all } }
 
     // ---- listing
 
@@ -67,7 +75,7 @@ class Engine(
     fun waiting(s: SourceDef, now: Long = System.currentTimeMillis()): List<FileItem> {
         val copied = if (s.copy) copiedBefore() else emptySet()
         val targets = (dests.map { File(root, it.path).path } + Genres.all.map { dirOf(it).path }).toSet()
-        return s.dirs.map { File(root, it) }.filter { it.isDirectory && it.path !in targets }.flatMap(::list).filter { !Skip.settling(it, now) && it.path !in copied }
+        return s.dirs.map { File(root, it) }.filter { it.isDirectory && (s.id.startsWith("x:") || it.path !in targets) }.flatMap(::list).filter { !Skip.settling(it, now) && it.path !in copied }
     }
 
     private fun copiedBefore(): Set<String> = history.all().flatMap { it.entries }.filter { it.act == Act.COPY && !it.undone }.map { it.from }.toSet() + copiedLog()
@@ -89,6 +97,29 @@ class Engine(
         return out
     }
 
+    /** Folders already on the phone that hold files or could take some, leaving out other apps' own. */
+    fun folders(): List<SpotUi> {
+        val out = ArrayList<SpotUi>()
+        fun walk(d: File, path: String, depth: Int): Int {
+            val at = out.size; var n = 0; var deep = 0
+            for (f in d.listFiles().orEmpty().sortedBy { it.name.lowercase() }) {
+                if (f.name.startsWith(".")) continue
+                if (f.isDirectory) { val p = if (path.isEmpty()) f.name else "$path/${f.name}"; if (p != "Android" && !isWhatsApp(f.path + "/") && depth < 6) deep += walk(f, p, depth + 1) }
+                else if (f.isFile && !Skip.file(f.name)) n++
+            }
+            if (path.isNotEmpty()) out.add(at, SpotUi(folderLook(path), path, n, n + deep))
+            return n + deep
+        }
+        walk(root, "", 0)
+        return out
+    }
+
+    /** What's in one folder right now, including files that only just arrived. */
+    fun inside(path: String, deep: Boolean = false): List<FileItem> = Merge.files(File(root, path), deep = deep).map(FileItem::of)
+
+    /** The phone's own folders, which stay even when a merge empties them. */
+    val fixed get() = (listOf("DCIM", "DCIM/Camera", "Pictures", "Movies", "Music", "Documents", "Download", "Ringtones", "Alarms", "Notifications", "Podcasts", "Audiobooks", "Recordings") + sources.flatMap { it.dirs }).map { File(root, it).path }.toSet()
+
     // ---- rules
 
     fun genreOf(f: FileItem): String? {
@@ -103,7 +134,8 @@ class Engine(
     }
 
     fun plan(s: SourceDef): Plan {
-        val p = RuleEngine.plan(waiting(s), s.id, store.rules, facts)
+        // WhatsApp only follows rules made for it, never the ones for any folder.
+        val p = RuleEngine.plan(waiting(s), s.id, if (s.id == WHATSAPP) store.rules.filter { it.source == WHATSAPP } else store.rules, facts)
         // A file already in the right folder has nowhere to go.
         return p.copy(matches = p.matches.filter { File(it.item.folder) != dirOf(it.dest) })
     }
@@ -113,7 +145,7 @@ class Engine(
     fun jobs(files: List<Pair<FileItem, String>>, copy: Boolean) = files.map { (f, dest) -> Sorter.Job(File(f.path), dirOf(dest), copy) }
 
     fun copies(s: SourceDef) = s.copy && Switch.WHATSAPP in store.switches
-    fun copies(f: FileItem) = Switch.WHATSAPP in store.switches && builtInSources.first { it.id == "whatsapp" }.dirs.any { f.folder == File(root, it).path }
+    fun copies(f: FileItem) = Switch.WHATSAPP in store.switches && isWhatsApp(f.path)
 
     /** Lets Gallery, music players and the rest see what changed. */
     fun announce(files: List<File>) {
@@ -171,6 +203,7 @@ class Engine(
     }
 
     companion object {
+        const val WHATSAPP = "whatsapp"
         @Volatile private var one: Engine? = null
         fun get(c: Context): Engine = one ?: synchronized(this) { one ?: Engine(c.applicationContext).also { one = it } }
         fun isLarge(f: FileItem, now: Long) = f.size >= 100_000_000L && now - f.modified > 182L * History.DAY && !f.path.contains("/Android/")

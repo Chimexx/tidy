@@ -12,6 +12,16 @@ import com.chimezie.tidy.ui.When
 class Store(context: Context) {
     private val p = context.getSharedPreferences("tidy", Context.MODE_PRIVATE)
 
+    init {
+        // The first version sorted WhatsApp by default. It is now left alone until the person sets it up.
+        if (p.getInt("version", 1) < 2) {
+            if (p.contains("picked")) picked -= "whatsapp"
+            if ("whatsapp" in auto) auto -= "whatsapp"
+            if (p.contains("rules")) rules = rules.filter { it.id != "wavideos" }.map { if (it.source == "whatsapp") it.copy(enabled = false) else it }
+            p.edit().putInt("version", 2).apply()
+        }
+    }
+
     private fun put(key: String, v: String) = p.edit().putString(key, v).apply()
     private fun put(key: String, v: Set<String>) = p.edit().putStringSet(key, v.toSet()).apply()
     private fun strings(key: String, default: Set<String>): Set<String> = p.getStringSet(key, null)?.toSet() ?: default
@@ -20,7 +30,7 @@ class Store(context: Context) {
     var setUp: Boolean get() = p.getBoolean("setup", false); set(v) = p.edit().putBoolean("setup", v).apply()
     var theme: Theme get() = Theme.valueOf(p.getString("theme", null) ?: "SYSTEM"); set(v) = put("theme", v.name)
     var whenAuto: When get() = When.valueOf(p.getString("when", null) ?: "ARRIVE"); set(v) = put("when", v.name)
-    var picked: Set<String> get() = strings("picked", setOf("downloads", "screenshots", "whatsapp", "documents")); set(v) = put("picked", v)
+    var picked: Set<String> get() = strings("picked", setOf("downloads", "screenshots", "documents")); set(v) = put("picked", v)
     /** Nothing is sorted by itself until the person has seen a sort and asked for it. */
     var auto: Set<String> get() = strings("auto", emptySet()); set(v) = put("auto", v)
     var switches: Set<Switch>

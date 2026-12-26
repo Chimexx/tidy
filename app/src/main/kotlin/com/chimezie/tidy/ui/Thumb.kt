@@ -1,5 +1,7 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import android.graphics.Bitmap
 import android.media.ThumbnailUtils
 import android.util.LruCache
@@ -35,12 +37,19 @@ private object Thumbs {
     private val cache = object : LruCache<String, Bitmap>(48 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024 }
     fun key(f: FileItem) = "${f.path}|${f.modified}|${f.size}"
     fun peek(f: FileItem): Bitmap? = cache.get(key(f))
-    fun load(f: FileItem): Bitmap? = peek(f) ?: runCatching {
+    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun name(f: FileItem): String? = names[key(f)]
+    private fun app(c: Context, f: FileItem) = c.packageManager.getPackageArchiveInfo(f.path, 0)?.applicationInfo?.apply { sourceDir = f.path; publicSourceDir = f.path }
+    /** What an app calls itself, since its file is often named after its package. */
+    fun loadName(c: Context, f: FileItem): String? = name(f) ?: runCatching { app(c, f)?.loadLabel(c.packageManager)?.toString()?.takeIf { it.isNotBlank() } }.getOrNull()?.also { names[key(f)] = it }
+    private fun icon(c: Context, f: FileItem): Bitmap? = app(c, f)?.loadIcon(c.packageManager)?.let { d -> Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, 256, 256); d.draw(android.graphics.Canvas(b)) } }
+    fun load(c: Context, f: FileItem): Bitmap? = peek(f) ?: runCatching {
         val file = File(f.path)
         when (f.kind) {
             Kind.IMAGE -> ThumbnailUtils.createImageThumbnail(file, Size(320, 320), null)
             Kind.VIDEO -> ThumbnailUtils.createVideoThumbnail(file, Size(320, 320), null)
             Kind.MUSIC -> ThumbnailUtils.createAudioThumbnail(file, Size(320, 320), null)
+            Kind.APP -> icon(c, f)
             else -> null
         }
     }.getOrNull()?.also { cache.put(key(f), it) }
@@ -49,8 +58,9 @@ private object Thumbs {
 /** The file's own picture where it has one, or a drawn paper of its type. */
 @Composable
 fun Thumb(f: FileItem, modifier: Modifier, radius: Dp = 9.dp, em: Dp = 8.dp, kind: Paper = f.kind.paper, caption: Boolean = true) {
+    val context = LocalContext.current
     // Keyed, so a row reused for another file never shows the last one's picture.
-    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Dispatchers.IO) { Thumbs.load(f) } } }
+    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Dispatchers.IO) { Thumbs.load(context, f) } } }
     val shape = RoundedCornerShape(radius)
     Box(modifier.clip(shape).border(1.dp, Color(0x14000000), shape)) {
         val p = pic
@@ -58,3 +68,14 @@ fun Thumb(f: FileItem, modifier: Modifier, radius: Dp = 9.dp, em: Dp = 8.dp, kin
         else androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { paper(kind, em.toPx(), caption) }
     }
 }
+
+/** An app's own name for an installer, and the file's name for everything else. */
+@Composable
+fun shownName(f: FileItem): String {
+    if (f.kind != Kind.APP) return f.name
+    val context = LocalContext.current
+    val n by key(f.path) { produceState(Thumbs.name(f)) { value = withContext(Dispatchers.IO) { Thumbs.loadName(context, f) } } }
+    return n ?: f.name
+}
+
+val Kind.one get() = when (this) { Kind.PDF -> "PDF"; Kind.DOC -> "Document"; Kind.IMAGE -> "Picture"; Kind.VIDEO -> "Video"; Kind.MUSIC -> "Audio"; Kind.APP -> "App"; Kind.ARCHIVE -> "Archive"; Kind.OTHER -> "File" }

@@ -5,10 +5,13 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.chimezie.tidy.core.Act
+import com.chimezie.tidy.core.Kind
+import com.chimezie.tidy.core.RuleEngine
 import com.chimezie.tidy.core.FileItem
 import com.chimezie.tidy.core.Source
 import com.chimezie.tidy.data.Engine
 import com.chimezie.tidy.data.GenreLookup
+import com.chimezie.tidy.ui.By
 import com.chimezie.tidy.ui.Screen
 import com.chimezie.tidy.ui.Sheet
 import com.chimezie.tidy.ui.Switch
@@ -77,16 +80,98 @@ class FlowTest {
         assertEquals("old", File(root, "Documents/PDFs/Lease.pdf").readText()); assertEquals("new", File(root, "Documents/PDFs/Lease (2).pdf").readText())
     }
 
-    @Test fun whatsAppFilesAreCopiedOnce() {
-        val wa = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents"
-        put("$wa/Lease.pdf"); start()
-        assertEquals(1, ui.sources.first { it.id == "whatsapp" }.count)
-        m.openSource("whatsapp"); until("preview") { ui.screen == Screen.PREVIEW }; assertTrue(ui.copies)
+    private val wa = "Android/media/com.whatsapp/WhatsApp/Media"
+
+    @Test fun whatsAppIsLeftAloneUntilSetUp() {
+        put("$wa/WhatsApp Video/v.mp4"); put("$wa/WhatsApp Documents/receipt.pdf"); start()
+        assertFalse(ui.sources.first { it.id == "whatsapp" }.picked); assertTrue(ui.chats.none { it.on }); assertTrue(ui.rules.none { it.source == "whatsapp" })
+        e.store.auto = setOf("whatsapp"); assertEquals(0, e.auto()); assertTrue(has("$wa/WhatsApp Video/v.mp4"))
+        m.chat(Kind.VIDEO); settle(); until("counted") { ui.sources.first { it.id == "whatsapp" }.count == 1 }
+        m.openSource("whatsapp"); until("preview") { ui.screen == Screen.PREVIEW }; assertTrue(ui.copies); assertEquals("rules for any folder don't reach WhatsApp", listOf("v.mp4"), ui.groups.flatMap { it.files }.map { it.name })
         m.sort(); until("done") { ui.screen == Screen.DONE }
-        assertTrue(has("$wa/Lease.pdf")); assertTrue(has("Documents/PDFs/Lease.pdf"))
-        until("counted") { ui.sources.first { it.id == "whatsapp" }.count == 0 }
-        until("looked again") { !ui.busy }
+        assertTrue(has("$wa/WhatsApp Video/v.mp4")); assertTrue(has("Movies/From WhatsApp/v.mp4"))
+        until("counted") { ui.sources.first { it.id == "whatsapp" }.count == 0 }; until("looked again") { !ui.busy }
         assertTrue("WhatsApp's own copy is never offered for removal", ui.dupes!!.flatMap { it.gone }.none { "whatsapp" in it.path })
+        m.switch(Switch.WHATSAPP); assertTrue("moving is a warned choice", ui.sheet is Sheet.Confirm); assertTrue(Switch.WHATSAPP in e.store.switches)
+        m.closeSheet(); m.chat(Kind.VIDEO); until("off") { ui.sources.none { it.id == "whatsapp" && it.picked } }
+    }
+
+    @Test fun updatingFromTheFirstVersionTurnsWhatsAppOff() {
+        val p = e.context.getSharedPreferences("tidy", 0)
+        p.edit().putInt("version", 1).putStringSet("picked", setOf("downloads", "whatsapp")).putStringSet("auto", setOf("whatsapp"))
+            .putString("rules", listOf(RuleEngine.starter[0], com.chimezie.tidy.core.Rule("wavideos", "", "Videos", setOf(Kind.VIDEO), source = "whatsapp")).joinToString("\n", transform = RuleEngine::write)).commit()
+        val s = com.chimezie.tidy.data.Store(e.context)
+        assertEquals(setOf("downloads"), s.picked); assertTrue(s.auto.isEmpty()); assertEquals(listOf("receipts"), s.rules.map { it.id })
+    }
+
+    private fun pick(id: String) { until("folders") { ui.screen == Screen.FOLDERS && ui.spots != null }; if (ui.picker!!.from) m.chooseSource(id) else m.chooseFolder(id) }
+
+    @Test fun movesAChosenFolderToAChosenFolder() {
+        put("Stuff/a.pdf"); put("Stuff/b.bin"); put("Stuff/deep/c.txt"); put("Documents/School/old.txt"); start()
+        m.moveFiles(); assertFalse(ui.edit!!.ready); m.ruleFrom(); pick("/Stuff"); m.ruleTo(); until("folders") { ui.spots != null }
+        assertTrue("offers folders already there", ui.spots!!.any { it.path == "Documents/School" }); m.chooseFolder("/Documents/School")
+        until("found") { ui.edit?.matches?.size == 2 && ui.edit?.inside == 1 }; m.ruleDeep(); until("deeper") { ui.edit?.matches?.size == 3 }
+        assertTrue(ui.edit!!.ready); m.saveRule(); until("done") { ui.screen == Screen.DONE }
+        assertTrue(has("Documents/School/a.pdf")); assertTrue(has("Documents/School/deep/c.txt")); assertFalse(has("Stuff/b.bin")); assertTrue(ui.rules.none { it.dest == "/Documents/School" })
+        m.undoSort(); until("back") { has("Stuff/a.pdf") && has("Stuff/deep/c.txt") }; assertTrue(has("Documents/School/old.txt"))
+    }
+
+    @Test fun aRuleByEndingIntoAnExistingFolder() {
+        put("Download/x.xyz"); put("Download/y.XYZ"); put("Download/z.abc"); put("Documents/Odd/old.txt"); start()
+        m.editRule(null); m.ruleBy(By.EXT); until("endings") { ui.edit?.endings?.any { it == "xyz" to 2 } == true }; m.ruleExt("xyz"); m.ruleTo(); pick("/Documents/Odd")
+        until("counted") { ui.edit?.matches?.size == 2 }; m.saveRule()
+        assertEquals("/Documents/Odd", e.store.rules[0].dest); assertEquals(".xyz files", e.store.rules[0].title)
+        until("counted") { ui.sources.first { it.id == "downloads" }.count == 2 }
+        m.openSource("downloads"); until("preview") { ui.screen == Screen.PREVIEW }; assertEquals("Odd", ui.groups.single().look.name); m.sort(); until("done") { ui.screen == Screen.DONE }
+        assertTrue(has("Documents/Odd/x.xyz")); assertTrue(has("Documents/Odd/y.XYZ")); assertTrue(has("Download/z.abc"))
+        m.editRule(0); assertEquals(setOf("xyz"), ui.edit!!.exts); m.deleteRule(); assertTrue(e.store.rules.none { "xyz" in it.exts })
+    }
+
+    @Test fun aRuleFromAnyFolderOnThePhone() {
+        put("Telegram/a.bin"); start(); m.editRule(null); m.ruleFrom(); pick("/Telegram"); m.ruleBy(By.ALL); m.ruleTo(); pick("Work"); until("counted") { ui.edit?.matches?.size == 1 }; m.saveRule()
+        until("sorted from there") { ui.sources.any { it.id == "x:Telegram" && it.picked && it.count == 1 } }; assertEquals("Everything in Telegram", e.store.rules[0].title)
+    }
+
+    @Test fun pickedFilesBecomeARuleOrMoveOnce() {
+        put("Download/Invoice_1.docx"); put("Download/Invoice_2.docx"); put("Download/letter.docx"); start()
+        m.editRule(null); m.ruleBy(By.FILES); until("listed") { ui.pickFrom?.size == 3 }
+        ui.pickFrom!!.filter { "Invoice" in it.name }.forEach(m::togglePick); m.useFiles()
+        assertEquals(Sheet.Like(2, ".docx", "invoice"), ui.sheet); m.likeThese(By.NAME); until("counted") { ui.edit?.matches?.size == 2 }; assertEquals("invoice", ui.edit!!.word)
+        m.ruleBy(By.FILES); until("listed") { ui.pickFrom != null }; m.useFiles(); m.likeThese(By.FILES); until("ready") { ui.edit?.ready == true }
+        val rules = e.store.rules; m.saveRule(); until("done") { ui.screen == Screen.DONE }
+        assertTrue(has("Documents/Work/Invoice_1.docx")); assertTrue(has("Download/letter.docx")); assertEquals(rules, e.store.rules)
+    }
+
+    @Test fun mergesMarkedFoldersAndUndoes() {
+        put("Work A/a.txt"); put("Work B/a.txt"); put("Work B/sub/b.txt"); start()
+        m.go(Screen.MERGE); until("listed") { ui.spots?.any { it.path == "Work B/sub" } == true }
+        m.mark("/Work A"); m.merge(); assertNull("needs two", ui.sheet); m.mark("/Work B"); m.merge(); until("asked") { ui.sheet is Sheet.MergeInto }
+        assertEquals("/Work B", (ui.sheet as Sheet.MergeInto).into); m.mergeInto("/Work A"); until("switched") { (ui.sheet as? Sheet.MergeInto)?.let { it.into == "/Work A" && it.files == 2 } == true }
+        m.mergeNow(); until("name taken") { ui.sheet is Sheet.Clash }; m.clash(true); until("done") { ui.screen == Screen.DONE }
+        until("emptied folders go") { !has("Work B") }; assertTrue(has("Work A/a (2).txt")); assertTrue(has("Work A/sub/b.txt"))
+        m.undoSort(); until("back") { has("Work B/a.txt") && has("Work B/sub/b.txt") }; assertFalse(has("Work A/a (2).txt"))
+    }
+
+    @Test fun unsortedSuggestsWhatFitsAndMovesAllAlike() {
+        e.store.customSources = listOf("Applications"); e.store.picked += "x:Applications"
+        repeat(3) { put("Applications/app$it.apk") }; put("Applications/other.xyz"); start()
+        until("waiting") { ui.inbox.size == 4 }; while (ui.inbox[0].ext != "apk") m.skip()
+        assertEquals("Apps", ui.bins[0].name); assertTrue(ui.bins.none { it.name == "Receipts" })
+        m.alike(); m.file(0); until("all moved") { has("Download/Apps/app0.apk") && has("Download/Apps/app1.apk") && has("Download/Apps/app2.apk") }
+        until("told") { ui.toast?.text == "3 files moved to Apps" }; assertEquals(setOf("apk"), e.store.rules[0].exts); assertFalse(ui.alike)
+        m.undoToast(); until("back") { has("Applications/app0.apk") && has("Applications/app2.apk") }; assertTrue(e.store.rules.none { it.exts.isNotEmpty() })
+    }
+
+    @Test fun lookingInsideThenChoosingAnywhere() {
+        put("Download/tune.xyz"); put("Documents/Odd/old.txt"); start(); until("waiting") { ui.inbox.size == 1 }
+        m.go(Screen.INBOX); m.peek(ui.inbox[0]); m.peekMove(); assertNull(ui.peek); pick("/Documents/Odd"); until("moved") { has("Documents/Odd/tune.xyz") }; assertEquals(Screen.INBOX, ui.screen)
+        m.undoToast(); until("back") { has("Download/tune.xyz") }
+    }
+
+    @Test fun changingWhereOneFileGoesBeforeSorting() {
+        put("Download/a.pdf"); put("Download/b.pdf"); start(); m.openSource("downloads"); until("preview") { ui.screen == Screen.PREVIEW }
+        m.peek(ui.groups[0].files.first { it.name == "b.pdf" }); m.peekMove(); pick("Work"); assertEquals(listOf(1, 1), ui.groups.map { it.count }); assertTrue(has("Download/b.pdf"))
+        m.sort(); until("done") { ui.screen == Screen.DONE }; assertTrue(has("Documents/PDFs/a.pdf")); assertTrue(has("Documents/Work/b.pdf"))
     }
 
     @Test fun filingTwoAlikeSuggestsARule() {

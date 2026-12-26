@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.VibratorManager
-import android.provider.DocumentsContract
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
@@ -38,7 +37,6 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T = TidyModel(Engine.get(applicationContext)) as T
         }
     }
-    private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) model.sourceChosen(relative(uri)) }
     private val notify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.notifyAllowed(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +62,6 @@ class MainActivity : ComponentActivity() {
         when (a) {
             Ask.Access -> open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
             Ask.Notify -> if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-            Ask.Tree -> try { tree.launch(null) } catch (_: ActivityNotFoundException) { model.sourceChosen(null) }
             Ask.Buzz -> if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java)?.defaultVibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)) else window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
             is Ask.View -> send(a.path) { uri, type -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, type) }
             is Ask.Share -> send(a.path) { uri, type -> Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null) }
@@ -79,7 +76,4 @@ class MainActivity : ComponentActivity() {
         val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
         open(make(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), make(uri, "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
-
-    /** "Download/Work" for a folder on the phone's own storage, or null for an SD card or cloud folder. */
-    private fun relative(uri: Uri): String? = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()?.takeIf { it.startsWith("primary:") }?.removePrefix("primary:")?.trim('/')
 }

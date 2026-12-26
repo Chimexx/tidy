@@ -80,7 +80,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
     // The screens were drawn 390 wide. A narrower phone shows them slightly smaller, so nothing wraps or gets cut that didn't in the design.
     val real = LocalDensity.current; val fit = (LocalConfiguration.current.screenWidthDp / 390f).coerceIn(.88f, 1f)
     CompositionLocalProvider(Colors provides if (dark) Dark else Light, LocalDensity provides Density(real.density * fit, real.fontScale)) {
-        BackHandler(ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) { if (ui.sheet != null) on.closeSheet() else on.back() }
+        BackHandler(ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) { if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else on.back() }
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {
             Box(Modifier.fillMaxSize().behindGlass(b)) {
@@ -93,11 +93,13 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
                         Screen.GENRES -> GenresPage(here, on); Screen.ARTISTS -> ArtistsPage(here, on); Screen.MEMES -> MemesPage(here, on)
                         Screen.SEARCH -> SearchPage(here, on); Screen.DUPES -> DupesPage(here, on); Screen.LARGE -> LargePage(here, on)
                         Screen.SETTINGS -> SettingsPage(here, on); Screen.AUTO -> AutoPage(here, on); Screen.TRASH -> TrashPage(here, on); Screen.SESSION -> SessionPage(here, on)
+                        Screen.EDIT -> EditPage(here, on); Screen.FOLDERS -> FoldersPage(here, on); Screen.FILES -> FilesPage(here, on); Screen.MERGE -> MergePage(here, on); Screen.WHATSAPP -> WhatsAppPage(here, on)
                     }
                 }
             }
-            ui.toast?.let { t ->
-                val low = if (ui.screen in setOf(Screen.HOME, Screen.INBOX, Screen.RULES, Screen.HISTORY)) 94.dp else 24.dp
+            // Unsorted shows its own messages at the top, where they don't cover the folders.
+            if (ui.screen != Screen.INBOX) ui.toast?.let { t ->
+                val low = if (ui.screen in setOf(Screen.HOME, Screen.RULES, Screen.HISTORY)) 94.dp else 24.dp
                 Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp, 0.dp, 20.dp, low).fillMaxWidth().heightIn(min = 56.dp).glass(b, 28.dp).padding(start = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(t.text, Modifier.weight(1f).padding(end = 12.dp), weight = 500, lines = 2)
                     if (t.undo) Box(Modifier.height(56.dp).tap(onClick = on::undoToast).padding(horizontal = 22.dp), Alignment.Center) { T("Undo", weight = 700) }
@@ -111,6 +113,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
                     Column(Modifier.imePadding().navigationBarsPadding().padding(10.dp).fillMaxWidth().glass(b, 34.dp, under = c.scrim).clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(20.dp, 26.dp, 20.dp, 18.dp)) { SheetBody(s, ui, on, look) }
                 }
             }
+            val held = remember { arrayOfNulls<com.chimezie.tidy.core.FileItem>(1) }; if (ui.peek != null) held[0] = ui.peek
+            AnimatedVisibility(ui.peek != null, enter = fadeIn(tween(180)) + scaleIn(spring(.8f, 500f), .94f), exit = fadeOut(tween(140))) { held[0]?.let { f -> Peek(f, ui.screen, on) } }
         }
     }
 }
@@ -118,28 +122,29 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
 @Composable private fun H(text: String) = T(text, size = 24.sp, weight = 700, tight = true, lines = 2)
 @Composable private fun P(text: String) = T(text, Modifier.padding(top = 8.dp, bottom = 18.dp), lines = 4)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Look) {
     val soft = c.ink.copy(alpha = .09f)
-    @Composable fun part(label: String, body: @Composable () -> Unit) { T(label, Modifier.padding(bottom = 8.dp), 15.sp, 500); FlowRow(Modifier.padding(bottom = 18.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) { body() } }
     when (s) {
-        is Sheet.Suggest -> { H("Send ${s.word}s to ${s.dest}?".replace("ss to", "s to")); P("Matches any file named “${s.word}”."); Main("Make it a rule", onClick = on::acceptSuggestion); Plain("Not now", onClick = on::closeSheet) }
-        is Sheet.EditRule -> {
-            H(if (s.index == null) "New rule" else "Edit rule"); Gap(18.dp)
-            part("When a file is") { if (s.fixed != null) Pill(s.fixed, true, soft, 13.dp) {} else for (k in listOf(Kind.PDF, Kind.IMAGE, Kind.VIDEO, Kind.MUSIC, Kind.DOC, Kind.APP)) Pill(k.label, s.kind == k, soft, 13.dp) { on.ruleKind(k) } }
-            part("And it’s in") { for (x in ui.sources.filter { it.picked }) Pill(x.look.name, s.source == x.id, soft, 13.dp) { on.ruleSource(x.id) }; Pill("Any folder", s.source == null, soft, 13.dp) { on.ruleSource(null) } }
-            if (s.dest.isNotEmpty()) part("Move it to") { for (d in (listOf("Work", "Receipts", "PDFs") + s.dest).distinct()) Pill(d, s.dest == d, soft, 13.dp) { on.ruleDest(d) }; Pill("Other", false, soft, 13.dp) { on.ruleDest(null) } }
-            if (s.matches != null) T("${files(s.matches)} ${if (s.matches == 1) "matches" else "match"} right now", Modifier.padding(top = 2.dp, bottom = 16.dp), weight = 500)
-            Main("Save rule", onClick = on::saveRule)
-            if (s.index != null) Row { if (s.index > 0) Plain("Move up", Modifier.weight(1f), on::raiseRule); Plain("Delete rule", Modifier.weight(1f), on::deleteRule) }
-        }
+        is Sheet.Suggest -> { H("Send ${s.word}s to ${look(s.dest).name}?".replace("ss to", "s to")); P("Matches any file named “${s.word}”."); Main("Make it a rule", onClick = on::acceptSuggestion); Plain("Not now", onClick = on::closeSheet) }
         is Sheet.File -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Thumb(s.item, Modifier.size(84.dp, 102.dp), em = 17.dp); Column(Modifier.weight(1f)) { T(s.item.name, size = 20.sp, weight = 700, lines = 3, tight = true); T(s.sub, Modifier.padding(top = 6.dp), 15.sp) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Thumb(s.item, Modifier.semantics { contentDescription = "Look inside" }.tap { on.peek(s.item) }.size(84.dp, 102.dp), em = 17.dp); Column(Modifier.weight(1f)) { T(shownName(s.item), size = 20.sp, weight = 700, lines = 3, tight = true); T(s.sub, Modifier.padding(top = 6.dp), 15.sp) } }
             Row(Modifier.padding(top = 22.dp, bottom = 6.dp).fillMaxWidth()) { for ((ic, n, f) in listOf(Triple(Ic.OPEN, "Open", on::view), Triple(Ic.SHARE, "Share", on::share), Triple(Ic.MOVE, "Move", on::move), Triple(Ic.PEN, "Rename", on::rename))) Column(Modifier.weight(1f).tap { f() }, Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) { Box(Modifier.size(58.dp).background(soft, CircleShape), Alignment.Center) { Icon(ic, 24.dp) }; T(n, size = 15.sp, weight = 600) } }
             Plain("Move to Trash", onClick = on::trashFile)
         }
-        is Sheet.Folders -> { H(s.title); Grid(ui.folders, on::chooseFolder, on::newFolder) }
+        is Sheet.Like -> {
+            H("What do these files share?"); P("The rule will move new files like them.")
+            if (s.endings.isNotEmpty()) Choice("Every ${s.endings} file", "Matches how the name ends") { on.likeThese(By.EXT) }
+            if (s.word != null) Choice("Names with “${s.word}”", "Matches a word they all have") { on.likeThese(By.NAME) }
+            Choice("Just ${if (s.files == 1) "this file" else "these ${s.files} files"}", "Moves once, with no rule") { on.likeThese(By.FILES) }
+        }
+        is Sheet.MergeInto -> {
+            H("Which folder stays?"); P("The rest move into it. Emptied folders are removed.")
+            val all = s.folders.map { Triple(it.look, "${it.place}, ${files(it.all)}", "/" + it.path) } + if (s.folders.none { "/" + it.path == s.into }) listOf(Triple(look(s.into), "Picked by you", s.into)) else emptyList()
+            for ((l, sub, id) in all) { val o = id == s.into; Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.mergeInto(id) }, 11.dp) { Folder(l.color, 5.dp, l.papers); Words(l.name, sub); Box(Modifier.size(26.dp).border(if (o) 8.dp else 2.dp, if (o) Blue else c.mute, CircleShape)) } }
+            Row(Modifier.height(60.dp).tap { on.mergeInto(null) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Ic.PLUS); T("Another folder", weight = 600) }
+            Gap(6.dp); Main(if (s.files == 0) "Merge" else "Merge ${files(s.files)}", onClick = on::mergeNow); Plain("Cancel", onClick = on::closeSheet)
+        }
         is Sheet.Genre -> { H(s.artist ?: "No artist name"); Grid(Genres.all.map(look), on::setGenre, null) }
         is Sheet.Name -> {
             H(s.title); T("Name", Modifier.padding(top = 16.dp, bottom = 8.dp), 15.sp, 500)
@@ -161,10 +166,13 @@ private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Lo
 }
 
 @Composable
-private fun Grid(all: List<Look>, pick: (String) -> Unit, new: (() -> Unit)?) = Column(Modifier.padding(top = 24.dp, bottom = 8.dp), Arrangement.spacedBy(22.dp)) {
+private fun Choice(title: String, sub: String, go: () -> Unit) = Row3(Modifier.tap(onClick = go), 14.dp) { Words(title, sub); Icon(Ic.NEXT, 18.dp, c.mute) }
+
+@Composable
+internal fun Grid(all: List<Look>, pick: (String) -> Unit, new: (() -> Unit)?) = Column(Modifier.padding(top = 24.dp, bottom = 8.dp), Arrangement.spacedBy(22.dp)) {
     val cells: List<Look?> = all + if (new != null) listOf(null) else emptyList()
     for (row in cells.chunked(3)) Row {
-        for (l in row) Column(Modifier.weight(1f).tap { if (l != null) pick(l.name) else new?.invoke() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        for (l in row) Column(Modifier.weight(1f).tap { if (l != null) pick(l.id) else new?.invoke() }, horizontalAlignment = Alignment.CenterHorizontally) {
             if (l != null) Folder(l.color, 7.8.dp, l.papers) else { val m = c.mute; Box(Modifier.padding(top = 4.5.dp).size(78.dp, 61.dp).drawBehind { drawRoundRect(m, cornerRadius = CornerRadius(12.dp.toPx()), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))) }, Alignment.Center) { Icon(Ic.PLUS, 24.dp) } }
             T(l?.name ?: "New folder", Modifier.padding(top = 8.dp), 15.sp, 600)
         }

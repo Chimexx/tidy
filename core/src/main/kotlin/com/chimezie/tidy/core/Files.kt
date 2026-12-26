@@ -25,6 +25,7 @@ data class FileItem(val path: String, val size: Long, val modified: Long) {
     val name: String get() = path.substringAfterLast('/')
     val folder: String get() = path.substringBeforeLast('/', "")
     val kind: Kind get() = Kind.of(name)
+    val ext: String get() = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
 
     companion object {
         fun of(file: File) = FileItem(file.path, file.length(), file.lastModified())
@@ -54,9 +55,12 @@ object Sizes {
     private fun trim(v: Double) = String.format(Locale.ROOT, "%.1f", v).removeSuffix(".0")
 }
 
+/** WhatsApp opens photos and videos from its own folders, so a file taken out of them stops opening in the chat. */
+fun isWhatsApp(path: String): Boolean = "/com.whatsapp" in path || "/WhatsApp/Media/" in path || "/WhatsApp Business/Media/" in path
+
 /** What to call a folder: the names people know rather than the ones on disk. */
 fun placeName(folder: String): String = when (val n = folder.trimEnd('/').substringAfterLast('/')) {
     "Download" -> "Downloads"
     "0", "" -> "Phone storage"
-    else -> if (n.startsWith("WhatsApp ") || "/com.whatsapp/" in folder) "WhatsApp" else n
+    else -> if (n.startsWith("WhatsApp ") || isWhatsApp("$folder/")) "WhatsApp" else n
 }
