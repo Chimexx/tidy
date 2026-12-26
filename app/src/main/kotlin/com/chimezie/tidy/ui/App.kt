@@ -85,7 +85,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
     val context = LocalContext.current
     var accent = Accent.of(ui.accent)
     var shade = if (dark) accent.night else accent.light; var tint = accent.tint
-    if (accent == Accent.WALLPAPER && Build.VERSION.SDK_INT >= 31) {
+    parseHex(ui.accent)?.let { own -> shade = readable(own, dark); tint = own }
+    if (parseHex(ui.accent) == null && accent == Accent.WALLPAPER && Build.VERSION.SDK_INT >= 31) {
         shade = Color(context.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600))
         tint = Color(context.getColor(android.R.color.system_accent1_400))
     }
@@ -97,6 +98,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
     LaunchedEffect(ui.screen, ui.sheet, browse.sheet) { menus.open = null }
     CompositionLocalProvider(
         Colors provides palette(dark, ui.darkGrey, shade, tint), LocalDensity provides Density(real.density * fit, real.fontScale * ui.textSize.scale),
+        Header provides HeaderArt.of(ui.header),
         Root provides ui.root, Zoom provides ui.textSize.scale, LocalMenu provides menus,
     ) {
         val browsing = ui.screen == Screen.BROWSE

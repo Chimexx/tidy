@@ -119,7 +119,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private fun basics() = set { u ->
         val s = e.store
         u.copy(
-            root = e.root.path, theme = s.theme, accent = s.accent, darkGrey = s.darkGrey, textSize = s.textSize, showHidden = s.hidden, reopen = s.reopen, onClash = s.onClash, access = e.access, setup = s.setUp, rules = s.rules, whenAuto = s.whenAuto, switches = s.switches, tidyAll = Switch.TIDY in s.switches, folders = e.dests.map { it.look }, chats = chats(),
+            root = e.root.path, theme = s.theme, accent = s.accent, header = s.header, darkGrey = s.darkGrey, textSize = s.textSize, showHidden = s.hidden, reopen = s.reopen, onClash = s.onClash, access = e.access, setup = s.setUp, rules = s.rules, whenAuto = s.whenAuto, switches = s.switches, tidyAll = Switch.TIDY in s.switches, folders = e.dests.map { it.look }, chats = chats(),
             sources = e.sources.map { d -> val old = u.sources.firstOrNull { it.id == d.id }; SourceUi(d.id, d.look, old?.count ?: 0, old?.sub ?: "Looking…", d.id in s.picked, d.id in s.auto, if (d.id.startsWith("x:")) trail(d.dirs[0].substringBeforeLast('/', "")) else "") },
             sessions = e.history.all(), now = now(), genres = u.genres.ifEmpty { genreLooks.map { grp(it.name, emptyList()) } },
         )
@@ -1002,6 +1002,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun theme(t: Theme) { e.store.theme = t; basics() }
     override fun accent(name: String) { e.store.accent = name; basics() }
+    override fun header(name: String) { e.store.header = name; basics() }
     override fun darkGrey(on: Boolean) { e.store.darkGrey = on; basics() }
     override fun textSize(s: TextSize) { e.store.textSize = s; basics() }
     override fun showHiddenByDefault() { e.store.hidden = !e.store.hidden; basics() }

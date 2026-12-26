@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -156,7 +157,7 @@ fun Page(
             body()
         }
         if (bar != null) TopGlass(b, bar, back, right)
-        if (action != null) BottomGlass(b) { if (second == null) Main(action, enabled = enabled, onClick = onAction) else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Soft(second.first, Modifier.weight(1f), 58.dp, second.second); Main(action, Modifier.weight(1.8f), enabled, onAction) } }
+        if (action != null) BottomGlass(b) { if (second == null) Floating(action, enabled, onAction) else Row(Modifier.glass(b, 36.dp).padding(8.dp), Arrangement.spacedBy(8.dp)) { Soft(second.first, Modifier.weight(1f), 58.dp, second.second); Main(action, Modifier.weight(1.8f), enabled, onAction) } }
     }
 }
 
@@ -186,7 +187,18 @@ fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifie
 
 @Composable
 fun BoxScope.BottomGlass(b: Backdrop, content: @Composable BoxScope.() -> Unit) =
-    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp, 0.dp, 12.dp, 14.dp).fillMaxWidth().glass(b, 32.dp).padding(10.dp), content = content)
+    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 18.dp).fillMaxWidth(), Alignment.Center, content = content)
+
+/** The one thing to do on a page: a pill that floats by itself, no wider than it needs to be. */
+@Composable
+fun Floating(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val glow = c.accent.copy(alpha = if (c.dark) .28f else .4f)
+    Box(
+        Modifier.heightIn(min = 54.dp).widthIn(min = 196.dp).tap(enabled, onClick = onClick).alpha(if (enabled) 1f else .55f)
+            .softShadow(27.dp, glow, 22.dp, 8.dp).background(c.bg, CircleShape).background(c.accent, CircleShape).padding(horizontal = 30.dp),
+        Alignment.Center,
+    ) { T(text, size = 16.sp, weight = 600, color = c.onAccent) }
+}
 
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =

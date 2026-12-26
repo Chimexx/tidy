@@ -99,8 +99,10 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
     val busy = ui.moving != null || toast != null
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
-            TabStrip(ui, on)
-            ui.pane?.let { PaneHead(it, ui, on, app) }
+            Column(Modifier.fillMaxWidth().headerArt()) {
+                TabStrip(ui, on)
+                ui.pane?.let { PaneHead(it, ui, on, app) }
+            }
             Row(Modifier.weight(1f)) {
                 val under = if (ui.clip != null) 176.dp else if (ui.moving != null) 116.dp else 8.dp
                 val bar: @Composable () -> Unit = { Box(Modifier.navigationBarsPadding().padding(horizontal = 6.dp)) { SideRail(ui, on, app, under) } }

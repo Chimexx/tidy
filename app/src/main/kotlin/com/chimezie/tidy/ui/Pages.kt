@@ -3,6 +3,10 @@ package com.chimezie.tidy.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -65,13 +69,21 @@ import com.chimezie.tidy.core.browse.OnClash
 
 /** A top page: it scrolls under the floating bar at the bottom. */
 @Composable
-internal fun Top(body: LazyListScope.() -> Unit) =
-    LazyColumn(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding(), contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp), content = body)
+internal fun Top(body: LazyListScope.() -> Unit) = Box(Modifier.fillMaxSize().background(c.bg)) {
+    val list = rememberLazyListState()
+    val moved by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
+    LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), list, contentPadding = PaddingValues(bottom = 40.dp), content = body)
+    // The title's pattern reaches under the status bar; once scrolled, the clock gets a plain strip to sit on.
+    if (moved) Spacer(Modifier.fillMaxWidth().background(c.bg).statusBarsPadding())
+}
 
 @Composable
-internal fun TopTitle(title: String, sub: String? = null, right: @Composable RowScope.() -> Unit = {}) = Column {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) { T(title, Modifier.weight(1f), 19.sp, 600); right() }
-    if (sub != null) T(sub, Modifier.padding(start = 22.dp, end = 22.dp), 14.sp, color = c.mute, lines = 2)
+internal fun TopTitle(title: String, sub: String? = null, right: @Composable RowScope.() -> Unit = {}) {
+    val roomy = Header.current != HeaderArt.NONE
+    Column(Modifier.fillMaxWidth().headerArt().statusBarsPadding().padding(top = 4.dp, bottom = if (roomy) 14.dp else 0.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = if (roomy) 72.dp else 48.dp).padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) { T(title, Modifier.weight(1f), if (roomy) 26.sp else 19.sp, if (roomy) 700 else 600); right() }
+        if (sub != null) T(sub, Modifier.padding(start = 22.dp, end = 22.dp), 14.sp, color = if (roomy) c.ink else c.mute, lines = 2)
+    }
 }
 
 @Composable internal fun Section(text: String, top: Dp = 24.dp) = T(text, Modifier.padding(start = 22.dp, end = 22.dp, top = top, bottom = 4.dp), 19.sp, 600)
@@ -129,9 +141,15 @@ fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
     }
     if (home.recent.isNotEmpty()) {
         item("new") {
-            Section(if (home.fresh == 0) "Recent files" else Labels.count(home.fresh, "new file"), 18.dp)
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Section("Recent files", 18.dp)
+            LazyRow(Modifier.padding(top = 6.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(home.recent, key = { it.path }) { Recent(it, browse.now, files) }
+                item("more") {
+                    Column(Modifier.width(72.dp).semantics { contentDescription = "All recent files" }.tap { open(Category.RECENT.path) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.height(80.dp), Alignment.Center) { Box(Modifier.size(52.dp).background(c.fill, CircleShape), Alignment.Center) { Icon(Ic.MORE, 26.dp, weight = 3.4f) } }
+                        T("More", Modifier.padding(top = 7.dp), 12.5.sp, 500)
+                    }
+                }
             }
         }
     }
@@ -184,8 +202,8 @@ private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width
         if (picture != null) androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         else EntryArt(e, 48.dp)
     }
-    T(dayText(e.modified, now), Modifier.padding(top = 7.dp), 12.5.sp, 500)
-    T(e.name, size = 12.sp, color = c.mute)
+    T(ago(e.modified, now), Modifier.padding(top = 7.dp), 12.sp, 600, grow = false)
+    T(middle(e.name), size = 12.sp, color = c.mute, grow = false)
 }
 
 @Composable
@@ -293,7 +311,7 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
             FolderArt(c.tint, 8.4.dp)
             Column {
                 T("Holiday photos", size = 17.sp); T("214 items", size = 14.sp, color = c.mute)
-                Box(Modifier.padding(top = 8.dp).background(c.accent, CircleShape).padding(14.dp, 6.dp)) { T(accent.label, size = 13.sp, weight = 600, color = c.onAccent) }
+                Box(Modifier.padding(top = 8.dp).background(c.accent, CircleShape).padding(14.dp, 6.dp)) { T(if (ui.accent.startsWith("#")) "Your colour" else accent.label, size = 13.sp, weight = 600, color = c.onAccent) }
             }
         }
         T("Colour", Modifier.padding(start = 22.dp, top = 26.dp, bottom = 8.dp), 19.sp, 600)
@@ -301,13 +319,30 @@ fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
     items(Accent.entries.filter { it != Accent.WALLPAPER || android.os.Build.VERSION.SDK_INT >= 31 }.chunked(4), { it.first().name }) { row ->
         Row(Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
             for (a in row) {
-                val o = a == accent
+                val o = a == accent && !ui.accent.startsWith("#")
                 Column(Modifier.weight(1f).heightIn(min = 82.dp).semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.accent(a.label) }.background(c.fill, RoundedCornerShape(18.dp)).border(2.dp, if (o) c.accent else Color.Transparent, RoundedCornerShape(18.dp)), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                     FolderArt(a.tint, 3.8.dp)
                     T(a.label, size = 13.sp, align = TextAlign.Center)
                 }
             }
             repeat(4 - row.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+    item("own") {
+        T("Your own colour", Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp), 19.sp, 600)
+        ColorPicker(ui.accent, on::accent)
+        T("Header pattern", Modifier.padding(start = 22.dp, top = 24.dp, bottom = 10.dp), 19.sp, 600)
+    }
+    items(HeaderArt.entries.chunked(3), { "art" + it.first().name }) { row ->
+        Row(Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
+            for (h in row) {
+                val o = h == HeaderArt.of(ui.header)
+                Box(Modifier.weight(1f).height(72.dp).semantics { contentDescription = "${h.label} header"; stateDescription = if (o) "Selected" else "Not selected" }.tap { on.header(h.name) }
+                    .border(2.5.dp, if (o) c.ink else Color.Transparent, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp)).background(c.fill).drawBehind { with(h) { paint() } }, Alignment.BottomStart) {
+                    Box(Modifier.padding(6.dp).background(c.bg.copy(alpha = .85f), CircleShape).padding(horizontal = 9.dp, vertical = 2.dp)) { T(h.label, size = 11.5.sp, weight = 600, grow = false) }
+                }
+            }
+            repeat(3 - row.size) { Box(Modifier.weight(1f)) }
         }
     }
     item("more") {
@@ -324,8 +359,8 @@ val OnClash.label get() = when (this) { OnClash.KEEP_BOTH -> "Keep both"; OnClas
 
 /** A page reached from a gear or a row: a way back, its name, and plain rows. */
 @Composable
-private fun Plain(title: String, back: () -> Unit, body: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Plain(title: String, back: () -> Unit, body: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize().background(c.bg)) {
+    Row(Modifier.fillMaxWidth().headerArt().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).semantics { contentDescription = "Back" }.tap(onClick = back), Alignment.Center) { Icon(Ic.BACK, 22.dp) }
         T(title, Modifier.weight(1f).padding(start = 4.dp), 19.sp, 600)
     }
@@ -381,3 +416,17 @@ fun SettingsPage(ui: Ui, on: Do) = Plain("Settings", on::back) {
 internal fun Shortcuts(on: Do, here: Screen, title: String) = ButtonGroup(
     listOf(Action(Ic.HOME, "Home") { on.go(Screen.HOME) }, Action(Ic.FOLDER, "Files") { on.go(Screen.BROWSE) }), { MenuList(title, places(on, here)) },
 )
+
+/** How long ago, for something recent. */
+internal fun ago(then: Long, now: Long): String {
+    val minutes = (now - then) / 60_000
+    return when {
+        minutes < 1 -> "Just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> (minutes / 60).let { if (it == 1L) "1 hour ago" else "$it hours ago" }
+        else -> dayText(then, now)
+    }
+}
+
+/** Cut from the middle, so both the start of a name and its ending stay readable. */
+internal fun middle(name: String) = if (name.length <= 13) name else name.take(4) + "…" + name.takeLast(7)

@@ -178,7 +178,7 @@ class BrowseModel(
             val all = everything()
             val day = now() - 86_400_000L
             val trash = e.trash.list().sumOf { weigh(it.file) }
-            set { u -> u.copy(home = Home(all.sortedByDescending { it.modified }.take(12), all.count { it.modified > day }, favourites, volumes, trash), now = now()) }
+            set { u -> u.copy(home = Home(all.sortedByDescending { it.modified }.take(10), all.count { it.modified > day }, favourites, volumes, trash), now = now()) }
         }
     }
 
@@ -559,7 +559,9 @@ class BrowseModel(
 /** The tiles on Home that list every file of a sort, wherever it is. */
 enum class Category(val label: String, val kinds: Set<Kind>) {
     IMAGES("Images", setOf(Kind.IMAGE)), VIDEOS("Videos", setOf(Kind.VIDEO)), AUDIO("Audio", setOf(Kind.MUSIC)),
-    DOCUMENTS("Documents", setOf(Kind.PDF, Kind.DOC)), APPS("Apps", setOf(Kind.APP));
+    DOCUMENTS("Documents", setOf(Kind.PDF, Kind.DOC)), APPS("Apps", setOf(Kind.APP)),
+    /** Every file, newest first. */
+    RECENT("Recent files", Kind.entries.toSet());
 
     val path: String get() = BrowseModel.KIND + name
 

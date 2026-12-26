@@ -228,7 +228,7 @@ fun FilesPage(ui: Ui, on: Do) {
     TreePage(ui, on, "Pick files", "Find a file or folder", 300, { it.all > 0 }, on::search,
         last = { q -> if (q.isNotEmpty()) { if (hits.isNotEmpty()) item("files") { T("Files", Modifier.padding(20.dp, 22.dp, 20.dp, 4.dp), 19.sp, 600) }; items(hits, { "h/" + it.path }) { f -> file(f, Modifier.padding(horizontal = 20.dp)) } } },
         end = { s -> val k = ticked(s); if (k in 1 until s.all) Sub("$k ticked"); Check(k > 0 && k >= s.all, "Pick everything in ${s.look.name}") { on.tickFolder(s.path, k < s.all) } }, leaf = { f, m -> file(f, m) },
-        bottom = { b -> BottomGlass(b) { Main(if (n == 0) "Tick some files" else "Use ${files(n)}", enabled = n > 0, onClick = on::useFiles) } })
+        bottom = { b -> BottomGlass(b) { Floating(if (n == 0) "Tick some files" else "Use ${files(n)}", enabled = n > 0, onClick = on::useFiles) } })
 }
 
 /** Every ending on the phone. Pick one or a few, then see where those files are. */

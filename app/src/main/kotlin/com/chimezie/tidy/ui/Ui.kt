@@ -100,7 +100,7 @@ data class Ui(
     val whenAuto: When = When.ARRIVE, val switches: Set<Switch> = emptySet(),
     val trash: List<Trashed> = emptyList(),
     val setup: Boolean = false, val root: String = "",
-    val accent: String = "Ocean", val darkGrey: Boolean = false, val textSize: TextSize = TextSize.STANDARD,
+    val accent: String = "Ocean", val header: String = "NONE", val darkGrey: Boolean = false, val textSize: TextSize = TextSize.STANDARD,
     val untidy: Int? = null, val showHidden: Boolean = false, val reopen: Boolean = false, val onClash: OnClash = OnClash.KEEP_BOTH,
     val now: Long = 0L,
 )
@@ -203,6 +203,7 @@ interface Do {
     fun confirm() {}
     fun theme(t: Theme) {}
     fun accent(name: String) {}
+    fun header(name: String) {}
     fun darkGrey(on: Boolean) {}
     fun textSize(s: TextSize) {}
     fun showHiddenByDefault() {}

@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.chimezie.tidy.browse.BrowseModel
 import com.chimezie.tidy.browse.Category
 import com.chimezie.tidy.browse.Naming
+import com.chimezie.tidy.browse.Category
 import com.chimezie.tidy.browse.Sheet
 import com.chimezie.tidy.browse.Transfers
 import com.chimezie.tidy.browse.Volume
@@ -127,6 +128,11 @@ class BrowseFlowTest {
         m.rail(ui.rail.toggle(RailItem.COPY).copy(right = true))
         val again = BrowseModel(e, Transfers(e.transfer, run = { it.run() }), { listOf(Volume("Phone", root.path, 0, 0, false)) }, Dispatchers.Unconfined)
         assertTrue(RailItem.COPY in again.ui.value.rail.off); assertTrue(again.ui.value.rail.right)
+    }
+
+    @Test fun listsEveryRecentFile() {
+        start(); m.openHere(Category.RECENT.path); until("recent") { ui.pane?.rows?.size == 3 }
+        assertEquals(setOf("a.pdf", "b.jpg", "clip.mp4"), names().toSet())
     }
 
     @Test fun copiesAPathAndOpensATabFromIt() {
