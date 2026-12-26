@@ -513,8 +513,8 @@ val Kind.tone get() = when (this) { Kind.VIDEO -> Color(0xFF7A4DFF); Kind.IMAGE 
 fun SettingsPage(ui: Ui, on: Do) = Page("", on::back, "Settings", null) {
     @Composable fun section(t: String, body: @Composable () -> Unit) { T(t, Modifier.padding(4.dp, 26.dp, 4.dp, 10.dp), weight = 600); body() }
     @Composable fun rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-    @Composable fun nav(ic: Ic, name: String, value: String, go: () -> Unit) = Row(Modifier.fillMaxWidth().height(64.dp).tap(onClick = go), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(ic, 24.dp); T(name, Modifier.weight(1f), weight = 500); Sub(value); Icon(Ic.NEXT, 18.dp, c.mute) }
-    @Composable fun flip(ic: Ic, name: String, sub: String, s: Switch) = Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(ic, 24.dp); Words(name, sub, weight = 500); Toggle(s in ui.switches, name) { on.switch(s) } }
+    @Composable fun nav(ic: Ic, name: String, value: String, go: () -> Unit) = Row(Modifier.fillMaxWidth().tap(onClick = go).heightIn(min = 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(ic, 24.dp); T(name, Modifier.weight(1f), weight = 500); Sub(value); Icon(Ic.NEXT, 18.dp, c.mute) }
+    @Composable fun flip(ic: Ic, name: String, sub: String, s: Switch) = Row(Modifier.fillMaxWidth().tap(sink = 1f) { on.flip(s) }.heightIn(min = 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(ic, 24.dp); Words(name, sub, weight = 500); Toggle(s in ui.switches, name) { on.switch(s) } }
     item {
         T("Appearance", Modifier.padding(4.dp, 10.dp, 4.dp, 10.dp), weight = 600)
         Row(Modifier.fillMaxWidth().background(c.fill, RoundedCornerShape(26.dp)).padding(4.dp), Arrangement.spacedBy(4.dp)) { for ((t, n) in listOf(Theme.SYSTEM to "System", Theme.LIGHT to "Light", Theme.DARK to "Dark")) { val o = ui.theme == t; Box(Modifier.weight(1f).height(48.dp).semantics { if (o) stateDescription = "Selected" }.tap { on.theme(t) }.background(if (o) c.ink else Color.Transparent, RoundedCornerShape(22.dp)), Alignment.Center) { T(n, weight = 600, color = if (o) c.bg else c.ink) } } }
@@ -533,7 +533,7 @@ fun AutoPage(ui: Ui, on: Do) = Page("Settings", on::back, "Automatic sorting", "
         Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.auto(w) }) { Words(a, b); Box(Modifier.padding(end = 9.dp).size(26.dp).border(ring.dp, if (o) Blue else c.mute, CircleShape)) }
     }
     item { Head("Folders", 30.dp) }
-    items(ui.sources.filter { it.picked }, { it.id }) { s -> val live = s.auto && ui.whenAuto != When.OFF; Row3(pad = 11.dp) { Folder(s.look.color, 5.6.dp, s.look.papers); Words(s.look.name, if (live) "Sorted by itself" else "Waits for you"); Toggle(live, s.look.name) { on.autoSource(s.id) } } }
+    items(ui.sources.filter { it.picked }, { it.id }) { s -> val live = s.auto && ui.whenAuto != When.OFF; Row3(Modifier.tap(sink = 1f) { on.autoSource(s.id) }, 11.dp) { Folder(s.look.color, 5.6.dp, s.look.papers); Words(s.look.name, if (live) "Sorted by itself" else "Waits for you"); Toggle(live, s.look.name) { on.autoSource(s.id) } } }
 }
 
 @Composable

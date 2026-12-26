@@ -193,8 +193,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         if (learning?.isActive == true) return
         learning = background {
             val me = learning
-            val done = e.learn(candidates(all), { me?.isActive == false }) { left -> set { it.copy(genreNote = "Looking up ${files(left, "artist")}…") }; if (left % 5 == 0) songs(all) }
-            set { it.copy(genreNote = if (done) "" else "Offline. Some artists will wait.") }
+            val done = e.learn(candidates(all), { me?.isActive == false }, rounds = 30) { left -> set { it.copy(genreNote = "Looking up ${files(left, "artist")}…") }; if (left % 5 == 0) songs(all) }
+            set { it.copy(genreNote = when (done) { Engine.Learned.ALL -> ""; Engine.Learned.OFFLINE -> "Offline. Some artists will wait."; else -> "Some artists will be looked up later." }) }
             songs(all)
         }
     }

@@ -140,18 +140,26 @@ class Engine(
         return moved
     }
 
-    /** Looks up artists the app hasn't met. False when it had to stop early, offline or asked to slow down. */
-    fun learn(songs: List<FileItem>, stop: () -> Boolean, each: (Int) -> Unit = {}): Boolean {
-        if (Switch.ONLINE !in store.switches) return true
-        val new = songs.mapNotNull(media::tune).filter { t -> t.artist != null && t.genre?.let(Genres::map) == null && artists.shouldSearch(t.artist) }.groupBy { Artists.key(it.artist!!) }.values.toList()
-        for ((i, t) in new.withIndex()) {
-            if (stop()) return false
-            each(new.size - i)
-            val a = t[0].artist!!
-            val g = try { lookup.find(a, t.firstOrNull { it.title.isNotBlank() }?.title) } catch (_: IOException) { return false } catch (_: JSONException) { null }
-            artists.remember(a, g, if (g == null) Source.NOTHING else Source.ONLINE)
+    enum class Learned { ALL, OFFLINE, LATER }
+
+    /** Looks up artists the app hasn't met. When the services ask it to slow down, it waits and carries on, [rounds] times at most. */
+    fun learn(songs: List<FileItem>, stop: () -> Boolean, rounds: Int = 1, each: (Int) -> Unit = {}): Learned {
+        if (Switch.ONLINE !in store.switches) return Learned.ALL
+        var new = songs.mapNotNull(media::tune).filter { t -> t.artist != null && t.genre?.let(Genres::map) == null && artists.shouldSearch(t.artist) }.groupBy { Artists.key(it.artist!!) }.values.toList()
+        for (round in 1..rounds) {
+            val later = ArrayList<List<Tune>>()
+            for ((i, t) in new.withIndex()) {
+                if (stop()) return Learned.LATER
+                each(new.size - i + later.size)
+                val a = t[0].artist!!
+                val g = try { lookup.find(a, t.firstOrNull { it.title.isNotBlank() }?.title) } catch (_: GenreLookup.Busy) { later += t; continue } catch (_: IOException) { return Learned.OFFLINE } catch (_: JSONException) { null }
+                artists.remember(a, g, if (g == null) Source.NOTHING else Source.ONLINE)
+            }
+            if (later.isEmpty()) return Learned.ALL
+            new = later
+            if (round < rounds) { each(new.size); if (!lookup.rest(stop)) return Learned.LATER }
         }
-        return true
+        return Learned.LATER
     }
 
     fun housekeeping(now: Long = System.currentTimeMillis()) = lock.withLock {

@@ -89,7 +89,7 @@ for f in ["Documents/PDFs/Tenancy agreement.pdf", "Documents/PDFs/Lease (2).pdf"
 note(sh(f"cat '{SD}/Documents/PDFs/Lease.pdf'") == "old lease", "the file already there is untouched")
 note("2026-01-05" in sh(f"ls -l '{SD}/Documents/PDFs/Tenancy agreement.pdf'"), "dates are kept")
 tap("Undo"); until(lambda: has("Download/Tenancy agreement.pdf") and has("Download/holiday.png") and not has("Documents/PDFs/Lease (2).pdf"), "Undo puts them back")
-see("\\d+ files? to sort", 40)
+time.sleep(2); tap("Back"); see("\\d+ files? to sort", 40)
 
 print("\nDuplicates"); tap("1 duplicate", scroll=4); time.sleep(1); shot("duplicates"); tap("Accept all"); time.sleep(1); shot("confirm"); tap("Remove.*")
 until(lambda: has("Movies/Videos/tour.mp4") and not has("Download/tour (1).mp4"), "keeps the sorted copy and removes the other"); time.sleep(1); shot("removed")
@@ -98,23 +98,25 @@ tap("Undo"); until(lambda: has("Download/tour (1).mp4"), "Undo brings the copy b
 print("\nSongs by genre, looked up online")
 for a in ARTISTS: put(f"Music/{a} - Song.mp3")
 sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort", 40); tap("Songs by genre", scroll=3)
-for i in range(60):
+for i in range(90):
     ns = [s for s, *_ in nodes()]
-    if any("Matched by artist" in s for s in ns): break
+    if not any(s.startswith("Looking up") for s in ns): break
     time.sleep(3)
 shot("genres"); tap("Sort \\d+ songs?", 60); see(".*sorted", 60); shot("songs-done")
 got = {}
 for line in sh(f"find {SD}/Music -name '*Song.mp3'").split("\n"):
     if line: got.setdefault(line.split("/")[-2], []).append(line.split("/")[-1].replace(" - Song.mp3", "").strip())
+if "Offline" in str(ns): print("      reported offline")
 for g, a in sorted(got.items()): print(f"      {g}: {', '.join(sorted(a))}")
 note(sum(len(a) for g, a in got.items() if g != "Music") >= 15, f"finds a genre for most artists ({sum(len(a) for g, a in got.items() if g != 'Music')} of {len(ARTISTS)})")
 
 print("\nAutomatic sorting"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort", 40)
-tap("Settings"); shot("settings"); tap("Automatic sorting"); time.sleep(1); shot("auto"); tap("Downloads"); time.sleep(1); tap("As files arrive"); time.sleep(1); shot("auto-on")
+tap("Settings"); shot("settings"); tap("Automatic sorting"); time.sleep(1); shot("auto"); tap("Downloads"); time.sleep(1); see("Sorted by itself"); shot("auto-on")
 sh("input keyevent HOME"); put("Download/Arrived later.pdf", old=False)
-until(lambda: has("Documents/PDFs/Arrived later.pdf"), "a new download is filed by itself, with the app closed", 420)
+until(lambda: has("Documents/PDFs/Arrived later.pdf"), "a new download is filed by itself, with the app in the background", 420)
+print(sh(f"dumpsys jobscheduler {APP} | grep -iE 'trigger|required|satisfied|ready|delay' | head -30") if failed and "filed by itself" in failed[-1] else "")
 
-print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); shot("dark-1"); sh("input keyevent BACK"); time.sleep(1); shot("dark-2"); sh("input keyevent BACK"); time.sleep(2); shot("dark-home"); tap("History"); time.sleep(1); shot("dark-history"); tap("Rules"); time.sleep(1); shot("dark-rules"); tap("Unsorted"); time.sleep(1); shot("dark-unsorted")
+print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); shot("dark-1"); sh("input keyevent BACK"); time.sleep(1); shot("dark-settings"); sh("input keyevent BACK"); time.sleep(2); shot("dark-home"); tap("History"); time.sleep(1); shot("dark-history"); tap("Rules"); time.sleep(1); shot("dark-rules"); tap("Unsorted"); time.sleep(1); shot("dark-unsorted")
 
 crash = sh("logcat -d -b crash"); note(APP not in crash, "never crashed")
 if APP in crash: print(crash[-6000:])

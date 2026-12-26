@@ -13,8 +13,23 @@ class GenreLookup(private val get: (String) -> String = ::http, private val paus
     private var appleAt: Long? = null
     private var brainzAt: Long? = null
 
-    /** The genre, or null when neither knows the artist. Throws when offline or told to slow down, so it is tried again later. */
-    fun find(artist: String, title: String?): String? = apple(artist, title) ?: brainz(artist)
+    /** Apple allows about 20 questions a minute. After it says stop, only MusicBrainz is asked until this time. */
+    private var appleRests = Long.MIN_VALUE
+
+    /** The genre, or null when neither knows the artist. Throws [Busy] when one couldn't be asked just now, and another IOException when offline. */
+    fun find(artist: String, title: String?): String? {
+        var busy = clock() < appleRests
+        if (!busy) try { apple(artist, title)?.let { return it } } catch (_: Busy) { busy = true; appleRests = clock() + REST }
+        try { brainz(artist)?.let { return it } } catch (_: Busy) { busy = true }
+        if (busy) throw Busy()
+        return null
+    }
+
+    /** Waits until Apple can be asked again. False if told to stop first. */
+    fun rest(stop: () -> Boolean): Boolean {
+        for (i in 0 until REST / 1000) { if (stop()) return false; if (clock() >= appleRests) return true; pause(1_000) }
+        return !stop()
+    }
 
     private fun wait(last: Long?, gap: Long) { if (last != null) (gap - (clock() - last)).let { if (it > 0) pause(it) } }
 
@@ -48,8 +63,10 @@ class GenreLookup(private val get: (String) -> String = ::http, private val paus
     }
 
     class Refused(code: Int) : IOException("HTTP $code")
+    class Busy : IOException("busy")
 
     companion object {
+        private const val REST = 60_000L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
         fun http(url: String): String {
@@ -59,7 +76,7 @@ class GenreLookup(private val get: (String) -> String = ::http, private val paus
                 c.setRequestProperty("User-Agent", "Tidy/1.0 (Android file sorter)")
                 val code = c.responseCode
                 // Being told to slow down means try later. Anything else means this service can't help.
-                if (code == 403 || code == 429 || code == 503) throw IOException("busy")
+                if (code == 403 || code == 429 || code == 503) throw Busy()
                 if (code != 200) throw Refused(code)
                 return c.inputStream.bufferedReader().use { it.readText() }
             } finally { c.disconnect() }

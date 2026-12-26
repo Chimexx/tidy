@@ -140,6 +140,18 @@ class FlowTest {
         assertTrue(e.artists.shouldSearch("Ada"))
     }
 
+    @Test fun whenAppleIsBusyItAsksMusicBrainzThenComesBack() {
+        var at = 0L; var apple = 0
+        val l = GenreLookup({ u ->
+            if ("itunes" in u) { apple++; if (at < 60_000) throw GenreLookup.Busy(); """{"results":[{"artistName":"Tobi North","primaryGenreName":"Hip-Hop/Rap"}]}""" }
+            else if ("Ada" in u) """{"artists":[{"score":100,"name":"Ada","tags":[{"name":"gospel","count":3}]}]}""" else """{"artists":[]}"""
+        }, { at += it }, { at })
+        val app = ApplicationProvider.getApplicationContext<Application>(); val e2 = Engine(app, root, { true }, l)
+        val songs = listOf("Ada - Joy.mp3", "Tobi North - Hey.mp3").map { FileItem(put("Download/$it").path, 1, 1) }
+        assertEquals(Engine.Learned.ALL, e2.learn(songs, { false }, rounds = 3))
+        assertEquals("Gospel", e2.artists.genre("Ada")); assertEquals("Hip-hop", e2.artists.genre("Tobi North")); assertEquals("left alone while resting", 2, apple)
+    }
+
     @Test fun nothingGoesOnlineWhenSwitchedOff() {
         e.store.switches -= Switch.ONLINE; put("Download/Ada - Joy.mp3"); start(); Thread.sleep(200); assertTrue(asked.isEmpty())
     }
