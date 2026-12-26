@@ -21,6 +21,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.FileProvider
+import android.widget.Toast
+import com.chimezie.tidy.core.browse.Mime
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,12 +126,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun open(vararg tries: Intent) { for (i in tries) try { startActivity(i); return } catch (_: ActivityNotFoundException) { continue } }
+    private fun open(vararg tries: Intent) {
+        for (i in tries) try { startActivity(i); return } catch (_: ActivityNotFoundException) { continue } catch (_: SecurityException) { continue }
+        Toast.makeText(this, "No app on this phone can open that", Toast.LENGTH_SHORT).show()
+    }
 
     private fun send(path: String, make: (Uri, String) -> Intent) {
         val f = File(path)
-        val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.files", f) }.getOrNull() ?: return
-        val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
-        open(make(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), make(uri, "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.files", f) }.getOrNull() ?: return run { Toast.makeText(this, "Android won’t let that file be shared", Toast.LENGTH_SHORT).show() }
+        val type = Mime.of(f.extension) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+        // An app file only makes sense to the installer, so it isn't offered to anything else.
+        val anything = if (type == "application/vnd.android.package-archive") emptyList() else listOf(make(uri, "*/*"))
+        open(*(listOf(make(uri, type)) + anything).map { it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }.toTypedArray())
     }
 }

@@ -143,7 +143,7 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
     val strip = rememberLazyListState()
     LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(Modifier.weight(1f, fill = false), strip, PaddingValues(start = 10.dp, end = 4.dp), Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.weight(1f, fill = false), strip, PaddingValues(start = 10.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
                 val here = i == ui.at
                 val chip by animateColorAsState(if (here) c.accent else c.fill, label = "tab")
