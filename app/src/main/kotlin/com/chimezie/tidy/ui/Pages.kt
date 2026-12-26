@@ -202,7 +202,7 @@ private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width
         if (picture != null) androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         else EntryArt(e, 48.dp)
     }
-    T(ago(e.modified, now), Modifier.padding(top = 7.dp), 12.sp, 600, grow = false)
+    T(since(e.modified, now), Modifier.padding(top = 7.dp), 12.sp, 600, grow = false)
     T(middle(e.name), size = 12.sp, color = c.mute, grow = false)
 }
 
@@ -418,7 +418,7 @@ internal fun Shortcuts(on: Do, here: Screen, title: String) = ButtonGroup(
 )
 
 /** How long ago, for something recent. */
-internal fun ago(then: Long, now: Long): String {
+internal fun since(then: Long, now: Long): String {
     val minutes = (now - then) / 60_000
     return when {
         minutes < 1 -> "Just now"
