@@ -75,6 +75,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             Segments(listOf(SortBy.NAME to "Name", SortBy.DATE to "Date", SortBy.SIZE to "Size"), pane.sort, pick = on::sort)
             Box(Modifier.height(8.dp))
             Line(Ic.EYE, "Show hidden files", "Names that start with a dot", go = on::showHidden) { Toggle(ui.hidden, "Show hidden files", on::showHidden) }
+            Line(Ic.TEXT, "Clean names", "Hides website tags and dots", go = { on.cleanNames(!ui.clean) }) { Toggle(ui.clean, "Clean names") { on.cleanNames(!ui.clean) } }
             Line(Ic.DOWN_PLAIN, "Tabs at the bottom", "Within reach of your thumb", go = { on.tabsBottom(!ui.tabsBottom) }) { Toggle(ui.tabsBottom, "Tabs at the bottom") { on.tabsBottom(!ui.tabsBottom) } }
             if (pane.place != com.chimezie.tidy.browse.Place.KIND) Line(Ic.WAND, "Sort this folder", "Move files into place with your rules", go = { on.sheet(null); app.sortFolder(pane.path) })
         }

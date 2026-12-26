@@ -460,25 +460,6 @@ fun MemesPage(ui: Ui, on: Do) {
 // ---------- Finding and clearing
 
 @Composable
-fun SearchPage(ui: Ui, on: Do) {
-    val b = rememberBackdrop()
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), contentPadding = PaddingValues(20.dp, 144.dp, 20.dp, 40.dp)) {
-            items(ui.hits, { it.path }) { f -> Row3(Modifier.tap { on.openFile(f) }, 11.dp) { Thumb(f, Modifier.size(40.dp, 48.dp)); Words(f.name, "In ${where(f.folder)}, ${Sizes.text(f.size)}", weight = 500) } }
-            if (ui.hits.isEmpty() && ui.query.isNotBlank() && !ui.busy) item { T("No files match", Modifier.padding(top = 50.dp, bottom = 6.dp), 24.sp, 700); T("Try part of the name, or choose All.", color = c.mute) }
-        }
-        Column(Modifier.statusBarsPadding().padding(top = 12.dp)) {
-            Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
-                Field(ui.query, on::search, Modifier.weight(1f).padding(vertical = 17.dp), "Search files")
-                if (ui.query.isNotEmpty()) Box(Modifier.size(52.dp, 56.dp).semantics { contentDescription = "Clear" }.tap(sink = .9f) { on.search("") }, Alignment.Center) { Icon(Ic.CLOSE, 20.dp) }
-            }
-            Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(6.dp)) { for (k in listOf(null, Kind.PDF, Kind.IMAGE, Kind.VIDEO, Kind.MUSIC, Kind.DOC, Kind.APP)) Pill(k?.label ?: "All", ui.filter == k, pad = 14.dp) { on.filter(k) } }
-        }
-    }
-}
-
-@Composable
 fun DupesPage(ui: Ui, on: Do) {
     val all = ui.dupes.orEmpty(); val gone = all.flatMap { it.gone }
     val can = all.count { it.kept?.let { k -> Names.tidy(k.name) } != null }; val will = all.count { it.newName != null }

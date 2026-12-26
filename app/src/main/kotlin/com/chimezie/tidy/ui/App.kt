@@ -122,7 +122,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                         Screen.INBOX -> Inbox(here, on); Screen.RULES -> Rules(here, on, look); Screen.HISTORY -> HistoryPage(here, on)
                         Screen.PREVIEW -> Preview(here, on); Screen.SORTING -> Sorting(here, on, freeze); Screen.DONE -> Done(here, on); Screen.STOPPED -> Stopped(here, on)
                         Screen.GENRES -> GenresPage(here, on); Screen.ARTISTS -> ArtistsPage(here, on); Screen.MEMES -> MemesPage(here, on)
-                        Screen.SEARCH -> SearchPage(here, on); Screen.DUPES -> DupesPage(here, on); Screen.LARGE -> LargePage(here, on)
+                        Screen.SEARCH -> SearchPage(here, on, browse.clean); Screen.DUPES -> DupesPage(here, on); Screen.LARGE -> LargePage(here, on)
                         Screen.SETTINGS -> SettingsPage(here, browse, on, files); Screen.AUTO -> AutoPage(here, on); Screen.TRASH -> TrashPage(here, on); Screen.SESSION -> SessionPage(here, on)
                         Screen.EDIT -> EditPage(here, on); Screen.FOLDERS -> FoldersPage(here, on); Screen.FILES -> FilesPage(here, on); Screen.MERGE -> MergePage(here, on); Screen.WHATSAPP -> WhatsAppPage(here, on); Screen.TYPES -> TypesPage(here, on); Screen.FOUND -> FoundPage(here, on); Screen.EMPTY -> EmptyPage(here, on)
                     }

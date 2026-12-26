@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.text.BasicTextField
@@ -184,13 +185,14 @@ fun Page(
  * [modifier] sizes the whole field, all of which can be tapped. [hint] shows while it's empty and names it for screen readers.
  */
 @Composable
-fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", done: (() -> Unit)? = null) {
+fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", search: (() -> Unit)? = null, done: (() -> Unit)? = null) {
+    val keys = LocalSoftwareKeyboardController.current
     var v by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     LaunchedEffect(text.isEmpty()) { if (text.isEmpty()) v = TextFieldValue() }
     BasicTextField(
         v, { v = it; onChange(it.text) }, modifier.semantics { contentDescription = hint }, singleLine = true, cursorBrush = SolidColor(c.accent),
         textStyle = TextStyle(color = c.ink, fontFamily = Onest, fontWeight = FontWeight.Medium, fontSize = 17.sp),
-        keyboardOptions = KeyboardOptions(imeAction = if (done != null) ImeAction.Done else ImeAction.Search), keyboardActions = KeyboardActions(onDone = { done?.invoke() }),
+        keyboardOptions = KeyboardOptions(imeAction = if (done != null) ImeAction.Done else ImeAction.Search), keyboardActions = KeyboardActions(onDone = { done?.invoke() }, onSearch = if (search == null) null else ({ search(); keys?.hide() })),
         decorationBox = { inner -> Box(Modifier.fillMaxWidth(), Alignment.CenterStart) { if (v.text.isEmpty() && hint.isNotEmpty()) T(hint, size = 17.sp, weight = 500, color = c.mute); inner() } },
     )
 }

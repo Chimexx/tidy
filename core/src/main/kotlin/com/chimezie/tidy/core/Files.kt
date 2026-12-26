@@ -11,7 +11,7 @@ enum class Kind(val label: String) {
             put("pdf", PDF)
             "doc docx odt rtf txt md csv xls xlsx ods ppt pptx odp epub".split(" ").forEach { put(it, DOC) }
             "jpg jpeg png webp gif heic heif bmp tif tiff avif".split(" ").forEach { put(it, IMAGE) }
-            "mp4 mov mkv webm avi 3gp m4v".split(" ").forEach { put(it, VIDEO) }
+            "mp4 mov mkv webm avi 3gp m4v wmv flv".split(" ").forEach { put(it, VIDEO) }
             "mp3 m4a wav flac ogg opus aac wma amr".split(" ").forEach { put(it, MUSIC) }
             "apk apks xapk apkm".split(" ").forEach { put(it, APP) }
             "zip rar 7z tar gz".split(" ").forEach { put(it, ARCHIVE) }

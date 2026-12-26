@@ -54,6 +54,10 @@ class Store(context: Context) {
 
     var hidden: Boolean get() = p.getBoolean("hidden", false); set(v) = p.edit().putBoolean("hidden", v).apply()
     var reopen: Boolean get() = p.getBoolean("reopen", false); set(v) = p.edit().putBoolean("reopen", v).apply()
+    /** Lists show names without website tags and dots. */
+    var clean: Boolean get() = p.getBoolean("clean", true); set(v) = p.edit().putBoolean("clean", v).apply()
+    /** What was searched for lately, newest first. */
+    var searches: List<String> get() = lines("searches"); set(v) = put("searches", v.take(12).joinToString("\n"))
     var tabsBottom: Boolean get() = p.getBoolean("tabsbottom", false); set(v) = p.edit().putBoolean("tabsbottom", v).apply()
     var onClash: OnClash get() = OnClash.entries.firstOrNull { it.name == p.getString("clash", null) } ?: OnClash.KEEP_BOTH; set(v) = put("clash", v.name)
     var rail: String? get() = p.getString("rail", null); set(v) = p.edit().putString("rail", v).apply()

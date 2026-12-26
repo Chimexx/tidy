@@ -1,5 +1,7 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.core.Sort
+import com.chimezie.tidy.core.Narrow
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
@@ -326,6 +328,15 @@ class FlowTest {
         assertEquals(1, e.auto()); assertTrue(has("Documents/PDFs/Lease.pdf")); assertTrue(has("Documents/Other.pdf"))
         assertTrue(e.history.all().single().auto); assertEquals("1 new file moved", e.history.all().single().title)
         assertEquals("nothing left to do", 0, e.auto())
+    }
+
+    @Test fun searchLooksInsideAndRemembers() {
+        put("Download/plan.txt").writeText("Ring the plumber"); put("Download/plumber.jpg"); start(); m.go(Screen.SEARCH)
+        m.search("plumber"); until("by name") { !ui.finding && ui.hits.map { it.name } == listOf("plumber.jpg") }
+        m.narrow(Narrow(inside = true)); until("inside") { !ui.finding && ui.hits.size == 2 }
+        m.narrow(Narrow(sort = Sort.IMAGE)); until("narrowed") { !ui.finding && ui.hits.size == 1 }
+        m.keepSearch(); assertEquals(listOf("plumber"), ui.searches); m.searchFor("PLUMBER"); assertEquals(1, ui.searches.size)
+        m.forgetSearches(); assertTrue(ui.searches.isEmpty())
     }
 
     @Test fun searchMovesRenamesAndTrashes() {

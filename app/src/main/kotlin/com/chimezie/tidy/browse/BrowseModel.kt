@@ -79,7 +79,7 @@ class BrowseModel(
     private var kinds: Pair<Long, List<Entry>>? = null
 
     init {
-        set { it.copy(rail = Rail.read(e.store.rail), tabsBottom = e.store.tabsBottom) }
+        set { it.copy(rail = Rail.read(e.store.rail), tabsBottom = e.store.tabsBottom, clean = e.store.clean) }
         show()
         viewModelScope.launch { queue.moving.collect { m -> set { u -> u.copy(moving = m) } } }
         viewModelScope.launch { queue.done.collect(::finished) }
@@ -214,6 +214,11 @@ class BrowseModel(
     override fun tabsBottom(on: Boolean) {
         e.store.tabsBottom = on
         set { it.copy(tabsBottom = on, sheet = null) }
+    }
+
+    override fun cleanNames(on: Boolean) {
+        e.store.clean = on
+        set { it.copy(clean = on) }
     }
 
     override fun overview(on: Boolean) = set { it.copy(overview = on, selected = emptySet(), sheet = null) }

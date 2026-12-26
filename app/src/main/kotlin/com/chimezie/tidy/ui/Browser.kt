@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import com.chimezie.tidy.core.Shown
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -301,6 +302,7 @@ private fun PaneHead(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
 private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
     Column(Modifier.fillMaxSize()) {
         val rows = p.rows
+        val shown = remember(rows, ui.clean) { if (ui.clean) Shown.of(rows.orEmpty().filter { !it.folder }.map { it.name }) else emptyMap() }
         val bottom = PaddingValues(bottom = (if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp) + if (ui.tabsBottom) TabsHeight else 0.dp)
         when {
             rows == null -> Note("Looking…", "")
@@ -312,10 +314,10 @@ private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
                     GridCells.Fixed(if (large) 2 else 3), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, bottom.calculateBottomPadding()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) { items(rows, key = { it.path }) { Tile(it, large, mark(it, ui), on) } }
+                ) { items(rows, key = { it.path }) { Tile(it, shown[it.name], large, mark(it, ui), on) } }
             }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
-                items(rows, key = { it.path }) { EntryRow(it, p.view == ViewMode.DETAILS, mark(it, ui), ui.now, on) }
+                items(rows, key = { it.path }) { EntryRow(it, shown[it.name], p.view == ViewMode.DETAILS, mark(it, ui), ui.now, on) }
             }
         }
     }
@@ -363,14 +365,15 @@ private fun Tick(on: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EntryRow(e: Entry, details: Boolean, m: Mark, now: Long, on: BrowseDo) {
+private fun EntryRow(e: Entry, shown: String?, details: Boolean, m: Mark, now: Long, on: BrowseDo) {
     val line = c.line; val art: Dp = if (details) 27.dp else 40.dp
     Row(Modifier.fillMaxWidth().tint(m).pick(e, m, on).heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Box(Modifier.width(40.dp), Alignment.Center) { EntryArt(e, art) }
         Row(Modifier.weight(1f).drawBehind { drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).alpha(if (e.hidden) .62f else 1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T(e.name, size = if (details) 15.sp else 17.sp)
-                if (!details) T((if (m.arrived) "Just added, " else "") + sub(e, now), size = 14.sp, color = c.mute)
+            Column(Modifier.weight(1f).padding(vertical = if (details) 4.dp else 9.dp)) {
+                T(shown ?: e.name, size = if (details) 15.sp else 16.sp)
+                // A cleaned name has lost its ending, so that goes with the size.
+                if (!details) T((if (m.arrived) "Just added, " else "") + (if (shown != null) "${e.name.substringAfterLast('.').uppercase()}, " else "") + sub(e, now), size = 14.sp, color = c.mute)
             }
             if (details) T(if (e.folder) e.items?.toString() ?: "" else Sizes.text(e.size), size = 13.sp, color = c.mute, mono = true)
         }
@@ -379,14 +382,14 @@ private fun EntryRow(e: Entry, details: Boolean, m: Mark, now: Long, on: BrowseD
 }
 
 @Composable
-private fun Tile(e: Entry, large: Boolean, m: Mark, on: BrowseDo) {
+private fun Tile(e: Entry, shown: String?, large: Boolean, m: Mark, on: BrowseDo) {
     val picked = m.picked
     val s by animateFloatAsState(if (picked) .94f else 1f, spring(.6f, 600f), label = "tile")
     Box(Modifier.graphicsLayer { scaleX = s; scaleY = s }.tint(m, RoundedCornerShape(18.dp)).pick(e, m, on).padding(vertical = 8.dp)) {
         Column(Modifier.fillMaxWidth().alpha(if (e.hidden) .62f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
             val art = if (large) 140.dp else 80.dp
             Box(Modifier.height(art), Alignment.Center) { EntryArt(e, art) }
-            T(e.name, Modifier.padding(6.dp, 8.dp, 6.dp, 0.dp), 13.sp, align = TextAlign.Center)
+            T(shown ?: e.name, Modifier.padding(6.dp, 8.dp, 6.dp, 0.dp), 13.sp, align = TextAlign.Center)
         }
         if (m.selecting) Tick(picked, Modifier.align(Alignment.TopEnd).padding(end = 6.dp))
     }

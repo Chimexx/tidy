@@ -1,5 +1,7 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.core.Narrow
+import com.chimezie.tidy.core.Inside
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -75,6 +77,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Things only an Activity can do. */
+/** More than anyone scrolls through. */
+private const val MOST_HITS = 300
+
 sealed interface Ask {
     data object Access : Ask
     data object Notify : Ask
@@ -82,6 +87,7 @@ sealed interface Ask {
     data class Save(val name: String, val text: String) : Ask
     data object Load : Ask
     data class View(val path: String) : Ask
+    data object Speak : Ask
     data class Share(val path: String) : Ask
 }
 
@@ -618,7 +624,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     override fun ruleBy(b: By) {
         if (b != By.FILES) return edit { it.copy(by = b, exts = if (b == By.EXT) it.exts else emptySet(), kinds = if (b == By.KIND && it.kinds.isEmpty()) setOf(Kind.PDF) else it.kinds) }
         val from = it.edit?.from?.let { dirs(it.id).firstOrNull { p -> File(e.root, p).isDirectory } }
-        set { u -> u.copy(screen = Screen.FILES, opened = emptyMap(), start = from, query = "", filter = null, hits = emptyList(), picked = u.edit?.files.orEmpty().map { it.path }.toSet()) }
+        set { u -> u.copy(screen = Screen.FILES, opened = emptyMap(), start = from, query = "", narrow = Narrow(), hits = emptyList(), picked = u.edit?.files.orEmpty().map { it.path }.toSet()) }
         from?.let(::open); loadSpots()
     }
 
@@ -883,18 +889,46 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     // ---- search and one file
 
     override fun search(q: String) {
-        set { it.copy(query = q) }
+        val n = it.narrow
+        val words = q.lowercase().split(" ").filter { w -> w.isNotEmpty() }
+        val any = words.isNotEmpty() || n.any
+        set { it.copy(query = q, searches = e.store.searches, finding = any, hits = if (any) it.hits else emptyList()) }
         finding?.cancel()
+        if (!any) return
         finding = background {
-            if (index.isEmpty() && e.access) { set { it.copy(busy = true) }; index = e.everything(); set { it.copy(busy = false) } }
-            val words = q.trim().split(" ").filter { it.isNotEmpty() }; val k = it.filter
-            val hits = if (words.isEmpty() && k == null) emptyList() else index.filter { f -> (k == null || f.kind == k) && words.all { f.name.contains(it, true) } }.sortedByDescending { it.modified }.take(300)
-            set { u -> if (u.query == q) u.copy(hits = hits) else u }
+            if (index.isEmpty() && e.access) index = e.everything()
+            val time = now()
+            val pool = index.filter { f -> n.holds(f, time) }.sortedByDescending { it.modified }
+            val named = pool.filter { f -> val name = f.name.lowercase(); words.all { it in name } }.take(MOST_HITS)
+            fun show(l: List<FileItem>, done: Boolean) = set { u -> if (u.query == q && u.narrow == n) u.copy(hits = l, finding = !done) else u }
+            val deeper = n.inside && words.isNotEmpty()
+            show(named, !deeper)
+            if (!deeper) return@background
+            // Names show at once; files whose words match are added as they are read.
+            val out = ArrayList(named); val have = named.mapTo(HashSet()) { it.path }; var told = 0L
+            for (f in pool) {
+                if (!currentCoroutineContext().isActive || out.size >= MOST_HITS) break
+                if (f.path !in have && Inside.has(f, words)) out += f
+                if (System.nanoTime() - told > 300_000_000L) { told = System.nanoTime(); show(out.toList(), false) }
+            }
+            show(out.toList(), true)
         }
     }
 
-    override fun filter(k: Kind?) { set { it.copy(filter = k) }; search(it.query) }
-    override fun openFile(f: FileItem) { file = f; set { it.copy(sheet = Sheet.File(f, "${Sizes.text(f.size)}, in ${where(f.folder)}")) } }
+    override fun narrow(n: Narrow) { set { it.copy(narrow = n) }; search(it.query) }
+    override fun searchFor(q: String) { set { it.copy(asked = it.asked + 1) }; search(q); keepSearch() }
+
+    override fun keepSearch() {
+        val q = it.query.trim().ifEmpty { return }
+        e.store.searches = listOf(q) + e.store.searches.filter { old -> !old.equals(q, true) }
+        set { it.copy(searches = e.store.searches) }
+    }
+
+    override fun forgetSearch(q: String) { e.store.searches -= q; set { it.copy(searches = e.store.searches) } }
+    override fun forgetSearches() { e.store.searches = emptyList(); set { it.copy(searches = emptyList()) } }
+    override fun speak() { ask(Ask.Speak) }
+
+    override fun openFile(f: FileItem) { if (it.screen == Screen.SEARCH) keepSearch(); file = f; set { it.copy(sheet = Sheet.File(f, "${Sizes.text(f.size)}, in ${where(f.folder)}")) } }
     override fun view() { file?.let { ask(Ask.View(it.path)) }; closeSheet() }
     override fun share() { file?.let { ask(Ask.Share(it.path)) }; closeSheet() }
 

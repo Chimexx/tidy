@@ -1,5 +1,6 @@
 package com.chimezie.tidy
 
+import android.speech.RecognizerIntent
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -61,6 +62,9 @@ class MainActivity : ComponentActivity() {
     private val load = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // A rules file is small, so nothing past 2 MB is worth reading.
         if (uri != null) model.loaded(runCatching { contentResolver.openInputStream(uri)!!.use { val b = ByteArray(2_000_000); var n = 0; while (n < b.size) { val k = it.read(b, n, b.size - n); if (k < 0) break; n += k }; b.decodeToString(0, n) } }.getOrNull())
+    }
+    private val listen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(model::searchFor)
     }
     private val notify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (model.ui.value.screen != Screen.BROWSE) model.notifyAllowed(it) }
 
@@ -135,6 +139,9 @@ class MainActivity : ComponentActivity() {
             is Ask.Save -> { saving = a.text; try { save.launch(a.name) } catch (_: ActivityNotFoundException) { model.saved(false) } }
             Ask.Load -> try { load.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } catch (_: ActivityNotFoundException) { model.loaded(null) }
             Ask.Buzz -> if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java)?.defaultVibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)) else window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+            Ask.Speak -> try {
+                listen.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a file name"))
+            } catch (_: ActivityNotFoundException) { Toast.makeText(this, "This phone has no speech input", Toast.LENGTH_SHORT).show() }
             is Ask.View -> send(a.path) { uri, type -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, type) }
             is Ask.Share -> send(a.path) { uri, type -> Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null) }
         }

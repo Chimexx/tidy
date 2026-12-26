@@ -1,6 +1,6 @@
 package com.chimezie.tidy.ui
 
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -47,7 +47,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -93,7 +92,7 @@ internal fun TopTitle(title: String, sub: String? = null, right: @Composable Row
 @Composable
 internal fun Item(
     title: String, sub: String = "", line: Boolean = true, enabled: Boolean = true, lines: Int = 1, go: (() -> Unit)? = null,
-    modifier: Modifier = Modifier, art: @Composable BoxScope.() -> Unit, end: @Composable RowScope.() -> Unit = {},
+    modifier: Modifier = Modifier, art: @Composable BoxScope.() -> Unit, below: (@Composable () -> Unit)? = null, end: @Composable RowScope.() -> Unit = {},
 ) {
     val color = c.line
     Row(
@@ -101,12 +100,15 @@ internal fun Item(
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
     ) {
         Box(Modifier.width(40.dp), Alignment.Center, content = art)
-        Row(Modifier.weight(1f).then(if (line) Modifier.drawBehind { drawRect(color, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) } else Modifier).heightIn(min = 62.dp * Zoom.current).padding(vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T(title, size = 17.sp, lines = lines)
-                if (sub.isNotEmpty()) T(sub, size = 14.sp, color = c.mute, lines = 3)
+        Column(Modifier.weight(1f).then(if (line) Modifier.drawBehind { drawRect(color, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) } else Modifier).heightIn(min = 62.dp * Zoom.current).padding(vertical = 9.dp), Arrangement.Center) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T(title, size = 17.sp, lines = lines)
+                    if (sub.isNotEmpty()) T(sub, size = 14.sp, color = c.mute, lines = 3)
+                }
+                end()
             }
-            end()
+            below?.invoke()
         }
     }
 }
@@ -210,14 +212,21 @@ private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width
 @Composable
 private fun Drive(v: Volume, last: Boolean, go: () -> Unit) {
     val used = (v.total - v.free).coerceAtLeast(0)
+    val known = v.total > 0
     Item(
-        if (v.removable) v.name else "Internal storage", if (v.removable && v.total > 0) "${Sizes.text(v.free)} free" else "", line = !last, go = go,
+        if (v.removable) v.name else "Internal storage", if (known) "" else "Can’t be read", line = !last, go = go,
         art = { GlassArt(if (v.removable) Color(0xFF7C7C86) else c.tint, if (v.removable) Ic.SD else Ic.PHONE, 3.7.dp) },
+        // The amount is a bar of its own. Drawn inside the pill it lit only one side and made the figures look pushed over.
+        below = if (!known) null else ({
+            val track = c.ink.copy(alpha = .1f); val fill = c.tint; val part = (used.toFloat() / v.total).coerceIn(0f, 1f)
+            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).drawBehind {
+                val r = CornerRadius(size.height / 2)
+                drawRoundRect(track, cornerRadius = r); drawRoundRect(fill, size = Size(maxOf(size.height, size.width * part), size.height), cornerRadius = r)
+            })
+        }),
     ) {
-        if (!v.removable && v.total > 0) {
-            val back = lerp(c.bg, c.tint, .26f); val front = lerp(c.bg, c.tint, .55f); val part = (used.toFloat() / v.total).coerceIn(0f, 1f)
-            // The fill melts away instead of stopping dead: a hard edge through the figures made them look off centre.
-            Box(Modifier.heightIn(min = 26.dp).clip(CircleShape).background(back).drawBehind { drawRect(Brush.horizontalGradient(0f to front, (part - .2f).coerceIn(0f, 1f) to front, (part + .2f).coerceIn(0f, 1f) to if (part > .8f) lerp(back, front, (part - .8f) / .2f) else back)) }.padding(horizontal = 14.dp), Alignment.Center) { T("${Sizes.text(used)} / ${Sizes.text(v.total)}", size = 11.5.sp, weight = 500, align = TextAlign.Center) }
+        if (known) Box(Modifier.height(26.dp).background(c.tint.copy(alpha = .22f), CircleShape).padding(horizontal = 12.dp), Alignment.Center) {
+            T("${Sizes.text(used)} / ${Sizes.text(v.total)}", size = 11.5.sp, weight = 500, align = TextAlign.Center, grow = false)
         }
     }
 }
@@ -390,6 +399,7 @@ fun SettingsPage(ui: Ui, browse: BrowseUi, on: Do, browser: BrowseDo) = Plain("S
     }
     group("Browsing") {
         flip(grey, Ic.EYE, "Show hidden files", "Names that start with a dot", ui.showHidden, change = on::showHiddenByDefault)
+        flip(green, Ic.TEXT, "Clean names", "Hides website tags and dots in lists", browse.clean) { browser.cleanNames(!browse.clean) }
         flip(c.tint, Ic.HISTORY, "Reopen my tabs", "Start where you left off", ui.reopen, change = on::reopenTabs)
         nav(indigo, Ic.COPY, "When a name is taken", ui.onClash.label, line = false, go = on::clashDefault)
     }

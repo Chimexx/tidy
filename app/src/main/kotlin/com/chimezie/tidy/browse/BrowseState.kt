@@ -83,6 +83,8 @@ data class BrowseUi(
     val viewers: List<Viewer> = emptyList(),
     /** The tabs sit under the files instead of above them. */
     val tabsBottom: Boolean = false,
+    /** Names are shown without website tags and dots. */
+    val clean: Boolean = true,
     /** Files another app lent, which vanish unless they are saved. */
     val lent: Set<String> = emptySet(),
 ) {
@@ -143,6 +145,7 @@ interface BrowseDo {
     fun packAs(kind: Packing) {}
     fun packGo() {}
     fun tabsBottom(on: Boolean) {}
+    fun cleanNames(on: Boolean) {}
     /** Picks a folder for shared files. */
     fun keep(paths: List<String>) {}
     /** Puts shared files in Downloads. */

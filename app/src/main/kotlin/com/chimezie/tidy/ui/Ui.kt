@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import com.chimezie.tidy.core.Narrow
 import com.chimezie.tidy.core.isWhatsApp
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
@@ -93,7 +94,9 @@ data class Ui(
     val sessions: List<Session> = emptyList(), val session: Session? = null,
     val genres: List<GroupUi> = emptyList(), val genreNote: String = "", val artists: List<ArtistUi> = emptyList(),
     val memes: List<MemeUi> = emptyList(), val maybe: List<MemeUi> = emptyList(), val maybeTab: Boolean = false,
-    val query: String = "", val filter: Kind? = null, val hits: List<FileItem> = emptyList(),
+    val query: String = "", val narrow: Narrow = Narrow(), val hits: List<FileItem> = emptyList(),
+    /** Rises when the query is filled in by something other than typing. */
+    val asked: Int = 0, val searches: List<String> = emptyList(), val finding: Boolean = false,
     val tidyAll: Boolean = true,
     val picked: Set<String> = emptySet(),
     val folders: List<Look> = emptyList(),
@@ -180,7 +183,14 @@ interface Do {
     fun memeTab(maybe: Boolean) {}
     fun toggleMeme(m: MemeUi) {}
     fun search(q: String) {}
-    fun filter(k: Kind?) {}
+    fun narrow(n: Narrow) {}
+    /** Fills in the search box, from a recent search or from speech. */
+    fun searchFor(q: String) {}
+    /** Remembers what was searched for. */
+    fun keepSearch() {}
+    fun forgetSearch(q: String) {}
+    fun forgetSearches() {}
+    fun speak() {}
     fun openFile(f: FileItem) {}
     fun view() {}
     fun share() {}
