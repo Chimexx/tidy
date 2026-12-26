@@ -134,22 +134,18 @@ fun Pick(ui: Ui, on: Do) {
 // ---------- Home and its tabs
 
 @Composable
-fun Tabbed(ui: Ui, on: Do, bar: (@Composable RowScope.() -> Unit)? = null, content: @Composable (Modifier) -> Unit) {
+fun Tabbed(ui: Ui, on: Do, title: String, bar: (@Composable RowScope.() -> Unit)? = null, content: @Composable (Modifier) -> Unit) {
     val b = rememberBackdrop()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 10.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).semantics { contentDescription = "Back" }.tap(onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 22.dp) }
-                Box(Modifier.weight(1f))
-                Shortcuts(on, ui.screen, if (ui.screen == Screen.RULES) "Rules" else "Unsorted")
-            }
+            PageHead(title, on::back) { Shortcuts(on, ui.screen, if (ui.screen == Screen.RULES) "Rules" else "Unsorted") }
             content(Modifier.weight(1f).fillMaxWidth())
         }
         if (bar != null) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 14.dp).fillMaxWidth().height(68.dp).glass(b, 26.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { bar() }
     }
 }
 
-private val tabPad = PaddingValues(20.dp, 24.dp, 20.dp, 120.dp)
+private val tabPad = PaddingValues(20.dp, 2.dp, 20.dp, 120.dp)
 
 private val Fling = CubicBezierEasing(.5f, 0f, .6f, 1f)
 
@@ -178,11 +174,13 @@ private fun InboxList(ui: Ui, on: Do) {
         Row(Modifier.weight(1f).height(56.dp).tap(onClick = on::deleteTicked), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Icon(Ic.TRASH, 22.dp); T("Delete", weight = 600) }
         Box(Modifier.weight(1.35f).height(56.dp).tap(onClick = on::moveTicked).background(c.ink, CircleShape), Alignment.Center) { T("Move ${"%,d".format(n)}", size = 17.sp, weight = 600, color = c.bg) }
     })
-    Tabbed(ui, on, bar) { m ->
-        Column(m.statusBarsPadding()) {
-            Column(Modifier.padding(20.dp, 24.dp, 20.dp, 0.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Title(if (ui.inbox.isEmpty()) "Nothing to place" else "${"%,d".format(ui.inbox.size)} unsorted", Modifier.weight(1f), 22f); if (ui.inbox.isNotEmpty()) Round(Ic.CARD, "One at a time") { on.inboxView() } }
-                Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Said(ui, on, if (ui.inbox.isEmpty()) "Files that match no rule wait here." else "Tick files to move or delete them.") }
+    Tabbed(ui, on, if (ui.inbox.isEmpty()) "Nothing to place" else "${"%,d".format(ui.inbox.size)} unsorted", bar) { m ->
+        Column(m) {
+            Column(Modifier.padding(20.dp, 0.dp, 20.dp, 0.dp)) {
+                Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Said(ui, on, if (ui.inbox.isEmpty()) "Files that match no rule wait here." else "Tick files to move or delete them.") }
+                    if (ui.inbox.isNotEmpty()) Round(Ic.CARD, "One at a time", 44.dp) { on.inboxView() }
+                }
                 if (ui.inbox.isEmpty() && ui.filed > 0) { Gap(14.dp); Soft("Undo last ${ui.filed}", height = 52.dp) { on.undoInbox() } }
             }
             if (ui.inbox.isNotEmpty()) {
@@ -208,11 +206,13 @@ private fun InboxList(ui: Ui, on: Do) {
 }
 
 @Composable
-private fun InboxCards(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
+private fun InboxCards(ui: Ui, on: Do) = Tabbed(ui, on, "Where does this go?") { m ->
     val f = ui.inbox.first(); val n = ui.inbox.size
-    Column(m.statusBarsPadding().padding(20.dp, 24.dp, 20.dp, 96.dp).navigationBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Title("Where does this go?", Modifier.weight(1f).padding(end = 10.dp), 22f); Round(Ic.LIST, "Show as a list") { on.inboxView() } }
-        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Said(ui, on, "${"%,d".format(n)} left. Tap a folder to move it there.") }
+    Column(m.padding(20.dp, 0.dp, 20.dp, 96.dp).navigationBarsPadding()) {
+        Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Said(ui, on, "${"%,d".format(n)} left. Tap a folder to move it there.") }
+            Round(Ic.LIST, "Show as a list", 44.dp) { on.inboxView() }
+        }
         var hot by remember { mutableIntStateOf(-1) }
         val like = ui.inbox.count { it.ext == f.ext }; val spots = ui.bins.size + 1
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -283,14 +283,13 @@ private fun DragCard(f: FileItem, h: Dp, bins: Int, step: Float, fall: Float, ne
 }
 
 @Composable
-fun Rules(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on) { m ->
-    LazyColumn(m.statusBarsPadding(), contentPadding = tabPad) {
+fun Rules(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on, "Rules") { m ->
+    LazyColumn(m, contentPadding = tabPad) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Title("Rules", Modifier.weight(1f), 22f)
-                Row(Modifier.height(48.dp).tap { on.editRule(null) }.background(c.ink, CircleShape).padding(14.dp, 0.dp, 20.dp, 0.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(Ic.PLUS, 20.dp, c.bg, 2.4f); T("New rule", weight = 600, color = c.bg) }
+            Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("When two rules match, the higher one wins.", Modifier.weight(1f).padding(end = 12.dp), 15.sp, color = c.mute, lines = 3)
+                Row(Modifier.height(44.dp).tap { on.editRule(null) }.background(c.ink, CircleShape).padding(14.dp, 0.dp, 20.dp, 0.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(Ic.PLUS, 20.dp, c.bg, 2.4f); T("New rule", weight = 600, color = c.bg) }
             }
-            T("When two rules match, the higher one wins.", Modifier.padding(top = 10.dp, bottom = 10.dp), color = c.mute)
         }
         itemsIndexed(ui.rules, { _, r -> r.id }) { i, r ->
             val l = look(r.dest); val at = r.source; val from = "From ${if (at == null) "any folder" else if (at.startsWith("x:")) com.chimezie.tidy.core.trail(at.drop(2)) else ui.sources.firstOrNull { it.id == at }?.look?.name ?: "any folder"}"

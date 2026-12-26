@@ -24,6 +24,7 @@ import com.chimezie.tidy.core.browse.Paths
 import com.chimezie.tidy.core.browse.Rail
 import com.chimezie.tidy.core.browse.Request
 import com.chimezie.tidy.core.browse.SortBy
+import com.chimezie.tidy.core.browse.Split
 import com.chimezie.tidy.core.browse.Tabs
 import com.chimezie.tidy.core.isWhatsApp
 import com.chimezie.tidy.core.trail
@@ -192,7 +193,9 @@ class BrowseModel(
     // ---- tabs
 
     private fun tabsTo(t: Tabs) {
+        val split = it.split?.after(t, tabs.current.id)
         tabs = t
+        set { it.copy(split = split) }
         e.store.tabs = t.save()
         set { it.copy(selected = emptySet(), sheet = null, viewers = emptyList()) }
         show()
@@ -205,6 +208,32 @@ class BrowseModel(
     override fun closeTab(i: Int) { tabsTo(tabs.close(i, root)) }
     override fun closeAllTabs() { tabsTo(tabs.closeAll(root)); set { it.copy(overview = false) } }
     override fun closeOtherTabs(i: Int) { tabsTo(tabs.closeOthers(i)); set { it.copy(overview = false) } }
+
+    override fun splitWith(i: Int?) {
+        val here = tabs.at
+        if (tabs.list.size == 1) tabsTo(tabs.open(root).select(here))
+        val other = tabs.list.getOrNull(i ?: if (here + 1 < tabs.list.size) here + 1 else here - 1)?.takeIf { t -> t.id != tabs.current.id } ?: return
+        set { it.copy(split = Split(tabs.current.id, other.id), overview = false, sheet = null) }
+    }
+
+    override fun unsplit(keep: Int) {
+        set { it.copy(split = null) }
+        showTab(tabs.list.indexOfFirst { it.id == keep })
+    }
+
+    override fun openAcross(path: String) {
+        val id = it.across?.id ?: return
+        tabs = tabs.go(path, tabs.list.indexOfFirst { it.id == id })
+        e.store.tabs = tabs.save()
+        show()
+    }
+
+    override fun sendAcross(op: Op) {
+        val to = it.across ?: return
+        val paths = it.picked.map { it.path }
+        if (paths.isEmpty() || (op == Op.MOVE && refused(paths))) return
+        put(op, paths, to)
+    }
 
     override fun rail(r: Rail) {
         e.store.rail = r.save()
@@ -278,9 +307,12 @@ class BrowseModel(
 
     override fun paste() {
         val clip = it.clip ?: return
-        val pane = it.pane ?: return
+        put(clip.op, clip.paths, it.pane ?: return)
+    }
+
+    private fun put(op: Op, paths: List<String>, pane: Pane) {
         if (pane.place == Place.KIND) return toast("Open a folder to put them in")
-        val request = Request(clip.op, clip.paths, pane.path)
+        val request = Request(op, paths, pane.path)
         work {
             e.transfer.blocked(request)?.let { why -> toast(why); return@work }
             val clashes = e.transfer.clashes(request)
@@ -309,7 +341,7 @@ class BrowseModel(
         fun add(op: Op, sources: List<String>) { if (sources.isNotEmpty()) queue.add(Request(op, sources, r.into), clash, Labels.of(sources), into) }
         add(r.op, r.sources - keep.toSet())
         add(Op.COPY, keep)
-        set { it.copy(clip = null) }
+        set { it.copy(clip = null, selected = emptySet()) }
         if (keep.isNotEmpty()) toast("WhatsApp files are copied, so they stay in the chat")
         if (!askedToNotify) { askedToNotify = true; asks.tryEmit(BrowseAsk.Notify) }
     }

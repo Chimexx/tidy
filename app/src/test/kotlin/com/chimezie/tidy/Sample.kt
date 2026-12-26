@@ -1,5 +1,6 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.core.browse.Split
 import com.chimezie.tidy.core.view.TextDoc
 import com.chimezie.tidy.core.view.Table
 import com.chimezie.tidy.core.archive.Packing
@@ -153,6 +154,7 @@ object Sample {
         "viewzip" to seen(zip), "viewzipmarked" to seen(zip.copy(marked = setOf("readme.txt"))),
         "viewzipto" to seen(zip.copy(choosing = true, places = listOf("$R/VidMate/Video" to "Video, open in a tab", "$R/Documents" to "Documents, open in a tab"))),
         "arrivedsheet" to files.copy(sheet = Menu.Arrived(listOf("/data/cache/shared/1/Tenancy agreement.pdf"), "Tenancy agreement.pdf", 1_100_000)), "savehere" to files.copy(clip = Clip(Op.COPY, listOf("/data/cache/shared/1/Tenancy agreement.pdf"), "Another app", "Tenancy agreement.pdf", true)),
+        "splitfiles" to files.copy(split = Split(1, 2)), "splitselect" to files.copy(split = Split(1, 2), selected = three, tabsBottom = true),
         "packsheet" to files.copy(sheet = Menu.Pack(three.toList(), "$R/Download", "Download", Packing.ZIP, null)), "manysheet" to files.copy(selected = three, sheet = Menu.Many(three.toList(), "3 files")),
         "sidebarsheet" to files.copy(sheet = Menu.SideBar), "favsheet" to files.copy(sheet = Menu.Favourites(files.root, listOf("${files.root}/DCIM", "${files.root}/Download", "${files.root}/Music"), setOf("${files.root}/Music"))), "pathsheet" to files.copy(sheet = Menu.GoTo("Download/Invoices")), "clashsheet" to files.copy(at = 1, sheet = Menu.Clash(Request(Op.COPY, three.toList(), "$R/VidMate/Video"), "Video already has Wedding.mkv", "1.2 GB here, 1.2 GB coming in", OnClash.KEEP_BOTH, "Wedding (2).mkv")),
     )

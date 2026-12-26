@@ -1,5 +1,14 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -110,13 +119,14 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
                 val under = (if (ui.clip != null) 176.dp else if (ui.moving != null) 116.dp else 8.dp) + if (ui.tabsBottom) TabsHeight else 0.dp
                 val bar: @Composable () -> Unit = { Box(Modifier.navigationBarsPadding().padding(horizontal = 6.dp)) { SideRail(ui, on, app, under) } }
                 if (ui.rail.on && !ui.rail.right) bar()
-                Panes(ui, on, Modifier.weight(1f).fillMaxHeight())
+                if (ui.split != null) Halves(ui, on, Modifier.weight(1f).fillMaxHeight()) else Panes(ui, on, Modifier.weight(1f).fillMaxHeight())
                 if (ui.rail.on && ui.rail.right) bar()
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.End) {
             ui.moving?.let { MovingCard(b, it, on, Modifier.padding(horizontal = 16.dp)) }
             toast?.let { t -> ToastBar(b, t, { if (ui.toast != null) on.undo() else app.undoToast() }, Modifier.padding(horizontal = 16.dp)) }
+            if (selecting) ui.across?.let { SendAcross(b, it, on, Modifier.then(if (ui.rail.carriesMarked) Modifier.aboveBar(ui).padding(bottom = if (ui.tabsBottom) 0.dp else 14.dp) else Modifier)) }
             when {
                 // The bar at the bottom is only needed when the side bar can't do the same.
                 selecting && !ui.rail.carriesMarked -> Actions(b, ui, on)
@@ -141,6 +151,7 @@ private fun tabMenu(p: Pane, i: Int, ui: BrowseUi, on: BrowseDo) = MenuList(
         Action(Ic.OPEN, "Open a path") { on.openPath() },
         Action(Ic.CLOSE, "Close tab") { on.closeTab(i) },
     ), listOf(
+        if (ui.split != null) Action(Ic.CLOSE, "Close split screen") { on.unsplit(p.id) } else Action(Ic.BIG, if (i == ui.at) "Split screen" else "Open beside this one") { on.splitWith(i.takeIf { it != ui.at }) },
         Action(Ic.GRID, "See all tabs") { on.overview(true) },
         Action(Ic.MOVE, if (ui.tabsBottom) "Move tabs to the top" else "Move tabs to the bottom") { on.tabsBottom(!ui.tabsBottom) },
     ), listOf(
@@ -189,7 +200,7 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
         ) {
             itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
                 val here = i == ui.at
-                val hue = TabHues[p.id * 7 % TabHues.size]
+                val hue = p.hue
                 val lit by animateFloatAsState(if (here) 1f else 0f, tween(200), label = "tab")
                 Row(
                     Modifier.animateItem().widthIn(min = 84.dp, max = 176.dp).fillMaxHeight()
@@ -222,6 +233,8 @@ private val TabHeight = 50.dp
 private val TabHues = listOf(
     0xFF3B82F6, 0xFFF97316, 0xFF10B981, 0xFFEC4899, 0xFFEAB308, 0xFF8B5CF6, 0xFF06B6D4, 0xFFEF4444, 0xFF84CC16, 0xFFD946EF, 0xFF14B8A6, 0xFFF43F5E,
 ).map { Color(it) }
+
+private val Pane.hue get() = TabHues[id * 7 % TabHues.size]
 
 /** A tab's small picture, ringed with progress while files are arriving in it. */
 @Composable
@@ -275,6 +288,62 @@ private fun Panes(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
     }
 }
 
+/** Two folders at once: one above the other, or side by side when there is more width than height. */
+@Composable
+private fun Halves(ui: BrowseUi, on: BrowseDo, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val split = ui.split ?: return@BoxWithConstraints
+    val a = ui.panes.firstOrNull { it.id == split.first } ?: return@BoxWithConstraints
+    val b = ui.panes.firstOrNull { it.id == split.second } ?: return@BoxWithConstraints
+    var share by rememberSaveable { mutableFloatStateOf(.5f) }
+    val wide = maxWidth > maxHeight
+    val whole = with(LocalDensity.current) { (if (wide) maxWidth else maxHeight).toPx() }
+    val pull = rememberDraggableState { share = (share + it / whole).coerceIn(.25f, .75f) }
+    val grip = c.mute
+    val handle = Modifier.semantics { contentDescription = "Resize" }.draggable(pull, if (wide) Orientation.Horizontal else Orientation.Vertical).drawBehind {
+        val long = 36.dp.toPx(); val thin = 4.dp.toPx(); val bar = if (wide) Size(thin, long) else Size(long, thin)
+        drawRoundRect(grip, Offset((size.width - bar.width) / 2, (size.height - bar.height) / 2), bar, CornerRadius(thin / 2))
+    }
+    if (wide) Row(Modifier.fillMaxSize()) {
+        Half(a, ui, on, true, Modifier.weight(share)); Box(handle.width(18.dp).fillMaxHeight()); Half(b, ui, on, true, Modifier.weight(1f - share))
+    } else Column(Modifier.fillMaxSize()) {
+        Half(a, ui, on, false, Modifier.weight(share)); Box(handle.height(18.dp).fillMaxWidth()); Half(b, ui, on, true, Modifier.weight(1f - share))
+    }
+}
+
+/** One of two folders on screen, under its name in its tab's colour. [last] when it reaches the bottom of the screen. */
+@Composable
+private fun Half(p: Pane, ui: BrowseUi, on: BrowseDo, last: Boolean, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
+    val here = p.id == ui.pane?.id
+    val i = ui.panes.indexOf(p); val hue = p.hue
+    val lit by animateFloatAsState(if (here) 1f else 0f, tween(200), label = "half")
+    Row(
+        Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(38.dp).clip(RoundedCornerShape(12.dp))
+            .drawBehind { drawRect(hue.copy(alpha = .16f + .34f * lit)); drawRect(hue, Offset.Zero, Size(4.dp.toPx(), size.height)) }
+            .semantics { stateDescription = if (here) "Selected" else "Not selected" }.tap(enabled = !here, sink = .99f) { on.showTab(i) }.padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        T(p.crumbs.takeLast(2).joinToString(" › ") { it.first }, Modifier.weight(1f), 13.5.sp, if (here) 600 else 400, if (here) c.ink else c.ink.copy(alpha = .8f), grow = false)
+        val other = ui.split?.other(p.id)
+        Box(Modifier.size(44.dp, 38.dp).semantics { contentDescription = "Close ${p.title} from split screen" }.tap(sink = .85f) { if (other != null) on.unsplit(other) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp) }
+    }
+    val now by rememberUpdatedState(ui.selected.isNotEmpty())
+    // A tap in the other half moves over to it first. While files are marked, its folders open without losing the marks.
+    val act = remember(here, i, on) {
+        if (here) on else object : BrowseDo by on {
+            override fun tap(e: Entry) { if (now && e.folder) on.openAcross(e.path) else if (!now) { on.showTab(i); on.tap(e) } }
+            override fun hold(e: Entry) { on.showTab(i); on.hold(e) }
+        }
+    }
+    PaneView(p, ui, act, last)
+}
+
+/** What is marked can go straight to the other half. */
+@Composable
+private fun SendAcross(b: Backdrop, to: Pane, on: BrowseDo, modifier: Modifier) = Row(modifier.padding(horizontal = 12.dp).fillMaxWidth().glass(b, 22.dp).padding(7.dp), Arrangement.spacedBy(7.dp)) {
+    Box(Modifier.weight(1f).height(46.dp).tap { on.sendAcross(Op.MOVE) }.background(c.ink.copy(alpha = .1f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp), Alignment.Center) { T("Move to ${to.title}", size = 14.5.sp, weight = 600, grow = false) }
+    Box(Modifier.weight(1f).height(46.dp).tap { on.sendAcross(Op.COPY) }.background(c.accent, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp), Alignment.Center) { T("Copy to ${to.title}", size = 14.5.sp, weight = 600, color = c.onAccent, grow = false) }
+}
+
 /** Where you are, or how many files are marked. One row, shared by every tab. */
 @Composable
 private fun PaneHead(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
@@ -297,10 +366,10 @@ private fun PaneHead(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
 }
 
 @Composable
-private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
+private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo, last: Boolean = true) {
     Column(Modifier.fillMaxSize()) {
         val rows = p.rows
-        val bottom = PaddingValues(bottom = (if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp) + if (ui.tabsBottom) TabsHeight else 0.dp)
+        val bottom = if (!last) PaddingValues(bottom = 8.dp) else PaddingValues(bottom = (if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp) + if (ui.tabsBottom) TabsHeight else 0.dp)
         when {
             rows == null -> Note("Looking…", "")
             p.closed -> Note("Android keeps this folder closed", "Apps can’t show what’s inside it.")
@@ -479,6 +548,7 @@ private fun FolderButtons(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
     ButtonGroup(listOfNotNull(create.takeIf { folder && !(ui.rail.on && RailItem.NEW !in ui.rail.off) }, view), {
         val favourite = p.path in ui.home.favourites
         val here = listOfNotNull(
+            if (ui.split != null) Action(Ic.CLOSE, "Close split screen") { on.unsplit(p.id) } else Action(Ic.BIG, "Split screen") { on.splitWith() },
             Action(Ic.CHECK, "Select all") { on.selectAll() }.takeIf { !p.rows.isNullOrEmpty() },
             Action(Ic.EYE, if (ui.hidden) "Hide hidden files" else "Show hidden files") { on.showHidden() },
             Action(Ic.STAR, if (favourite) "Remove from Favourites" else "Add to Favourites") { on.favourite(p.path) }.takeIf { p.place == Place.FOLDER },
