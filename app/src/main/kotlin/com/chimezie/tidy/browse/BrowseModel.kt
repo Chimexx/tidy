@@ -14,6 +14,7 @@ import com.chimezie.tidy.core.browse.Listing
 import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.browse.Op
 import com.chimezie.tidy.core.browse.Paths
+import com.chimezie.tidy.core.browse.Rail
 import com.chimezie.tidy.core.browse.Request
 import com.chimezie.tidy.core.browse.SortBy
 import com.chimezie.tidy.core.browse.Tabs
@@ -71,6 +72,7 @@ class BrowseModel(
     private var kinds: Pair<Long, List<Entry>>? = null
 
     init {
+        set { it.copy(rail = Rail.read(e.store.rail)) }
         show()
         viewModelScope.launch { queue.moving.collect { m -> set { u -> u.copy(moving = m) } } }
         viewModelScope.launch { queue.done.collect(::finished) }
@@ -194,6 +196,14 @@ class BrowseModel(
     override fun newTab() = openTab(root)
     override fun showTab(i: Int) { if (i != tabs.at) tabsTo(tabs.select(i)); set { it.copy(overview = false) } }
     override fun closeTab(i: Int) { tabsTo(tabs.close(i, root)) }
+    override fun closeAllTabs() { tabsTo(tabs.closeAll(root)); set { it.copy(overview = false) } }
+    override fun closeOtherTabs(i: Int) { tabsTo(tabs.closeOthers(i)); set { it.copy(overview = false) } }
+
+    override fun rail(r: Rail) {
+        e.store.rail = r.save()
+        set { it.copy(rail = r) }
+    }
+
     override fun overview(on: Boolean) = set { it.copy(overview = on, selected = emptySet(), sheet = null) }
 
     override fun back(): Boolean {

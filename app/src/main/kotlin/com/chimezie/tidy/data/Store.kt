@@ -54,6 +54,7 @@ class Store(context: Context) {
     var hidden: Boolean get() = p.getBoolean("hidden", false); set(v) = p.edit().putBoolean("hidden", v).apply()
     var reopen: Boolean get() = p.getBoolean("reopen", false); set(v) = p.edit().putBoolean("reopen", v).apply()
     var onClash: OnClash get() = OnClash.entries.firstOrNull { it.name == p.getString("clash", null) } ?: OnClash.KEEP_BOTH; set(v) = put("clash", v.name)
+    var rail: String? get() = p.getString("rail", null); set(v) = p.edit().putString("rail", v).apply()
     var tabs: String? get() = p.getString("tabs", null); set(v) = p.edit().putString("tabs", v).apply()
     var favourites: List<String>?
         get() = if (p.contains("favourites")) lines("favourites") else null

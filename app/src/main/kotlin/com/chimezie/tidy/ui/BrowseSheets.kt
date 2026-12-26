@@ -118,6 +118,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             }
             Main("Done", Modifier.padding(16.dp, 10.dp, 16.dp, 0.dp), onClick = { on.sheet(null) })
         }
+        Menu.SideBar -> RailSettings(ui.rail, on)
         is Menu.GoTo -> {
             SheetHead("Open a path", "A folder or file, in a new tab")
             val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

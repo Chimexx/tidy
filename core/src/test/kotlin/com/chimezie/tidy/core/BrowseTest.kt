@@ -145,4 +145,24 @@ class BrowseTest {
             org.junit.Assert.assertNull(text, Paths.resolve(text, listOf(root.path)))
         root.deleteRecursively()
     }
+
+    @Test fun closesEveryTabOrAllButOne() {
+        val t = com.chimezie.tidy.core.browse.Tabs.of("/a").open("/b").open("/c")
+        org.junit.Assert.assertEquals(listOf("/home"), t.closeAll("/home").list.map { it.path })
+        org.junit.Assert.assertEquals(listOf("/b"), t.closeOthers(1).list.map { it.path })
+    }
+
+    @Test fun keepsTheSideBarAsArranged() {
+        val std = com.chimezie.tidy.core.browse.Rail.standard
+        val copy = com.chimezie.tidy.core.browse.RailItem.COPY
+        val changed = std.toggle(copy).move(copy, 1).copy(right = true)
+        org.junit.Assert.assertFalse(copy in changed.shown)
+        org.junit.Assert.assertEquals(std.order.indexOf(copy) + 1, changed.order.indexOf(copy))
+        org.junit.Assert.assertEquals(changed, com.chimezie.tidy.core.browse.Rail.read(changed.save()))
+        org.junit.Assert.assertEquals(std, com.chimezie.tidy.core.browse.Rail.read(null))
+        // A place can't be pushed down among the actions.
+        val trash = com.chimezie.tidy.core.browse.RailItem.TRASH
+        org.junit.Assert.assertEquals(std, std.move(trash, 5))
+        org.junit.Assert.assertTrue(std.carriesMarked); org.junit.Assert.assertFalse(changed.carriesMarked)
+    }
 }

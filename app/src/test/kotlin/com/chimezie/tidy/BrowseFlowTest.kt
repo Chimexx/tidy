@@ -12,6 +12,7 @@ import com.chimezie.tidy.browse.Volume
 import com.chimezie.tidy.browse.ViewMode
 import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.browse.Op
+import com.chimezie.tidy.core.browse.RailItem
 import com.chimezie.tidy.data.Engine
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +119,14 @@ class BrowseFlowTest {
         val e = ui.home.recent.first()
         m.actions(e); assertTrue((ui.sheet as Sheet.Item).fromHome)
         m.copyOne(e, Op.COPY); assertEquals(listOf(e.path), ui.clip!!.paths)
+    }
+
+    @Test fun closesAllTabsAndRemembersTheSideBar() {
+        start(); m.openTab("${root.path}/Download"); m.openTab("${root.path}/VidMate"); assertEquals(3, ui.panes.size)
+        m.closeAllTabs(); assertEquals(listOf(root.path), ui.panes.map { it.path })
+        m.rail(ui.rail.toggle(RailItem.COPY).copy(right = true))
+        val again = BrowseModel(e, Transfers(e.transfer, run = { it.run() }), { listOf(Volume("Phone", root.path, 0, 0, false)) }, Dispatchers.Unconfined)
+        assertTrue(RailItem.COPY in again.ui.value.rail.off); assertTrue(again.ui.value.rail.right)
     }
 
     @Test fun copiesAPathAndOpensATabFromIt() {

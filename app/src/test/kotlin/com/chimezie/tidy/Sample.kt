@@ -132,6 +132,6 @@ object Sample {
         "filesclosed" to front { it.copy(rows = emptyList(), closed = true) }, "filesempty" to front { it.copy(rows = emptyList()) }, "tabs" to files.copy(overview = true),
         "viewsheet" to files.copy(sheet = Menu.View), "createsheet" to files.copy(sheet = Menu.Create), "newfolder" to files.copy(sheet = Menu.Name(Naming.FOLDER, "New folder")),
         "itemsheet" to files.copy(sheet = Menu.Item(download[9], false)),
-        "favsheet" to files.copy(sheet = Menu.Favourites(files.root, listOf("${files.root}/DCIM", "${files.root}/Download", "${files.root}/Music"), setOf("${files.root}/Music"))), "pathsheet" to files.copy(sheet = Menu.GoTo("Download/Invoices")), "clashsheet" to files.copy(at = 1, sheet = Menu.Clash(Request(Op.COPY, three.toList(), "$R/VidMate/Video"), "Video already has Wedding.mkv", "1.2 GB here, 1.2 GB coming in", OnClash.KEEP_BOTH, "Wedding (2).mkv")),
+        "sidebarsheet" to files.copy(sheet = Menu.SideBar), "favsheet" to files.copy(sheet = Menu.Favourites(files.root, listOf("${files.root}/DCIM", "${files.root}/Download", "${files.root}/Music"), setOf("${files.root}/Music"))), "pathsheet" to files.copy(sheet = Menu.GoTo("Download/Invoices")), "clashsheet" to files.copy(at = 1, sheet = Menu.Clash(Request(Op.COPY, three.toList(), "$R/VidMate/Video"), "Video already has Wedding.mkv", "1.2 GB here, 1.2 GB coming in", OnClash.KEEP_BOTH, "Wedding (2).mkv")),
     )
 }

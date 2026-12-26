@@ -22,6 +22,12 @@ data class Tabs(val list: List<Tab>, val at: Int) {
         return Tabs(left, (if (at > i) at - 1 else at).coerceIn(0, left.size - 1))
     }
 
+    /** Back to a single fresh tab at [home]. */
+    fun closeAll(home: String) = Tabs(listOf(Tab(next, home)), 0)
+
+    /** Keeps only tab [i]. */
+    fun closeOthers(i: Int) = if (i in list.indices) Tabs(listOf(list[i]), 0) else this
+
     fun save(): String = "$at\n" + list.joinToString("\n") { it.path }
 
     companion object {

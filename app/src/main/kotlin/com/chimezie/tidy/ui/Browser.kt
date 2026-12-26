@@ -59,6 +59,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import com.chimezie.tidy.core.browse.RailItem
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Shape
@@ -97,13 +100,22 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
             TabStrip(ui, on)
-            Panes(ui, on, app, Modifier.weight(1f))
+            ui.pane?.let { PaneHead(it, ui, on, app) }
+            Row(Modifier.weight(1f)) {
+                val under = if (ui.clip != null) 176.dp else if (ui.moving != null) 116.dp else 8.dp
+                val bar: @Composable () -> Unit = { Box(Modifier.navigationBarsPadding().padding(horizontal = 6.dp)) { SideRail(ui, on, app, under) } }
+                if (ui.rail.on && !ui.rail.right) bar()
+                Panes(ui, on, Modifier.weight(1f).fillMaxHeight())
+                if (ui.rail.on && ui.rail.right) bar()
+            }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.End) {
             ui.moving?.let { MovingCard(b, it, on, Modifier.padding(horizontal = 16.dp)) }
             toast?.let { t -> ToastBar(b, t, { if (ui.toast != null) on.undo() else app.undoToast() }, Modifier.padding(horizontal = 16.dp)) }
             when {
-                selecting -> Actions(b, ui, on)
+                // The bar at the bottom is only needed when the side bar can't do the same.
+                selecting && !ui.rail.carriesMarked -> Actions(b, ui, on)
+                selecting -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
                 ui.clip != null -> Clipboard(b, ui, on)
                 else -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
             }
@@ -118,6 +130,9 @@ private fun tabMenu(p: Pane, i: Int, on: BrowseDo) = MenuList(
         Action(Ic.TEXT, "Copy path") { on.copyPath(p.path) }.takeIf { p.place != Place.KIND },
         Action(Ic.OPEN, "Open a path") { on.openPath() },
         Action(Ic.CLOSE, "Close tab") { on.closeTab(i) },
+    ), listOf(
+        Action(Ic.CLOSE, "Close other tabs") { on.closeOtherTabs(i) },
+        Action(Ic.TRASH, "Close all tabs") { on.closeAllTabs() },
     )),
 )
 
@@ -127,30 +142,23 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
     val menus = LocalMenu.current
     val strip = rememberLazyListState()
     LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
-    val page = c.bg
-    Row(Modifier.fillMaxWidth().background(c.strip).statusBarsPadding().padding(start = 2.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
-        LazyRow(Modifier.weight(1f, fill = false), strip, PaddingValues(horizontal = 6.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.weight(1f, fill = false), strip, PaddingValues(start = 10.dp, end = 4.dp), Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
                 val here = i == ui.at
+                val chip by animateColorAsState(if (here) c.accent else c.fill, label = "tab")
+                val ink = if (here) c.onAccent else c.ink
                 Row(
-                    Modifier.animateItem().widthIn(max = 168.dp).height(44.dp).drawBehind {
-                        if (here) {
-                            val r = 14.dp.toPx(); val f = 10.dp.toPx()
-                            drawPath(Path().apply {
-                                moveTo(-f, size.height); quadraticTo(0f, size.height, 0f, size.height - f); lineTo(0f, r); quadraticTo(0f, 0f, r, 0f)
-                                lineTo(size.width - r, 0f); quadraticTo(size.width, 0f, size.width, r); lineTo(size.width, size.height - f); quadraticTo(size.width, size.height, size.width + f, size.height); close()
-                            }, page)
-                        }
-                    }.semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }.combinedClickable(role = Role.Tab, onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, on) }) { on.showTab(i) }.padding(start = 12.dp),
+                    Modifier.animateItem().widthIn(max = 168.dp).heightIn(min = 40.dp)
+                        .semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }
+                        .clip(RoundedCornerShape(15.dp)).drawBehind { drawRect(chip) }
+                        .combinedClickable(role = Role.Tab, onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, on) }) { on.showTab(i) }
+                        .padding(start = 11.dp, end = if (here) 2.dp else 13.dp),
                     Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
                 ) {
-                    TabMark(p, ui.moving)
-                    T(p.title, Modifier.weight(1f, fill = false), 14.sp, if (here) 600 else 400, if (here) c.ink else c.mute, grow = false)
-                    if (here) Box(Modifier.size(32.dp, 44.dp).semantics { contentDescription = "Close tab" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp, c.mute) }
-                    else {
-                        Spacer(Modifier.width(4.dp))
-                        Box(Modifier.size(1.dp, 16.dp).background(c.mute.copy(alpha = if (i == ui.at - 1) 0f else .45f)))
-                    }
+                    TabMark(p, ui.moving, ink)
+                    T(p.title, Modifier.weight(1f, fill = false), 14.sp, if (here) 600 else 500, ink, grow = false)
+                    if (here) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = "Close tab" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 13.dp, ink) }
                 }
             }
         }
@@ -164,9 +172,9 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
 
 /** A tab's small picture, ringed with progress while files are arriving in it. */
 @Composable
-private fun TabMark(p: Pane, moving: Moving?) {
+private fun TabMark(p: Pane, moving: Moving?, ink: Color = c.ink) {
     val ring = moving?.takeIf { it.intoPath == p.path }?.part
-    val track = c.mute.copy(alpha = .3f); val fill = c.accent
+    val track = ink.copy(alpha = .3f); val fill = if (ink == c.onAccent) ink else c.accent
     Box(Modifier.size(20.dp).drawBehind {
         if (ring != null) {
             val s = Stroke(2.dp.toPx())
@@ -175,10 +183,10 @@ private fun TabMark(p: Pane, moving: Moving?) {
     }, Alignment.Center) {
         val em = if (ring != null) 1.1.dp else 1.8.dp
         when (p.place) {
-            Place.FOLDER -> FolderArt(c.tint, em, papers = false)
-            Place.PHONE -> Icon(Ic.PHONE, if (ring != null) 12.dp else 17.dp)
-            Place.CARD -> Icon(Ic.SD, if (ring != null) 12.dp else 17.dp)
-            Place.KIND -> Icon(Ic.GRID, if (ring != null) 11.dp else 16.dp)
+            Place.FOLDER -> FolderArt(if (ink == c.onAccent) ink else c.tint, em, papers = false)
+            Place.PHONE -> Icon(Ic.PHONE, if (ring != null) 12.dp else 17.dp, ink)
+            Place.CARD -> Icon(Ic.SD, if (ring != null) 12.dp else 17.dp, ink)
+            Place.KIND -> Icon(Ic.GRID, if (ring != null) 11.dp else 16.dp, ink)
         }
     }
 }
@@ -198,7 +206,7 @@ private fun RowScope.SelectionHead(p: Pane, ui: BrowseUi, on: BrowseDo) {
 }
 
 @Composable
-private fun Panes(ui: BrowseUi, on: BrowseDo, app: Do, modifier: Modifier) {
+private fun Panes(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
     val count = ui.panes.size
     val pager = rememberPagerState(ui.at) { count }
     val now by rememberUpdatedState(ui.at)
@@ -210,27 +218,32 @@ private fun Panes(ui: BrowseUi, on: BrowseDo, app: Do, modifier: Modifier) {
         if (ui.at in 0 until count && pager.currentPage != ui.at) if (kotlin.math.abs(pager.currentPage - ui.at) == 1) pager.animateScrollToPage(ui.at) else pager.scrollToPage(ui.at)
     }
     HorizontalPager(pager, modifier.fillMaxWidth(), beyondViewportPageCount = 1, userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
-        ui.panes.getOrNull(i)?.let { PaneView(it, ui, on, app) }
+        ui.panes.getOrNull(i)?.let { PaneView(it, ui, on) }
+    }
+}
+
+/** Where you are, or how many files are marked. One row, shared by every tab. */
+@Composable
+private fun PaneHead(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
+    val marking = ui.selected.isNotEmpty()
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (marking) 6.dp else 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (marking) SelectionHead(p, ui, on) else {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                val shown = p.crumbs.takeLast(3)
+                shown.forEachIndexed { i, (name, path) ->
+                    val last = i == shown.lastIndex
+                    Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else c.mute) }
+                    if (!last) Icon(Ic.NEXT, 12.dp, c.mute, modifier = Modifier.padding(horizontal = 3.dp))
+                }
+            }
+            FolderButtons(p, ui, on, app)
+        }
     }
 }
 
 @Composable
-private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
+private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
     Column(Modifier.fillMaxSize()) {
-        val marking = ui.selected.isNotEmpty() && p.id == ui.pane?.id
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (marking) 6.dp else 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (marking) SelectionHead(p, ui, on) else {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    val shown = p.crumbs.takeLast(3)
-                    shown.forEachIndexed { i, (name, path) ->
-                        val last = i == shown.lastIndex
-                        Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else c.mute) }
-                        if (!last) Icon(Ic.NEXT, 12.dp, c.mute, modifier = Modifier.padding(horizontal = 3.dp))
-                    }
-                }
-                FolderButtons(p, ui, on, app)
-            }
-        }
         val rows = p.rows
         val bottom = PaddingValues(bottom = if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp)
         when {
@@ -376,6 +389,7 @@ private fun Overview(ui: BrowseUi, on: BrowseDo) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
             Row(Modifier.padding(start = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(Labels.count(ui.panes.size, "tab"), Modifier.weight(1f), 19.sp, 600)
+                Box(Modifier.height(44.dp).tap(onClick = on::closeAllTabs).padding(horizontal = 10.dp), Alignment.Center) { T("Close all", size = 15.5.sp, weight = 500, color = c.danger) }
                 Box(Modifier.height(44.dp).tap(onClick = on::newTab).padding(horizontal = 10.dp), Alignment.Center) { T("New tab", size = 15.5.sp, weight = 500, color = c.accent) }
                 Box(Modifier.height(44.dp).tap { on.overview(false) }.padding(horizontal = 10.dp), Alignment.Center) { T("Done", size = 15.5.sp, weight = 600, color = c.accent) }
             }
@@ -407,7 +421,7 @@ private fun FolderButtons(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
     val folder = p.place != Place.KIND
     val create = Action(Ic.NEWF, "New folder or file") { on.sheet(com.chimezie.tidy.browse.Sheet.Create) }
     val view = Action(Ic.RULES, "View and sorting") { on.sheet(com.chimezie.tidy.browse.Sheet.View) }
-    ButtonGroup(listOfNotNull(create.takeIf { folder }, view), {
+    ButtonGroup(listOfNotNull(create.takeIf { folder && !(ui.rail.on && RailItem.NEW !in ui.rail.off) }, view), {
         val favourite = p.path in ui.home.favourites
         val here = listOfNotNull(
             Action(Ic.CHECK, "Select all") { on.selectAll() }.takeIf { !p.rows.isNullOrEmpty() },
@@ -416,6 +430,7 @@ private fun FolderButtons(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
             Action(Ic.WAND, "Sort this folder") { app.sortFolder(p.path) }.takeIf { folder },
             Action(Ic.TEXT, "Copy path") { on.copyPath(p.path) }.takeIf { folder },
             Action(Ic.OPEN, "Open a path") { on.openPath() },
+            Action(Ic.GEAR, "Edit side bar") { on.sheet(com.chimezie.tidy.browse.Sheet.SideBar) },
         )
         val go = places(app, Screen.BROWSE)
         MenuList(p.title, listOf(here, go[0].filterNot { it.on }, go[1]))

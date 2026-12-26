@@ -1,6 +1,7 @@
 package com.chimezie.tidy.browse
 
 import androidx.compose.runtime.Immutable
+import com.chimezie.tidy.core.browse.Rail
 import com.chimezie.tidy.core.browse.Entry
 import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.browse.Op
@@ -40,6 +41,7 @@ enum class Naming { FOLDER, FILE, RENAME }
 sealed interface Sheet {
     data object View : Sheet
     data object Create : Sheet
+    data object SideBar : Sheet
     data class Name(val kind: Naming, val text: String, val problem: String? = null, val target: String? = null) : Sheet
     /** What can be done with one file or folder. [fromHome] when it was held on Home rather than in its folder. */
     data class Item(val entry: Entry, val favourite: Boolean, val fromHome: Boolean = false) : Sheet
@@ -67,6 +69,7 @@ data class BrowseUi(
     val moving: Moving? = null, val hidden: Boolean = false, val home: Home = Home(),
     /** Paths that have just arrived, shown tinted. */
     val arrived: Set<String> = emptySet(), val now: Long = 0,
+    val rail: Rail = Rail.standard,
 ) {
     val pane: Pane? get() = panes.getOrNull(at)
     /** The picked rows in the current tab, in the order shown. */
@@ -80,6 +83,9 @@ interface BrowseDo {
     fun newTab() {}
     fun showTab(i: Int) {}
     fun closeTab(i: Int) {}
+    fun closeAllTabs() {}
+    fun closeOtherTabs(i: Int) {}
+    fun rail(r: Rail) {}
     fun overview(on: Boolean) {}
     fun tap(e: Entry) {}
     fun hold(e: Entry) {}
