@@ -186,7 +186,7 @@ fun Home(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
             Column(Modifier.padding(top = if (full.isEmpty()) 14.dp else 24.dp).animateContentSize(spring(.85f, 500f))) {
                 Row3(Modifier.semantics { stateDescription = if (open) "Expanded" else "Collapsed" }.tap { open = !open }, 14.dp, line = !open) {
                     Box(Modifier.size(24.dp), Alignment.Center) { if (ui.busy) Icon(Ic.CLOCK, 22.dp, c.mute) else Icon(Ic.CHECK, 22.dp, Color(0xFF2EA66B), 2.6f) }
-                    Words(if (ui.busy && total == 0) "Checking ${files(clear.size, "folder")}" else "${files(clear.size, "folder")} sorted", if (open) "Tap one to move its files" else "Nothing to do in ${if (clear.size == 1) "it" else "these"}")
+                    Words(if (ui.busy && total == 0) "Checking ${files(clear.size, "folder")}" else "${files(clear.size, "folder")} sorted", if (ui.busy && total == 0) "This takes a moment" else if (open) "Tap one to move its files" else "Nothing to do in ${if (clear.size == 1) "it" else "these"}")
                     Icon(Ic.NEXT, 18.dp, c.mute, modifier = Modifier.rotate(turn))
                 }
                 if (open) for (row in clear.chunked(4)) Row(Modifier.padding(top = 10.dp, bottom = 8.dp)) {

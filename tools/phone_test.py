@@ -141,8 +141,7 @@ sh("input keyevent HOME"); put("Download/Arrived later.pdf", old=False)
 until(lambda: has("Documents/PDFs/Arrived later.pdf"), "a new download is filed by itself, with the app in the background", 420)
 print(sh(f"dumpsys jobscheduler {APP} | grep -iE 'trigger|required|satisfied|ready|delay' | head -30") if failed and "filed by itself" in failed[-1] else "")
 
-fresh(); tap("\\d folders? sorted"); time.sleep(1); shot("home-open")
-print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); shot("dark-1"); sh("input keyevent BACK"); time.sleep(1); shot("dark-settings"); sh("input keyevent BACK"); time.sleep(2); shot("dark-home"); tap("History"); time.sleep(1); shot("dark-history"); tap("Rules"); time.sleep(1); shot("dark-rules"); tap("Unsorted"); time.sleep(1); shot("dark-unsorted")
+print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); shot("dark-1"); sh("input keyevent BACK"); time.sleep(1); shot("dark-settings"); sh("input keyevent BACK"); time.sleep(2); shot("dark-home"); tap("\\d folders? sorted"); time.sleep(1); shot("dark-home-open"); tap("History"); time.sleep(1); shot("dark-history"); tap("Rules"); time.sleep(1); shot("dark-rules"); tap("Unsorted"); time.sleep(1); shot("dark-unsorted")
 
 crash = sh("logcat -d -b crash"); note(APP not in crash, "never crashed")
 if APP in crash: print(crash[-6000:])
