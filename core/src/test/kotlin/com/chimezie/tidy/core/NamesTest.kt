@@ -45,3 +45,11 @@ class NamesTest {
         assertFalse("a clock set back must not freeze a file", Skip.settling(FileItem("/a", 1, 90_000), 1_000))
     }
 }
+
+class PlaceNamesTest {
+    @org.junit.Test fun foldersUseTheNamesPeopleKnow() {
+        fun check(want: String, folder: String) = org.junit.Assert.assertEquals(want, placeName(folder))
+        check("Downloads", "/storage/emulated/0/Download"); check("Phone storage", "/storage/emulated/0"); check("Camera", "/storage/emulated/0/DCIM/Camera")
+        check("WhatsApp", "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent"); check("Work", "/storage/emulated/0/Documents/Work/")
+    }
+}

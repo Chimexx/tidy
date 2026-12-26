@@ -1,5 +1,17 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -147,11 +159,23 @@ fun Page(
 
 @Composable
 fun BoxScope.TopGlass(b: Backdrop, title: String, back: () -> Unit, right: (@Composable () -> Unit)? = null) =
-    Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp, 12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp, 12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp, shadow = false), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
         T(title, Modifier.weight(1f), weight = 600)
         right?.invoke()
     }
+
+/** A one-line text field that keeps the cursor where the person left it, and starts it after what's already there. */
+@Composable
+fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, done: (() -> Unit)? = null) {
+    var v by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    LaunchedEffect(text.isEmpty()) { if (text.isEmpty()) v = TextFieldValue() }
+    BasicTextField(
+        v, { v = it; onChange(it.text) }, modifier, singleLine = true, cursorBrush = SolidColor(Blue),
+        textStyle = TextStyle(color = c.ink, fontFamily = Onest, fontWeight = FontWeight.Medium, fontSize = 17.sp),
+        keyboardOptions = KeyboardOptions(imeAction = if (done != null) ImeAction.Done else ImeAction.Search), keyboardActions = KeyboardActions(onDone = { done?.invoke() }),
+    )
+}
 
 @Composable
 fun BoxScope.BottomGlass(b: Backdrop, content: @Composable BoxScope.() -> Unit) =

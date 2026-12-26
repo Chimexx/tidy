@@ -53,3 +53,10 @@ object Sizes {
 
     private fun trim(v: Double) = String.format(Locale.ROOT, "%.1f", v).removeSuffix(".0")
 }
+
+/** What to call a folder: the names people know rather than the ones on disk. */
+fun placeName(folder: String): String = when (val n = folder.trimEnd('/').substringAfterLast('/')) {
+    "Download" -> "Downloads"
+    "0", "" -> "Phone storage"
+    else -> if (n.startsWith("WhatsApp ") || "/com.whatsapp/" in folder) "WhatsApp" else n
+}

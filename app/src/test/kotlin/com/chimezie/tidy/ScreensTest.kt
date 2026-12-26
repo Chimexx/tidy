@@ -31,15 +31,21 @@ import org.robolectric.annotation.Config
 class ScreensTest(private val name: String, private val dark: Boolean) {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun draws() {
+    @Test fun draws() = draw(if (dark) "dark" else "light")
+
+    /** A Galaxy S21 is narrower than the design, so everything is checked at its width too. */
+    @Test @Config(qualifiers = "w360dp-h800dp-xhdpi") fun drawsNarrow() { if (!dark) draw("narrow") }
+
+    private fun draw(kind: String) {
         val ui = Sample.screens.getValue(name).copy(theme = if (dark) Theme.DARK else Theme.LIGHT)
         // The sorting screen never comes to rest, so it is held at one moment.
         rule.setContent { TidyApp(ui, object : Do {}, Sample::look, freeze = .3f) }
         rule.waitForIdle()
-        val cut = ArrayList<String>()
+        val cut = ArrayList<String>(); val wrapped = ArrayList<String>()
         rule.onAllNodes(SemanticsMatcher("text") { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) != null }, useUnmergedTree = true).fetchSemanticsNodes().forEach { n ->
             val out = ArrayList<TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
             val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+            out.firstOrNull()?.let { if (it.lineCount > 1) wrapped += "$name $kind: " + text }
             out.firstOrNull()?.let { if (it.isLineEllipsized(it.lineCount - 1)) cut += text }
         }
         val long = cut.filter { '.' !in it }
@@ -49,8 +55,9 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
         rule.runOnUiThread { PixelCopy.request(w, shot, { copied = it }, Handler(Looper.getMainLooper())) }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("picture taken", PixelCopy.SUCCESS, copied)
-        val f = File("build/screens/$name-${if (dark) "dark" else "light"}.png"); f.parentFile!!.mkdirs()
+        val f = File("build/screens/$name-$kind.png"); f.parentFile!!.mkdirs()
         FileOutputStream(f).use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (wrapped.isNotEmpty()) File("build/screens/wrapped.txt").appendText(wrapped.joinToString("\n", postfix = "\n"))
         assertTrue("cut short on $name: $long", long.isEmpty())
     }
 

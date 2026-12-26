@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chimezie.tidy.core.placeName
 import com.chimezie.tidy.core.Act
 import com.chimezie.tidy.core.FileItem
 import com.chimezie.tidy.core.Kind
@@ -237,7 +238,7 @@ private fun DragCard(f: FileItem, h: Dp, bins: Int, step: Float, fall: Float, ne
         }.softShadow(28.dp, c.shadow).background(if (c.dark) Color(0xFF26262D) else Color.White, RoundedCornerShape(28.dp)).border(1.dp, c.line, RoundedCornerShape(28.dp)).padding(14.dp),
     ) {
         Thumb(f, Modifier.weight(1f).fillMaxWidth(), 16.dp, 34.dp)
-        T(f.name, Modifier.padding(top = 12.dp), weight = 600); Sub("${Sizes.text(f.size)}, from ${f.folder.substringAfterLast('/')}")
+        T(f.name, Modifier.padding(top = 12.dp), weight = 600); Sub("${Sizes.text(f.size)}, from ${placeName(f.folder)}")
     }
 }
 
@@ -292,7 +293,7 @@ fun SessionPage(ui: Ui, on: Do) {
     val s = ui.session ?: return
     Page("History", on::back, s.shown, "${files(s.entries.size)}, ${ago(s.id, ui.now)}", if (s.undone) "Do it again" else if (s.live == 1) "Put it back" else "Put all ${s.live} back", onAction = { on.undoSession(s) }) {
         itemsIndexed(s.entries) { i, e ->
-            fun dir(p: String) = p.substringBeforeLast('/').substringAfterLast('/')
+            fun dir(p: String) = placeName(p.substringBeforeLast('/', ""))
             Row3(pad = 11.dp) {
                 Thumb(FileItem(if (e.undone || e.act == Act.COPY) e.from else e.to, 0, 0), Modifier.size(40.dp, 48.dp))
                 Words(e.name, when { e.undone -> "Back in ${dir(e.from)}"; e.act == Act.TRASH -> "${dir(e.from)} to Trash"; e.act == Act.RENAME -> "Now ${e.to.substringAfterLast('/')}"; e.act == Act.COPY -> "Copied to ${dir(e.to)}"; else -> "${dir(e.from)} to ${dir(e.to)}" }, weight = 500)
@@ -435,7 +436,7 @@ fun SearchPage(ui: Ui, on: Do) {
     val b = rememberBackdrop()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), contentPadding = PaddingValues(20.dp, 144.dp, 20.dp, 40.dp)) {
-            items(ui.hits, { it.path }) { f -> Row3(Modifier.tap { on.openFile(f) }, 11.dp) { Thumb(f, Modifier.size(40.dp, 48.dp)); Words(f.name, "In ${f.folder.substringAfterLast('/')}, ${Sizes.text(f.size)}", weight = 500) } }
+            items(ui.hits, { it.path }) { f -> Row3(Modifier.tap { on.openFile(f) }, 11.dp) { Thumb(f, Modifier.size(40.dp, 48.dp)); Words(f.name, "In ${placeName(f.folder)}, ${Sizes.text(f.size)}", weight = 500) } }
             if (ui.hits.isEmpty() && ui.query.isNotBlank() && !ui.busy) item { T("No files match", Modifier.padding(top = 50.dp, bottom = 6.dp), 24.sp, 700); T("Try part of the name, or choose All.", color = c.mute) }
         }
         Column(Modifier.statusBarsPadding().padding(top = 12.dp)) {
@@ -443,7 +444,7 @@ fun SearchPage(ui: Ui, on: Do) {
                 Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = on::back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
                 Box(Modifier.weight(1f), Alignment.CenterStart) {
                     if (ui.query.isEmpty()) T("Search files", size = 17.sp, weight = 500, color = c.mute)
-                    BasicTextField(ui.query, on::search, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = c.ink, fontFamily = Onest, fontWeight = FontWeight.Medium, fontSize = 17.sp), cursorBrush = SolidColor(Blue))
+                    Field(ui.query, on::search, Modifier.fillMaxWidth())
                 }
                 if (ui.query.isNotEmpty()) Box(Modifier.size(52.dp, 56.dp).semantics { contentDescription = "Clear" }.tap(sink = .9f) { on.search("") }, Alignment.Center) { Icon(Ic.CLOSE, 20.dp) }
             }
@@ -467,7 +468,7 @@ fun DupesPage(ui: Ui, on: Do) {
                 Row3 {
                     Row(Modifier.weight(1f).tap { on.compare(i) }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                         Box(Modifier.size(56.dp, 58.dp)) { Thumb(show, Modifier.rotate(-7f).alpha(.55f).size(42.dp, 50.dp)); Thumb(show, Modifier.offset(13.dp, 7.dp).rotate(4f).border(2.dp, c.bg, RoundedCornerShape(10.dp)).size(42.dp, 50.dp)) }
-                        Words(new ?: show.name, when { d.keep == null -> if (d.group.why == Why.EDITED) "One is edited, so both stay" else if (d.group.why == Why.BURST) "Taken moments apart" else "Keeping every version"; d.group.identical -> "Removing ${d.gone.size}, ${Sizes.text(d.gone.sumOf { it.size })}"; else -> "${d.group.versions[d.keep].quality}, from ${show.folder.substringAfterLast('/')}" }, extra = if (new != null) "Was ${show.name}" else null)
+                        Words(new ?: show.name, when { d.keep == null -> if (d.group.why == Why.EDITED) "One is edited, so both stay" else if (d.group.why == Why.BURST) "Taken moments apart" else "Keeping every version"; d.group.identical -> "Removing ${d.gone.size}, ${Sizes.text(d.gone.sumOf { it.size })}"; else -> "${d.group.versions[d.keep].quality}, from ${placeName(show.folder)}" }, extra = if (new != null) "Was ${show.name}" else null)
                     }
                     Check(d.keep != null, "Remove other versions of ${show.name}") { on.toggleDupe(i) }
                 }

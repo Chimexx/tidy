@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chimezie.tidy.core.placeName
 import com.chimezie.tidy.core.Genres
 import com.chimezie.tidy.core.Kind
 import com.chimezie.tidy.core.Names
@@ -102,7 +103,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
             val last = remember { arrayOfNulls<Sheet>(1) }; if (ui.sheet != null) last[0] = ui.sheet
             AnimatedVisibility(ui.sheet != null, Modifier.align(Alignment.BottomCenter), slideInVertically(spring(.82f, 420f)) { it }, slideOutVertically(tween(200)) { it }) {
                 last[0]?.let { s ->
-                    Column(Modifier.imePadding().navigationBarsPadding().padding(10.dp).fillMaxWidth().glass(b, 34.dp).clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(20.dp, 26.dp, 20.dp, 18.dp)) { SheetBody(s, ui, on, look) }
+                    Column(Modifier.imePadding().navigationBarsPadding().padding(10.dp).fillMaxWidth().glass(b, 34.dp, under = c.scrim).clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(20.dp, 26.dp, 20.dp, 18.dp)) { SheetBody(s, ui, on, look) }
                 }
             }
         }
@@ -138,7 +139,7 @@ private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Lo
         is Sheet.Name -> {
             H(s.title); T("Name", Modifier.padding(top = 16.dp, bottom = 8.dp), 15.sp, 500)
             val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            BasicTextField(s.text, on::typed, Modifier.fillMaxWidth().focusRequester(focus).background(soft, RoundedCornerShape(20.dp)).padding(18.dp, 17.dp), singleLine = true, textStyle = TextStyle(color = c.ink, fontFamily = Onest, fontWeight = FontWeight.Medium, fontSize = 17.sp), cursorBrush = SolidColor(Blue), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { on.submitName() })
+            Field(s.text, on::typed, Modifier.fillMaxWidth().focusRequester(focus).background(soft, RoundedCornerShape(20.dp)).padding(18.dp, 17.dp), on::submitName)
             Gap(18.dp); Main(s.button, enabled = s.text.isNotBlank(), onClick = on::submitName); Plain("Cancel", onClick = on::closeSheet)
         }
         is Sheet.Clash -> {
@@ -176,7 +177,7 @@ private fun Compare(i: Int, d: DupeUi, ui: Ui, on: Do, soft: androidx.compose.ui
             val on1 = d.keep == null || d.keep == v; val f = g.versions[v]
             Column(Modifier.weight(1f).semantics { stateDescription = if (on1) "Keep" else "Remove" }.tap { on.keep(i, v) }.alpha(if (on1) 1f else .62f).background(soft, RoundedCornerShape(22.dp)).then(if (on1) Modifier.border(3.dp, Blue, RoundedCornerShape(22.dp)) else Modifier).padding(8.dp, 8.dp, 8.dp, 12.dp)) {
                 Thumb(f.item, Modifier.fillMaxWidth().height(104.dp), 15.dp, if (row.size > 2) 15.dp else 19.dp)
-                Column(Modifier.padding(4.dp, 10.dp, 0.dp, 0.dp)) { T(if (on1) "Keep" else "Remove", weight = 700); if (f.quality != Sizes.text(f.item.size)) T(f.quality, size = 14.sp); T(Sizes.text(f.item.size), size = 14.sp); T(f.item.folder.substringAfterLast('/'), size = 14.sp) }
+                Column(Modifier.padding(4.dp, 10.dp, 0.dp, 0.dp)) { T(if (on1) "Keep" else "Remove", weight = 700); if (f.quality != Sizes.text(f.item.size)) T(f.quality, size = 14.sp); T(Sizes.text(f.item.size), size = 14.sp); T(placeName(f.item.folder), size = 14.sp) }
             }
         }
     }

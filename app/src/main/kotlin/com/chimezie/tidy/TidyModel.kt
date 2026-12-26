@@ -2,6 +2,7 @@ package com.chimezie.tidy
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.chimezie.tidy.core.placeName
 import com.chimezie.tidy.core.Duplicates
 import com.chimezie.tidy.core.FileItem
 import com.chimezie.tidy.core.Genres
@@ -456,7 +457,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     }
 
     override fun filter(k: Kind?) { set { it.copy(filter = k) }; search(it.query) }
-    override fun openFile(f: FileItem) { file = f; set { it.copy(sheet = Sheet.File(f, "In ${f.folder.substringAfterLast('/')}, ${Sizes.text(f.size)}")) } }
+    override fun openFile(f: FileItem) { file = f; set { it.copy(sheet = Sheet.File(f, "In ${placeName(f.folder)}, ${Sizes.text(f.size)}")) } }
     override fun view() { file?.let { ask(Ask.View(it.path)) }; closeSheet() }
     override fun share() { file?.let { ask(Ask.Share(it.path)) }; closeSheet() }
 
@@ -469,7 +470,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun move() {
         val f = file ?: return
-        chosen = { n -> set { it.copy(sheet = null) }; background { val r = e.lock.withLock { e.sorter.run("File moved", f.folder.substringAfterLast('/'), e.jobs(listOf(f to n), e.copies(f))) }; if (r.done == 1) changed(r.session, r, "${if (e.copies(f)) "Copied" else "Moved"} to $n") else toast(if (r.end == Sorter.End.FULL) "Not enough space to move that" else "That file is no longer there") } }
+        chosen = { n -> set { it.copy(sheet = null) }; background { val r = e.lock.withLock { e.sorter.run("File moved", placeName(f.folder), e.jobs(listOf(f to n), e.copies(f))) }; if (r.done == 1) changed(r.session, r, "${if (e.copies(f)) "Copied" else "Moved"} to $n") else toast(if (r.end == Sorter.End.FULL) "Not enough space to move that" else "That file is no longer there") } }
         set { it.copy(sheet = Sheet.Folders("Move to")) }
     }
 
@@ -477,7 +478,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         val f = file ?: return
         named = { t ->
             background {
-                val n = Names.rename(f.name, t); val id = e.history.start("File renamed", f.folder.substringAfterLast('/'), false, now())
+                val n = Names.rename(f.name, t); val id = e.history.start("File renamed", placeName(f.folder), false, now())
                 val to = n?.let { e.lock.withLock { e.sorter.rename(File(f.path), it, into = id) } }
                 if (to == null) toast(if (n == f.name) "That’s already its name" else "That name is already taken") else changed(id, Sorter.Result(id, 1, emptyList(), Sorter.End.DONE, listOf(File(f.path), to)), "Renamed")
             }
@@ -487,7 +488,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun trashFile() {
         val f = file ?: return
-        confirmed = { background { val r = e.lock.withLock { e.sorter.trash(listOf(File(f.path)), "File removed", f.folder.substringAfterLast('/')) }; if (r.done == 1) { set { it.copy(large = it.large?.minus(f)) }; changed(r.session, r, "Moved to Trash") } else toast("That file is no longer there") } }
+        confirmed = { background { val r = e.lock.withLock { e.sorter.trash(listOf(File(f.path)), "File removed", placeName(f.folder)) }; if (r.done == 1) { set { it.copy(large = it.large?.minus(f)) }; changed(r.session, r, "Moved to Trash") } else toast("That file is no longer there") } }
         set { it.copy(sheet = Sheet.Confirm("Move this file to Trash?", "You can restore it for 30 days.", "Move to Trash")) }
     }
 
@@ -551,7 +552,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         if (sel.isEmpty()) return
         confirmed = {
             background {
-                val r = e.lock.withLock { e.sorter.trash(sel.map { File(it.path) }, "Large files removed", sel[0].folder.substringAfterLast('/')) }
+                val r = e.lock.withLock { e.sorter.trash(sel.map { File(it.path) }, "Large files removed", placeName(sel[0].folder)) }
                 e.announce(r.touched)
                 set { it.copy(large = it.large.orEmpty() - sel.toSet(), picked = emptySet(), screen = Screen.HOME) }
                 toast("${files(r.done)} moved to Trash") { background { val b = e.lock.withLock { e.sorter.undo(r.session) }; e.announce(b.touched); told(b, "Put back"); refresh() } }
@@ -606,7 +607,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         AutoSort.schedule(e.context, e.store); refresh()
     }
 
-    override fun restore(t: Trashed) { background { runCatching { e.lock.withLock { e.trash.restore(t) } }.onSuccess { f -> e.announce(listOf(f)); toast("Restored to ${f.parentFile?.name}") }.onFailure { toast("That couldn’t be restored") }; val l = e.trash.list(); set { it.copy(trash = l) }; refresh() } }
+    override fun restore(t: Trashed) { background { runCatching { e.lock.withLock { e.trash.restore(t) } }.onSuccess { f -> e.announce(listOf(f)); toast("Restored to ${placeName(f.parent.orEmpty())}") }.onFailure { toast("That couldn’t be restored") }; val l = e.trash.list(); set { it.copy(trash = l) }; refresh() } }
 
     override fun emptyTrash() {
         val n = it.trash.size

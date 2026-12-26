@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /** What sits behind the glass. Put [Modifier.behindGlass] on the content and [glass] on what floats over it. */
 @Stable
@@ -52,25 +54,29 @@ private val vivid = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturatio
 private val canBlur = Build.VERSION.SDK_INT >= 31
 
 @Composable
-fun Modifier.glass(b: Backdrop, radius: Dp, tint: Color = c.glass): Modifier {
+fun Modifier.glass(b: Backdrop, radius: Dp, shadow: Boolean = true, under: Color = Color.Transparent): Modifier {
     val p = c
     val layer = rememberGraphicsLayer()
     var at by remember { mutableStateOf(Offset.Zero) }
     val shape = RoundedCornerShape(radius)
     return onGloballyPositioned { at = it.positionInRoot() }
-        .softShadow(radius, p.shadow)
+        .then(if (shadow) Modifier.softShadow(radius, p.shadow) else Modifier)
         .clip(shape)
         .drawBehind {
             val d = b.origin - at
             val r = 26.dp.toPx()
             layer.renderEffect = if (canBlur) BlurEffect(r, r, TileMode.Clamp) else null
             layer.colorFilter = vivid
-            layer.record {
+            // Blurred with room to spare on every side: a blur fades out at its own edges, which would let sharp text through.
+            val m = (r * 2).roundToInt()
+            layer.record(size = IntSize(size.width.roundToInt() + 2 * m, size.height.roundToInt() + 2 * m)) {
                 drawRect(p.bg)
-                translate(d.x, d.y) { drawLayer(b.layer) }
+                translate(d.x + m, d.y + m) { drawLayer(b.layer) }
             }
-            drawLayer(layer)
-            drawRect(if (canBlur) tint else tint.copy(alpha = 0.96f))
+            drawRect(p.bg)
+            translate(-m.toFloat(), -m.toFloat()) { drawLayer(layer) }
+            drawRect(under)
+            drawRect(if (canBlur) p.glass else p.glass.copy(alpha = 0.96f))
         }
         .border(1.dp, p.edge, shape)
 }

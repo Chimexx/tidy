@@ -1,0 +1,121 @@
+"""Uses the finished APK on a real (emulated) Android phone and checks the files it leaves behind."""
+import os, re, struct, subprocess, sys, time, zlib, xml.etree.ElementTree as ET
+
+APK, OUT = sys.argv[1], sys.argv[2]
+APP = "com.chimezie.tidy"
+SD = "/sdcard"
+os.makedirs(OUT, exist_ok=True)
+failed = []
+
+def adb(*a, check=False):
+    r = subprocess.run(["adb", *a], capture_output=True, text=True, timeout=180)
+    if check and r.returncode: raise SystemExit(f"adb {a}: {r.stdout}{r.stderr}")
+    return r.stdout
+def sh(c): return adb("shell", c)
+def has(p): return "yes" in sh(f"[ -e '{SD}/{p}' ] && echo yes")
+def note(ok, what):
+    print(("PASS  " if ok else "FAIL  ") + what, flush=True)
+    if not ok: failed.append(what)
+n = [0]
+def shot(name):
+    n[0] += 1
+    with open(f"{OUT}/{n[0]:02d}-{name}.png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+def nodes():
+    for _ in range(4):
+        sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
+        x = sh("cat /sdcard/ui.xml")
+        if x.startswith("<?xml"):
+            out = []
+            for e in ET.fromstring(x).iter("node"):
+                l, t, r, b = map(int, re.findall(r"-?\d+", e.get("bounds")))
+                for s in {e.get("text"), e.get("content-desc")} - {"", None}: out.append((s, (l + r) // 2, (t + b) // 2))
+            return out
+        time.sleep(1)
+    return []
+def find(pat, wait=20):
+    end = time.time() + wait
+    while True:
+        ns = nodes()
+        for s, x, y in ns:
+            if re.fullmatch(pat, s): return s, x, y
+        if time.time() > end:
+            shot("missing"); print("      on screen:", [s for s, *_ in ns][:40]); return None
+        time.sleep(.5)
+def tap(pat, wait=20, scroll=0):
+    f = None
+    for i in range(scroll + 1):
+        f = find(pat, wait if i == scroll else 1)
+        if f and f[2] < H - 260 * D or f and not scroll: break
+        if i < scroll: sh(f"input swipe {W//2} {int(H*.7)} {W//2} {int(H*.4)} 400"); time.sleep(.6)
+    if not f: note(False, f"find “{pat}” to tap"); return False
+    sh(f"input tap {f[1]} {f[2]}"); time.sleep(.8); return True
+def see(pat, wait=20): f = find(pat, wait); note(bool(f), f"shows “{pat}”" + (f" ({f[0]})" if f else "")); return f
+def until(ok, what, wait=30):
+    end = time.time() + wait
+    while time.time() < end:
+        if ok(): note(True, what); return True
+        time.sleep(1)
+    note(False, what); return False
+
+def png(w, h, seed):
+    raw = b"".join(b"\0" + bytes(v for x in range(w) for v in ((x * 255 // w) ^ seed, y * 255 // h, (x * y // 97) % 256)) for y in range(h))
+    c = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + c(b"IDAT", zlib.compress(raw)) + c(b"IEND", b"")
+def put(path, data=None, old=True):
+    with open("/tmp/f", "wb") as f: f.write(data if data is not None else path.encode() * 50)
+    sh(f"mkdir -p '{SD}/{os.path.dirname(path)}'"); adb("push", "/tmp/f", f"{SD}/{path}", check=True)
+    if old: sh(f"touch -d '2026-01-05 10:00:00' '{SD}/{path}'")
+
+ARTISTS = ["Burna Boy", "Wizkid", "Davido", "Asake", "Tems", "Rema", "Olamide", "Ayra Starr", "Nathaniel Bassey", "Sinach", "Mercy Chinwo", "Dunsin Oyekan", "Kendrick Lamar", "Drake", "SZA", "Usher", "Kabza De Small", "DJ Maphorisa", "Fela Kuti", "Flavour", "Chief Osadebe", "King Sunny Ade", "K1 De Ultimate", "Pasuma", "Bob Marley", "Phyno", "Ada Ehi", "Tyla", "M.I Abaga", "Fireboy DML"]
+
+W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]); D = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160
+print(f"Android {sh('getprop ro.build.version.release').strip()}, {W}x{H}, {W/D:.0f} dp wide")
+adb("install", "-r", APK, check=True); sh("logcat -c")
+for f in ["Tenancy agreement.pdf", "installer.apk", "notes.docx", "mystery.xyz"]: put("Download/" + f)
+put("Download/holiday.png", png(240, 180, 0)); put("Download/tour (1).mp4", b"same film" * 9000); put("Movies/Videos/tour.mp4", b"same film" * 9000)
+put("Download/Lease.pdf", b"new lease"); put("Documents/PDFs/Lease.pdf", b"old lease"); put("Download/half.pdf.crdownload")
+
+print("\nSetting up"); sh(f"am start -W -n {APP}/.MainActivity"); see("Get started"); shot("welcome"); tap("Get started")
+see("Allow access to your files"); shot("access"); tap("Open settings"); time.sleep(2)
+note("settings" in sh("dumpsys activity activities | grep -m1 -i ResumedActivity").lower(), "opens the phone's own file access page"); shot("system-page")
+sh(f"appops set {APP} MANAGE_EXTERNAL_STORAGE allow"); sh("input keyevent BACK"); time.sleep(1); sh(f"am start -n {APP}/.MainActivity")
+see("Which folders get messy\\?"); shot("pick"); tap("Look through \\d+ folders?")
+see("\\d+ files? to sort", 40); shot("home")
+
+print("\nSorting Downloads"); tap("Downloads"); see("Edit rules"); time.sleep(1); shot("preview"); tap("Sort \\d+ files?")
+see("1 name is already taken"); shot("name-taken"); tap("Keep both and sort"); time.sleep(.5); shot("sorting"); see(".* is sorted", 40); shot("done")
+for f in ["Documents/PDFs/Tenancy agreement.pdf", "Documents/PDFs/Lease (2).pdf", "Pictures/Images/holiday.png", "Download/mystery.xyz", "Download/half.pdf.crdownload"]: note(has(f), f"file is at {f}")
+note(sh(f"cat '{SD}/Documents/PDFs/Lease.pdf'") == "old lease", "the file already there is untouched")
+note("2026-01-05" in sh(f"ls -l '{SD}/Documents/PDFs/Tenancy agreement.pdf'"), "dates are kept")
+tap("Undo"); until(lambda: has("Download/Tenancy agreement.pdf") and has("Download/holiday.png") and not has("Documents/PDFs/Lease (2).pdf"), "Undo puts them back")
+see("\\d+ files? to sort", 40)
+
+print("\nDuplicates"); tap("1 duplicate", scroll=4); time.sleep(1); shot("duplicates"); tap("Accept all"); time.sleep(1); shot("confirm"); tap("Remove.*")
+until(lambda: has("Movies/Videos/tour.mp4") and not has("Download/tour (1).mp4"), "keeps the sorted copy and removes the other"); time.sleep(1); shot("removed")
+tap("Undo"); until(lambda: has("Download/tour (1).mp4"), "Undo brings the copy back")
+
+print("\nSongs by genre, looked up online")
+for a in ARTISTS: put(f"Music/{a} - Song.mp3")
+sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort", 40); tap("Songs by genre", scroll=3)
+for i in range(60):
+    ns = [s for s, *_ in nodes()]
+    if any("Matched by artist" in s for s in ns): break
+    time.sleep(3)
+shot("genres"); tap("Sort \\d+ songs?", 60); see(".*sorted", 60); shot("songs-done")
+got = {}
+for line in sh(f"find {SD}/Music -name '*Song.mp3'").split("\n"):
+    if line: got.setdefault(line.split("/")[-2], []).append(line.split("/")[-1].replace(" - Song.mp3", "").strip())
+for g, a in sorted(got.items()): print(f"      {g}: {', '.join(sorted(a))}")
+note(sum(len(a) for g, a in got.items() if g != "Music") >= 15, f"finds a genre for most artists ({sum(len(a) for g, a in got.items() if g != 'Music')} of {len(ARTISTS)})")
+
+print("\nAutomatic sorting"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort", 40)
+tap("Settings"); shot("settings"); tap("Automatic sorting"); time.sleep(1); shot("auto"); tap("Downloads"); time.sleep(1); tap("As files arrive"); time.sleep(1); shot("auto-on")
+sh("input keyevent HOME"); put("Download/Arrived later.pdf", old=False)
+until(lambda: has("Documents/PDFs/Arrived later.pdf"), "a new download is filed by itself, with the app closed", 420)
+
+print("\nDark theme"); sh("cmd uimode night yes"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); shot("dark-1"); sh("input keyevent BACK"); time.sleep(1); shot("dark-2"); sh("input keyevent BACK"); time.sleep(2); shot("dark-home"); tap("History"); time.sleep(1); shot("dark-history"); tap("Rules"); time.sleep(1); shot("dark-rules"); tap("Unsorted"); time.sleep(1); shot("dark-unsorted")
+
+crash = sh("logcat -d -b crash"); note(APP not in crash, "never crashed")
+if APP in crash: print(crash[-6000:])
+print(f"\n{len(failed)} failed"); sys.exit(bool(failed))
