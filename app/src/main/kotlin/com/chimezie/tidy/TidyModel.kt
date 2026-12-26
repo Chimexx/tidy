@@ -124,6 +124,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private val filed = ArrayList<Filed>()
     private val skipped = HashSet<String>()
     private var index: List<FileItem> = emptyList()
+    /** Files on memory cards, read when search first needs them. */
+    @Volatile private var cardIndex: List<FileItem>? = null
     private var scan: Job? = null; private var deep: Job? = null; private var finding: Job? = null; private var toasting: Job? = null; private var counting: Job? = null; private var learning: Job? = null
 
     private fun basics() = set { u ->
@@ -271,7 +273,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
             Screen.MERGE -> { set { it.copy(screen = s, marked = emptySet(), spots = null) }; loadSpots() }
             Screen.TRASH -> background { val t = e.trash.list(); set { it.copy(screen = s, trash = t, now = now()) } }
             Screen.INBOX -> set { it.copy(screen = s, sheet = null, picked = emptySet()) }
-            Screen.LARGE, Screen.SEARCH -> { set { it.copy(screen = s, picked = emptySet()) }; if (s == Screen.SEARCH) search(it.query) }
+            Screen.LARGE, Screen.SEARCH -> { set { it.copy(screen = s, picked = emptySet()) }; if (s == Screen.SEARCH) { cardIndex = null; search(it.query) } }
             else -> set { it.copy(screen = s, sheet = null) }
         }
     }
@@ -902,7 +904,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         finding = background {
             if (index.isEmpty() && e.access) index = e.everything()
             val time = now()
-            val pool = index.filter { f -> n.holds(f, time) }.sortedByDescending { it.modified }
+            val also = cardIndex ?: e.onCards().also { cardIndex = it }
+            val pool = (index + also).filter { f -> n.holds(f, time) }.sortedByDescending { it.modified }
             val named = pool.filter { f -> val name = f.name.lowercase(); words.all { it in name } }.take(MOST_HITS)
             fun show(l: List<FileItem>, done: Boolean) = set { u -> if (u.query == q && u.narrow == n) u.copy(hits = l, finding = !done) else u }
             val deeper = n.inside && words.isNotEmpty()
@@ -938,7 +941,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     private fun changed(id: Long, r: Sorter.Result, text: String) {
         e.announce(r.touched)
-        index = e.everything(); search(it.query)
+        index = e.everything(); cardIndex = null; search(it.query)
         toast(text) { background { val b = e.lock.withLock { e.sorter.undo(id) }; e.announce(b.touched); index = e.everything(); search(it.query); told(b, "Put back"); refresh() } }
         refresh()
     }

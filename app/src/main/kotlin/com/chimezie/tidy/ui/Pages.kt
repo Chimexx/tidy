@@ -1,6 +1,13 @@
 package com.chimezie.tidy.ui
 
-import androidx.compose.ui.geometry.CornerRadius
+import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -92,7 +99,7 @@ internal fun TopTitle(title: String, sub: String? = null, right: @Composable Row
 @Composable
 internal fun Item(
     title: String, sub: String = "", line: Boolean = true, enabled: Boolean = true, lines: Int = 1, go: (() -> Unit)? = null,
-    modifier: Modifier = Modifier, art: @Composable BoxScope.() -> Unit, below: (@Composable () -> Unit)? = null, end: @Composable RowScope.() -> Unit = {},
+    modifier: Modifier = Modifier, art: @Composable BoxScope.() -> Unit, end: @Composable RowScope.() -> Unit = {},
 ) {
     val color = c.line
     Row(
@@ -108,7 +115,6 @@ internal fun Item(
                 }
                 end()
             }
-            below?.invoke()
         }
     }
 }
@@ -211,24 +217,33 @@ private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width
 
 @Composable
 private fun Drive(v: Volume, last: Boolean, go: () -> Unit) {
-    val used = (v.total - v.free).coerceAtLeast(0)
     val known = v.total > 0
     Item(
         if (v.removable) v.name else "Internal storage", if (known) "" else "Can’t be read", line = !last, go = go,
         art = { GlassArt(if (v.removable) Color(0xFF7C7C86) else c.tint, if (v.removable) Ic.SD else Ic.PHONE, 3.7.dp) },
-        // The amount is a bar of its own. Drawn inside the pill it lit only one side and made the figures look pushed over.
-        below = if (!known) null else ({
-            val track = c.ink.copy(alpha = .1f); val fill = c.tint; val part = (used.toFloat() / v.total).coerceIn(0f, 1f)
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).drawBehind {
-                val r = CornerRadius(size.height / 2)
-                drawRoundRect(track, cornerRadius = r); drawRoundRect(fill, size = Size(maxOf(size.height, size.width * part), size.height), cornerRadius = r)
-            })
-        }),
-    ) {
-        if (known) Box(Modifier.height(26.dp).background(c.tint.copy(alpha = .22f), CircleShape).padding(horizontal = 12.dp), Alignment.Center) {
-            T("${Sizes.text(used)} / ${Sizes.text(v.total)}", size = 11.5.sp, weight = 500, align = TextAlign.Center, grow = false)
-        }
-    }
+    ) { if (known) Used((v.total - v.free).coerceAtLeast(0), v.total) }
+}
+
+/** How full a drive is: the pill fills up to its mark when it appears, with one glint of light passing over it. */
+@Composable
+private fun Used(used: Long, total: Long) {
+    val part = (used.toFloat() / total).coerceIn(0f, 1f)
+    val grown = remember { Animatable(0f) }
+    LaunchedEffect(part) { grown.animateTo(part, tween(1_100, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+    val glint = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(500); glint.animateTo(1f, tween(900, easing = LinearEasing)) }
+    val back = c.tint.copy(alpha = .2f); val front = c.tint.copy(alpha = if (c.dark) .5f else .4f)
+    Box(
+        Modifier.clip(CircleShape).background(back).drawBehind {
+            val w = size.width * grown.value
+            drawRect(front, size = Size(w, size.height))
+            val g = glint.value
+            if (g > 0f && g < 1f) clipRect(right = w) {
+                val wide = size.width * .35f; val x = -wide + (size.width + 2 * wide) * g
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .28f), Color.Transparent), x - wide / 2, x + wide / 2))
+            }
+        }.heightIn(min = 27.dp).padding(horizontal = 13.dp, vertical = 8.dp), Alignment.Center,
+    ) { T("${Sizes.text(used)} / ${Sizes.text(total)}", Modifier.midCaps(11.5.sp), 11.5.sp, 600, grow = false) }
 }
 
 // ---- Tidy up

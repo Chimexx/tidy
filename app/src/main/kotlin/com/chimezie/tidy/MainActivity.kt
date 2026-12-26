@@ -1,5 +1,7 @@
 package com.chimezie.tidy
 
+import android.os.storage.StorageVolume
+import android.os.storage.StorageManager
 import android.speech.RecognizerIntent
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -90,6 +92,13 @@ class MainActivity : ComponentActivity() {
             TidyApp(ui, model, model::look, browse = browse, files = files)
         }
     }
+
+    /** A card put in or taken out while Tidy is open shows at once. */
+    private val cards = object : StorageManager.StorageVolumeCallback() {
+        override fun onStateChanged(volume: StorageVolume) { files.refresh() }
+    }
+    override fun onStart() { super.onStart(); getSystemService(StorageManager::class.java)?.registerStorageVolumeCallback(mainExecutor, cards) }
+    override fun onStop() { getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cards); super.onStop() }
 
     override fun onResume() { super.onResume(); model.resumed(); files.refresh() }
 

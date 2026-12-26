@@ -69,7 +69,7 @@ fun ProgressDot(b: Backdrop, m: Moving, open: () -> Unit) {
             drawArc(track, 0f, 360f, false, Offset(gap, gap), area, style = style)
             if (part > 0f) drawArc(fill, -90f, 360f * part, false, Offset(gap, gap), area, style = style)
         }, Alignment.Center,
-    ) { if (m.paused) Icon(Ic.PAUSE, 18.dp) else T(m.percent, size = 12.sp, weight = 600, grow = false) }
+    ) { if (m.paused) Icon(Ic.PAUSE, 18.dp) else T(m.percent, Modifier.midCaps(12.sp), 12.sp, 600, grow = false) }
 }
 
 /** Every job going on, small and side by side. */

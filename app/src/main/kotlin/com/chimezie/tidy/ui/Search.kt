@@ -138,12 +138,12 @@ private fun Lately(all: List<String>, on: Do) = Column(Modifier.padding(horizont
 @Composable
 private fun Chip(text: String, on: Boolean, go: () -> Unit) =
     Box(Modifier.height(40.dp).semantics { stateDescription = if (on) "Selected" else "Not selected" }.tap(onClick = go).background(if (on) c.accent.copy(alpha = .18f) else Color.Transparent, CircleShape).border(if (on) 1.6.dp else 1.dp, if (on) c.accent else c.ink.copy(alpha = .22f), CircleShape).padding(horizontal = 16.dp), Alignment.Center) {
-        T(text, size = 14.5.sp, weight = if (on) 600 else 400, grow = false)
+        T(text, Modifier.midCaps(14.5.sp), 14.5.sp, if (on) 600 else 400, grow = false)
     }
 
 @Composable
 private fun Removable(text: String, label: String, go: () -> Unit = {}, remove: () -> Unit) =
     Row(Modifier.height(40.dp).background(c.fill, CircleShape), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.widthIn(max = 240.dp).height(40.dp).tap(onClick = go).padding(start = 16.dp), Alignment.Center) { T(text, size = 14.5.sp, grow = false) }
+        Box(Modifier.widthIn(max = 240.dp).height(40.dp).tap(onClick = go).padding(start = 16.dp), Alignment.Center) { T(text, Modifier.midCaps(14.5.sp), 14.5.sp, grow = false) }
         Box(Modifier.size(38.dp, 40.dp).semantics { contentDescription = label }.tap(sink = .85f, onClick = remove), Alignment.Center) { Icon(Ic.CLOSE, 12.dp, c.mute) }
     }

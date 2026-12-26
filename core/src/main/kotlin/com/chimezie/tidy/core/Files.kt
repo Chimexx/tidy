@@ -58,8 +58,12 @@ object Sizes {
 /** WhatsApp opens photos and videos from its own folders, so a file taken out of them stops opening in the chat. */
 fun isWhatsApp(path: String): Boolean = "/com.whatsapp" in path || "/WhatsApp/Media/" in path || "/WhatsApp Business/Media/" in path
 
+/** Where Android puts a memory card or a USB stick. The phone's own storage is under "emulated". */
+private val card = Regex("^/?storage/(?!emulated(?:/|$)|self(?:/|$))[^/]+")
+
 /** A folder's whole path the way a person would say it: "VidMate › Video". [path] is relative to the phone's storage. */
 fun trail(path: String): String = when {
+    card.containsMatchIn(path) -> path.replace(card, "").trim('/').let { if (it.isEmpty()) "SD card" else "SD card › ${trail(it)}" }
     isWhatsApp("/$path/") -> "WhatsApp"
     path.isBlank() -> "Phone storage"
     else -> path.trim('/').split('/').joinToString(" › ") { placeName(it) }

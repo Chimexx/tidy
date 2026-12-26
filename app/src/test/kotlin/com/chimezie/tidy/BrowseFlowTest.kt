@@ -104,6 +104,15 @@ class BrowseFlowTest {
         until("own") { ui.viewer is Viewer.Text }; assertNull((ui.viewer as Viewer.Text).readOnly)
     }
 
+    @Test fun aCardIsReadSearchedAndKeepsItsOwnTrash() {
+        val card = tmp.newFolder("card"); File(card, "Movies").mkdirs(); File(card, "Movies/trip.mp4").writeText("x")
+        e = Engine(ApplicationProvider.getApplicationContext<Application>(), root, { true }, cards = { listOf(card) }); start()
+        m.openHere(Category.VIDEOS.path); until("listed with the phone's") { ui.pane!!.rows.orEmpty().map { it.name }.toSet() == setOf("trip.mp4", "clip.mp4") }
+        m.trashOne(row("trip.mp4")); until("deleted") { !File(card, "Movies/trip.mp4").exists() && ui.toast?.undo == true }
+        assertEquals(1, File(card, ".TidyTrash").listFiles()!!.count { it.name.endsWith("trip.mp4") })
+        m.undo(); until("back") { File(card, "Movies/trip.mp4").exists() }
+    }
+
     @Test fun onlyALongDeleteIsShown() {
         start(); val line = Transfers(e.transfer); val request = Request(Op.MOVE, listOf("${root.path}/Download/a.pdf"), "${root.path}/Download")
         fun delete(millis: Long) = Task("Deleting", "deleted", { 10 }, deleting = true) { w -> repeat(10) { Thread.sleep(millis / 10); w.wrote(1) }; Outcome(1, emptyList(), emptyList(), End.DONE, emptyList()) }

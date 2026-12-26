@@ -143,7 +143,7 @@ fun Plain(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
 @Composable
 fun Pill(text: String, on: Boolean = false, idle: Color = c.fill, pad: Dp = 16.dp, height: Dp = 44.dp, onClick: () -> Unit) {
     val bg by animateColorAsState(if (on) c.ink else idle, label = "pill")
-    Box(Modifier.height(height).semantics { if (on) stateDescription = "Selected" }.tap(onClick = onClick).background(bg, CircleShape), Alignment.Center) { T(text, Modifier.padding(horizontal = pad), 15.sp, 600, if (on) c.bg else c.ink) }
+    Box(Modifier.height(height).semantics { if (on) stateDescription = "Selected" }.tap(onClick = onClick).background(bg, CircleShape), Alignment.Center) { T(text, Modifier.padding(horizontal = pad).midCaps(15.sp), 15.sp, 600, if (on) c.bg else c.ink) }
 }
 
 @Composable

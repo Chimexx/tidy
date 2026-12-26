@@ -1,5 +1,10 @@
 package com.chimezie.tidy.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
@@ -81,6 +86,19 @@ val c: Palette @Composable get() = Colors.current
 @OptIn(ExperimentalTextApi::class)
 private fun face(w: Int) = Font(R.font.onest, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 val Onest = FontFamily(face(400), face(500), face(600), face(700))
+
+/**
+ * Makes a line of text exactly as tall as its capitals and figures, so that centring it centres what is seen.
+ * A font's own box has uneven room above and below, which shows in a small pill, more so at some screen sizes.
+ */
+fun Modifier.midCaps(size: TextUnit) = layout { text, room ->
+    val p = text.measure(room.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val caps = (size.toPx() * CAPS).roundToInt(); val base = p[FirstBaseline]
+    if (base == AlignmentLine.Unspecified) layout(p.width, p.height) { p.place(0, 0) } else layout(p.width, caps) { p.place(0, caps - base) }
+}
+
+/** How tall Onest's capitals and figures are for its size. */
+private const val CAPS = .707f
 
 /** All text goes through here. [lines] = 1 never wraps; it ends in "…" when it can't fit. */
 @Composable

@@ -101,8 +101,18 @@ data class Trashed(val file: File, val from: String, val at: Long) {
 }
 
 /** Deleted files wait in a hidden folder. Each has a small note beside it saying where it came from. */
-class Trash(private val dir: File, private val mover: Mover) {
+class Trash(
+    private val home: File, private val mover: Mover,
+    /** Memory cards. What is deleted from one waits on that card, which is instant and takes no room on the phone. */
+    private val cards: () -> List<File> = { emptyList() },
+) {
+    private fun dirFor(f: File): File {
+        val card = cards().firstOrNull { f.path.startsWith(it.path + "/") } ?: return home
+        return File(card, home.name).takeIf { it.isDirectory || it.mkdirs() } ?: home
+    }
+
     fun put(f: File, now: Long, watch: Watch = Watch.None): File {
+        val dir = dirFor(f)
         dir.mkdirs()
         File(dir, ".nomedia").apply { if (!exists()) runCatching { createNewFile() } }
         val from = f.path
@@ -111,7 +121,7 @@ class Trash(private val dir: File, private val mover: Mover) {
         return try { mover.move(f, dir, name, watch) } catch (e: IOException) { note(File(dir, name)).delete(); throw e }
     }
 
-    fun list(): List<Trashed> = dir.listFiles().orEmpty().filter { !it.name.startsWith(".") && !it.name.endsWith(NOTE) }.mapNotNull { f ->
+    fun list(): List<Trashed> = (listOf(home) + cards().map { File(it, home.name) }).distinct().flatMap { it.listFiles().orEmpty().toList() }.filter { !it.name.startsWith(".") && !it.name.endsWith(NOTE) }.mapNotNull { f ->
         runCatching { Line.parse(note(f).readText()).let { Trashed(f, it[0], it[1].toLong()) } }.getOrNull()
     }.sortedByDescending { it.at }
 

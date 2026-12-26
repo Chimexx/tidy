@@ -1,5 +1,6 @@
 package com.chimezie.tidy.data
 
+import com.chimezie.tidy.browse.Drives
 import com.chimezie.tidy.core.Kind
 import com.chimezie.tidy.ui.SpotUi
 import com.chimezie.tidy.core.isWhatsApp
@@ -35,12 +36,14 @@ import org.json.JSONException
 class Engine(
     val context: Context, val root: File = Environment.getExternalStorageDirectory(),
     private val hasAccess: () -> Boolean = { Environment.isExternalStorageManager() }, val lookup: GenreLookup = GenreLookup(),
+    /** The top of each memory card and USB stick plugged in now. */
+    val cards: () -> List<File> = { emptyList() },
 ) {
     val store = Store(context)
     private val dir = File(context.filesDir, "tidy")
     val history = History(File(dir, "history"))
     private val mover = Mover()
-    val trash = Trash(File(root, ".TidyTrash"), mover)
+    val trash = Trash(File(root, ".TidyTrash"), mover, cards)
     val sorter = Sorter(mover, trash, history)
     val transfer = Transfer(mover, trash, history)
     val media = Media(dir)
@@ -123,6 +126,19 @@ class Engine(
         }
         walk(root, 0)
         for (p in builtInSources.first { it.id == "whatsapp" }.dirs) if (p.startsWith("Android/")) out += list(File(root, p))
+        return out
+    }
+
+    /** The same for memory cards. Apart, because sorting works on the phone's own folders only. */
+    fun onCards(): List<FileItem> {
+        val out = ArrayList<FileItem>()
+        fun walk(d: File, depth: Int) {
+            if (depth > 12) return
+            for (f in d.listFiles().orEmpty()) if (!f.name.startsWith(".")) {
+                if (f.isDirectory) { if (!(depth == 0 && f.name == "Android")) walk(f, depth + 1) } else if (f.isFile && !Skip.file(f.name)) out += FileItem.of(f)
+            }
+        }
+        cards().forEach { walk(it, 0) }
         return out
     }
 
@@ -237,7 +253,9 @@ class Engine(
     companion object {
         const val WHATSAPP = "whatsapp"
         @Volatile private var one: Engine? = null
-        fun get(c: Context): Engine = one ?: synchronized(this) { one ?: Engine(c.applicationContext).also { one = it } }
+        private fun make(c: Context): Engine { val drives = Drives(c); return Engine(c, cards = { drives.all().filter { it.removable }.map { File(it.path) } }) }
+
+        fun get(c: Context): Engine = one ?: synchronized(this) { one ?: make(c.applicationContext).also { one = it } }
         fun isLarge(f: FileItem, now: Long) = f.size >= 100_000_000L && now - f.modified > 182L * History.DAY && !f.path.contains("/Android/")
     }
 }

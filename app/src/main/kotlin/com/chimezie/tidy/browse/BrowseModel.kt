@@ -142,6 +142,9 @@ class BrowseModel(
     /** Draws the tabs as they stand and reads their folders, the one in front first. */
     private fun show() {
         val v = volumes()
+        // A card that has been taken out leaves its tabs with nothing to show.
+        val lost = tabs.list.indices.filter { i -> tabs.list[i].path.let { p -> p.startsWith("/storage/") && v.none { p == it.path || p.startsWith(it.path + "/") } } }
+        if (lost.isNotEmpty()) { for (i in lost) tabs = tabs.go(root, i); e.store.tabs = tabs.save(); toast("The card was taken out") }
         set { u -> u.copy(panes = tabs.list.map { t -> blank(t.id, t.path, v) }, at = tabs.at) }
         watch(tabs.current.path)
         loading?.cancel()
@@ -165,7 +168,7 @@ class BrowseModel(
 
     private fun everything(): List<Entry> {
         kinds?.let { (at, list) -> if (now() - at < 5_000) return list }
-        val list = e.everything().map { Entry(it.path, false, it.size, it.modified) }
+        val list = (e.everything() + e.onCards()).map { Entry(it.path, false, it.size, it.modified) }
         kinds = now() to list
         return list
     }
