@@ -7,6 +7,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chimezie.tidy.core.Kind
+import com.chimezie.tidy.core.archive.Archives
+import com.chimezie.tidy.core.archive.Packing
+import com.chimezie.tidy.core.browse.Made
+import com.chimezie.tidy.core.placeName
+import com.chimezie.tidy.core.view.Json
+import com.chimezie.tidy.core.view.Opens
+import com.chimezie.tidy.core.view.TextDoc
 import com.chimezie.tidy.core.Sizes
 import com.chimezie.tidy.core.browse.Entry
 import com.chimezie.tidy.core.browse.FileOps
@@ -72,7 +79,7 @@ class BrowseModel(
     private var kinds: Pair<Long, List<Entry>>? = null
 
     init {
-        set { it.copy(rail = Rail.read(e.store.rail)) }
+        set { it.copy(rail = Rail.read(e.store.rail), tabsBottom = e.store.tabsBottom) }
         show()
         viewModelScope.launch { queue.moving.collect { m -> set { u -> u.copy(moving = m) } } }
         viewModelScope.launch { queue.done.collect(::finished) }
@@ -187,7 +194,7 @@ class BrowseModel(
     private fun tabsTo(t: Tabs) {
         tabs = t
         e.store.tabs = t.save()
-        set { it.copy(selected = emptySet(), sheet = null) }
+        set { it.copy(selected = emptySet(), sheet = null, viewers = emptyList()) }
         show()
     }
 
@@ -204,11 +211,17 @@ class BrowseModel(
         set { it.copy(rail = r) }
     }
 
+    override fun tabsBottom(on: Boolean) {
+        e.store.tabsBottom = on
+        set { it.copy(tabsBottom = on, sheet = null) }
+    }
+
     override fun overview(on: Boolean) = set { it.copy(overview = on, selected = emptySet(), sheet = null) }
 
     override fun back(): Boolean {
         val pane = it.pane
         when {
+            it.viewer != null -> closeViewer()
             it.sheet != null -> sheet(null)
             it.overview -> overview(false)
             it.selected.isNotEmpty() -> clearSelection()
@@ -224,7 +237,7 @@ class BrowseModel(
         when {
             it.selected.isNotEmpty() -> hold(e)
             e.folder -> openHere(e.path)
-            else -> asks.tryEmit(BrowseAsk.View(e.path))
+            else -> open(e.path)
         }
     }
 
@@ -353,11 +366,16 @@ class BrowseModel(
         val picked = it.picked
         if (picked.size == 1) return item(picked[0])
         if (picked.isEmpty()) return
-        work {
-            val bytes = picked.sumOf { weigh(File(it.path)) }
-            sheet(Sheet.Details(Labels.of(picked.map { it.path }), listOf("Size" to Sizes.text(bytes), "In" to where(picked[0].path.substringBeforeLast('/')))))
-        }
+        sheet(Sheet.Many(picked.map { it.path }, Labels.of(picked.map { it.path })))
     }
+
+    /** What several things weigh together. */
+    private fun sizeOf(paths: List<String>) = work {
+        val bytes = paths.sumOf { weigh(File(it)) }
+        sheet(Sheet.Details(Labels.of(paths), listOf("Size" to Sizes.text(bytes), "In" to where(paths[0].substringBeforeLast('/')))))
+    }
+
+    override fun weighMarked() { (it.sheet as? Sheet.Many)?.let { s -> sizeOf(s.paths) } }
 
     private fun item(e: Entry) = sheet(Sheet.Item(e, e.folder && e.path in favourites()))
 
@@ -436,6 +454,7 @@ class BrowseModel(
         when (val s = u.sheet) {
             is Sheet.Name -> u.copy(sheet = s.copy(text = text, problem = null))
             is Sheet.GoTo -> u.copy(sheet = s.copy(text = text, problem = null))
+            is Sheet.Pack -> u.copy(sheet = s.copy(name = text, problem = null))
             else -> u
         }
     }
@@ -516,6 +535,139 @@ class BrowseModel(
             changed(listOf(made))
             toast("${made.name} created")
         }
+    }
+
+    // ---- looking at files
+
+    private val peek get() = File(e.context.cacheDir, "peek")
+
+    private fun push(v: Viewer) = set { it.copy(viewers = it.viewers + v, sheet = null) }
+
+    /** Changes the file in front, when it is still the sort asked for. */
+    private inline fun <reified V : Viewer> front(crossinline f: (V) -> Viewer) = set { u ->
+        val v = u.viewer as? V ?: return@set u
+        u.copy(viewers = u.viewers.dropLast(1) + f(v))
+    }
+
+    override fun open(path: String) {
+        if (Opens.of(path.substringAfterLast('/')) == null) { asks.tryEmit(BrowseAsk.View(path)); return }
+        // A file looked at from inside an archive is a temporary copy, so changes to it would be lost.
+        val temporary = path.startsWith(peek.path + "/")
+        push(Viewer.Loading(path))
+        work {
+            val read = Viewing.read(File(path), temporary)
+            // It may have been closed while still being read.
+            set { u -> if ((u.viewer as? Viewer.Loading)?.path != path) u else u.copy(viewers = u.viewers.dropLast(1) + read) }
+        }
+    }
+
+    private fun pop() {
+        set { it.copy(viewers = it.viewers.dropLast(1)) }
+        if (it.viewers.isEmpty()) work { peek.deleteRecursively() }
+    }
+
+    override fun closeViewer() {
+        val v = it.viewer ?: return
+        when {
+            v is Viewer.Text && v.leaving -> keepEditing()
+            v is Viewer.Text && v.changed -> front<Viewer.Text> { it.copy(leaving = true) }
+            v is Viewer.Archive && v.choosing -> extractChoice(false)
+            v is Viewer.Archive && v.marked.isNotEmpty() -> front<Viewer.Archive> { it.copy(marked = emptySet()) }
+            v is Viewer.Archive && v.dir.isNotEmpty() -> archiveDir(v.dir.substringBeforeLast('/', ""))
+            else -> pop()
+        }
+    }
+
+    override fun discard() = pop()
+    override fun keepEditing() = front<Viewer.Text> { it.copy(leaving = false) }
+    override fun edit(on: Boolean) = front<Viewer.Text> { if (it.readOnly != null) it else it.copy(editing = on) }
+    override fun draft(text: String) = front<Viewer.Text> { it.copy(text = text, problem = if (it.json) Json.problem(text) else null) }
+
+    override fun format() = front<Viewer.Text> { v ->
+        try { Json.pretty(v.text).let { v.copy(text = it, version = v.version + 1, problem = null) } } catch (x: Json.Bad) { v.copy(problem = x.message) }
+    }
+
+    override fun save() {
+        val v = it.viewer as? Viewer.Text ?: return
+        if (v.readOnly != null || !v.changed) return
+        val text = v.text
+        work {
+            val f = File(v.path)
+            try { TextDoc.save(f, v.doc.bytes(text)) } catch (x: IOException) { toast(x.message ?: "It couldn’t be saved"); return@work }
+            front<Viewer.Text> { if (it.path == v.path) it.copy(saved = text, leaving = false) else it }
+            changed(listOf(f))
+            toast("Saved")
+        }
+    }
+
+    override fun sortTable(column: Int) = front<Viewer.Grid> { v ->
+        val up = if (v.sorted == column) !v.ascending else true
+        v.copy(sorted = column, ascending = up, rows = v.table.sorted(column, up))
+    }
+
+    // ---- archives
+
+    override fun archiveDir(dir: String) = front<Viewer.Archive> { it.copy(dir = dir) }
+    override fun archiveMark(path: String) = front<Viewer.Archive> { it.copy(marked = if (path in it.marked) it.marked - path else it.marked + path) }
+    override fun extractChoice(on: Boolean) = front<Viewer.Archive> { v ->
+        val others = tabs.list.map { it.path }.filter { !it.startsWith(KIND) } + "$root/Download"
+        v.copy(choosing = on, places = others.distinct().filter { it != v.path.substringBeforeLast('/') && File(it).isDirectory }.map { it to where(it) })
+    }
+
+    /** Looks at one file inside without unpacking the rest. */
+    override fun archiveOpen(path: String) {
+        val v = it.viewer as? Viewer.Archive ?: return
+        toast("Opening ${path.substringAfterLast('/')}")
+        work {
+            peek.deleteRecursively(); peek.mkdirs()
+            val out = File(Archives.extract(File(v.path), peek, setOf(path)), path)
+            if (!out.isFile) return@work toast("That file couldn’t be opened")
+            open(out.path)
+        }
+    }
+
+    override fun extract(into: String?) {
+        val v = it.viewer as? Viewer.Archive ?: return
+        val archive = File(v.path)
+        val only = v.marked.takeIf { m -> m.isNotEmpty() }
+        pop()
+        unpack(archive, into ?: archive.parent.orEmpty(), only)
+    }
+
+    override fun extractHere(path: String) { sheet(null); unpack(File(path), path.substringBeforeLast('/'), null) }
+
+    private fun unpack(archive: File, into: String, only: Set<String>?) {
+        val total = { Archives.list(archive, Int.MAX_VALUE).filter { f -> !f.folder && (only == null || only.any { f.path == it || f.path.startsWith("$it/") }) }.sumOf { it.size } }
+        queueMade(Task("Unpacking", "unpacked", total) { watch ->
+            Made.run(e.history, "${archive.name} unpacked", archive, now()) { Archives.extract(archive, File(into), only, watch) }
+        }, listOf(archive.path), into, archive.name)
+    }
+
+    private fun queueMade(task: Task, sources: List<String>, into: String, label: String) {
+        queue.add(Request(Op.COPY, sources, into), OnClash.KEEP_BOTH, label, where(into), task)
+        if (!askedToNotify) { askedToNotify = true; asks.tryEmit(BrowseAsk.Notify) }
+    }
+
+    override fun compress(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val parent = paths[0].substringBeforeLast('/')
+        // Lists such as Images gather files from everywhere, so the archive goes where the first one is.
+        val into = it.pane?.takeIf { p -> p.place != Place.KIND }?.path ?: parent
+        val name = if (paths.size == 1) File(paths[0]).let { f -> if (f.isDirectory) f.name else f.nameWithoutExtension }.trimStart('.') else placeName(into)
+        sheet(Sheet.Pack(paths, into, name.ifEmpty { "Archive" }))
+    }
+
+    override fun packAs(kind: Packing) = set { u -> (u.sheet as? Sheet.Pack)?.let { u.copy(sheet = it.copy(kind = kind)) } ?: u }
+
+    override fun packGo() {
+        val s = it.sheet as? Sheet.Pack ?: return
+        FileOps.problem(s.name)?.let { why -> return set { it.copy(sheet = s.copy(problem = why)) } }
+        val name = "${s.name.trim()}.${s.kind.ext}"
+        set { it.copy(sheet = null, selected = emptySet()) }
+        val sources = s.paths.map(::File)
+        queueMade(Task("Packing", "packed", { sources.sumOf(::weigh) }) { watch ->
+            Made.run(e.history, "$name packed", sources[0], now()) { Archives.pack(sources, File(s.into), name, s.kind, watch) }
+        }, s.paths, s.into, name)
     }
 
     // ---- view, sheets and messages

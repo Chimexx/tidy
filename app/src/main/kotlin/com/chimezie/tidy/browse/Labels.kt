@@ -21,7 +21,7 @@ object Labels {
         else -> "${count(((seconds + 1800) / 3600).toInt(), "hour")} left"
     }
 
-    fun headline(m: Moving) = "${if (m.paused) "Paused: " else ""}${if (m.op == Op.COPY) "Copying" else "Moving"} ${m.label} to ${m.into}"
+    fun headline(m: Moving) = "${if (m.paused) "Paused: " else ""}${m.doing ?: if (m.op == Op.COPY) "Copying" else "Moving"} ${m.label} to ${m.into}"
 
     fun progress(m: Moving): String = listOfNotNull(
         "${Sizes.text(m.done)} of ${Sizes.text(m.total)}",

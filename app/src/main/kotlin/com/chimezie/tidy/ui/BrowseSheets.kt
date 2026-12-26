@@ -31,6 +31,8 @@ import com.chimezie.tidy.browse.Naming
 import com.chimezie.tidy.browse.Sheet as Menu
 import com.chimezie.tidy.browse.ViewMode
 import com.chimezie.tidy.core.browse.OnClash
+import com.chimezie.tidy.core.archive.Packing
+import com.chimezie.tidy.core.view.Opens
 import com.chimezie.tidy.core.browse.Op
 import com.chimezie.tidy.core.browse.SortBy
 
@@ -70,6 +72,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             for ((by, label, ic) in listOf(Triple(SortBy.NAME, "name", Ic.TEXT), Triple(SortBy.DATE, "date", Ic.CLOCK), Triple(SortBy.SIZE, "size", Ic.SORT)))
                 Line(ic, "Sort by $label", modifier = Modifier.chosen(by == pane.sort), go = { on.sort(by) }) { Picked(by == pane.sort) }
             Line(Ic.EYE, "Show hidden files", "Names that start with a dot", go = on::showHidden) { Toggle(ui.hidden, "Show hidden files", on::showHidden) }
+            Line(Ic.DOWN_PLAIN, "Tabs at the bottom", "Within reach of your thumb", go = { on.tabsBottom(!ui.tabsBottom) }) { Toggle(ui.tabsBottom, "Tabs at the bottom") { on.tabsBottom(!ui.tabsBottom) } }
             if (pane.place != com.chimezie.tidy.browse.Place.KIND) Line(Ic.WAND, "Sort this folder", "Move files into place with your rules", go = { on.sheet(null); app.sortFolder(pane.path) })
         }
         Menu.Create -> {
@@ -91,6 +94,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             SheetHead(e.name, "In ${folderOf(e.path, ui.root)}")
             fun carry(op: Op) { on.copyOne(e, op); if (s.fromHome) app.go(Screen.BROWSE) }
             if (!e.folder) Line(Ic.OPEN, "Open with", go = { on.openWith(e.path) })
+            if (!e.folder && Opens.of(e.name) == Opens.ARCHIVE) Line(Ic.ZIP, "Extract here", go = { on.extractHere(e.path) })
             if (s.fromHome) Line(Ic.FOLDER, "Show in its folder", go = { on.showInFolder(e.path); app.go(Screen.BROWSE) })
             if (e.folder) {
                 Line(Ic.PLUS, "Open in a new tab", go = { on.clearSelection(); on.openTab(e.path) })
@@ -99,6 +103,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             Line(Ic.COPY, "Copy", go = { carry(Op.COPY) })
             Line(Ic.MOVE, "Move", go = { carry(Op.MOVE) })
             Line(Ic.PEN, "Rename", go = { on.rename(e) })
+            Line(Ic.ZIP, "Compress", "Pack into a ZIP or 7z file", go = { on.compress(listOf(e.path)) })
             if (!e.folder) Line(Ic.SHARE, "Share or send to a device", go = { on.shareOne(e.path) })
             Line(Ic.EYE, if (e.hidden) "Unhide" else "Hide", if (e.hidden) "Takes the dot off the name" else "Puts a dot in front of the name", go = { on.hide(e) })
             Line(Ic.TEXT, "Copy path", go = { on.copyPath(e.path) })
@@ -125,6 +130,19 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             Field(s.text, on::typed, Modifier.padding(16.dp, 6.dp).fillMaxWidth().focusRequester(focus).background(c.ink.copy(alpha = .08f), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp), hint = "Download/Music", done = on::submitPath)
             s.problem?.let { T(it, Modifier.padding(20.dp, 2.dp), 14.sp, color = c.danger, lines = 3) }
             Main("Open", Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), s.text.isNotBlank(), on::submitPath)
+        }
+        is Menu.Many -> {
+            SheetHead(s.title, "In ${folderOf(s.paths[0], ui.root)}")
+            Line(Ic.ZIP, "Compress", "Pack into a ZIP or 7z file", go = { on.compress(s.paths) })
+            Line(Ic.INFO, "Total size", go = on::weighMarked)
+        }
+        is Menu.Pack -> {
+            SheetHead("Compress", "Saved in ${folderOf("${s.into}/x", ui.root)}")
+            Field(s.name, on::typed, Modifier.padding(16.dp, 6.dp).fillMaxWidth().background(c.ink.copy(alpha = .08f), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp), hint = "Name", done = on::packGo)
+            s.problem?.let { T(it, Modifier.padding(20.dp, 2.dp), 14.sp, color = c.danger, lines = 3) }
+            Segments(Packing.entries.map { it to it.label }, s.kind, Modifier.padding(horizontal = 16.dp), on::packAs)
+            T(if (s.kind == Packing.ZIP) "Opens on almost anything" else "Usually smaller, and slower to make", Modifier.padding(20.dp, 8.dp), 14.sp, color = c.mute, lines = 2)
+            Main("Compress", Modifier.padding(16.dp, 4.dp, 16.dp, 0.dp), s.name.isNotBlank(), on::packGo)
         }
         is Menu.Details -> {
             SheetHead(s.name)

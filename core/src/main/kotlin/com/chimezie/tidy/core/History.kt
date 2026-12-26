@@ -3,7 +3,8 @@ package com.chimezie.tidy.core
 import java.io.File
 import java.io.IOException
 
-enum class Act { MOVE, COPY, TRASH, RENAME }
+/** [MADE] is something new, such as a packed or unpacked archive: undoing it puts it in Trash. */
+enum class Act { MOVE, COPY, TRASH, RENAME, MADE }
 
 data class Entry(val act: Act, val from: String, val to: String, val undone: Boolean = false) {
     val name: String get() = from.substringAfterLast('/')
@@ -193,6 +194,8 @@ class Sorter(private val mover: Mover, private val trash: Trash, val history: Hi
                     Act.TRASH -> trash.restore(to, home, File(e.from).name)
                     // The original never left. The copy goes to Trash in case it has been changed since.
                     Act.COPY -> { if (to.exists()) trash.put(to, clock()); File(e.from) }
+                    // Where it went in Trash is kept, so that it can be brought back.
+                    Act.MADE -> if (to.exists()) trash.put(to, clock()) else throw IOException("${to.name} is gone")
                 }
                 history.mark(session, i, true, back.path, e.to)
                 touched += to; touched += back
@@ -216,6 +219,7 @@ class Sorter(private val mover: Mover, private val trash: Trash, val history: Hi
                     Act.MOVE, Act.RENAME -> mover.move(from, dir, name)
                     Act.COPY -> mover.copy(from, dir, name)
                     Act.TRASH -> trash.put(from, clock())
+                    Act.MADE -> trash.restore(from, dir, name)
                 }
                 history.mark(session, i, false, e.from, to.path)
                 touched += from; touched += to

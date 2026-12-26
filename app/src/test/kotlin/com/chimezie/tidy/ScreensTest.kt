@@ -1,5 +1,9 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.ui.PdfPages
+import com.chimezie.tidy.ui.LocalPdf
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.CompositionLocalProvider
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -42,7 +46,7 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
     private fun draw(kind: String, strict: Boolean = true) {
         val ui = Sample.screens.getValue(name).copy(theme = if (dark) Theme.DARK else Theme.LIGHT)
         // The sorting screen never comes to rest, so it is held at one moment.
-        rule.setContent { TidyApp(ui, object : Do {}, Sample::look, freeze = .3f, browse = Sample.browsing[name] ?: Sample.files) }
+        rule.setContent { CompositionLocalProvider(LocalPdf provides { Pages }) { TidyApp(ui, object : Do {}, Sample::look, freeze = .3f, browse = Sample.browsing[name] ?: Sample.files) } }
         rule.waitForIdle()
         val cut = ArrayList<String>(); val wrapped = ArrayList<String>()
         rule.onAllNodes(SemanticsMatcher("text") { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) != null }, useUnmergedTree = true).fetchSemanticsNodes().forEach { n ->
@@ -62,6 +66,14 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
         FileOutputStream(f).use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         if (wrapped.isNotEmpty()) File("build/screens/wrapped.txt").appendText(wrapped.joinToString("\n", postfix = "\n"))
         if (strict) assertTrue("cut short on $name: $long", long.isEmpty())
+    }
+
+    /** Robolectric has no PDF renderer, so two blank pages stand in. */
+    private object Pages : PdfPages {
+        override val count = 2
+        override fun ratio(page: Int) = .707f
+        override fun draw(page: Int, width: Int): ImageBitmap = ImageBitmap(width, (width / .707f).toInt())
+        override fun close() {}
     }
 
     companion object {

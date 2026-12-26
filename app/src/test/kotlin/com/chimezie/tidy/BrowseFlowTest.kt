@@ -1,5 +1,7 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.core.archive.Packing
+import com.chimezie.tidy.browse.Viewer
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -57,6 +59,30 @@ class BrowseFlowTest {
     }
 
     private fun open(path: String) { m.openHere("${root.path}/$path"); until("opened $path") { ui.pane!!.path.endsWith(path) && ui.pane!!.rows != null } }
+
+    private fun view(path: String) { m.open("${root.path}/$path"); until("viewing $path") { ui.viewer != null && ui.viewer !is Viewer.Loading } }
+
+    @Test fun editsATextFileAndAsksBeforeDroppingChanges() {
+        put("Download/list.txt", "rice"); start(); view("Download/list.txt")
+        m.edit(true); m.draft("rice\nbeans"); assertTrue((ui.viewer as Viewer.Text).changed)
+        assertTrue(m.back()); assertTrue((ui.viewer as Viewer.Text).leaving); m.keepEditing()
+        m.save(); until("saved") { File(root, "Download/list.txt").readText() == "rice\nbeans" && !(ui.viewer as Viewer.Text).changed }
+        m.draft("gone"); m.closeViewer(); m.discard(); assertNull(ui.viewer)
+        assertEquals("rice\nbeans", File(root, "Download/list.txt").readText())
+    }
+
+    @Test fun packsMarkedFilesThenUnpacksTheZip() {
+        start(); open("Download"); m.compress(listOf("${root.path}/Download/a.pdf", "${root.path}/Download/b.jpg"))
+        val sheet = ui.sheet as Sheet.Pack; m.typed("Bundle"); m.packGo()
+        until("packed") { has("Download/Bundle.zip") }; assertEquals(Packing.ZIP, sheet.kind)
+        view("Download/Bundle.zip"); assertEquals(listOf("a.pdf", "b.jpg"), (ui.viewer as Viewer.Archive).rows.map { it.name })
+        m.extract(); until("unpacked") { has("Download/Bundle/a.pdf") && has("Download/Bundle/b.jpg") }
+    }
+
+    @Test fun remembersWhereTheTabsGo() {
+        start(); assertFalse(ui.tabsBottom); m.tabsBottom(true); assertTrue(ui.tabsBottom)
+        start(); assertTrue(ui.tabsBottom); m.tabsBottom(false)
+    }
 
     @Test fun browsesAndGoesBackUpToTheTop() {
         start(); assertEquals(listOf("Download", "VidMate"), names())

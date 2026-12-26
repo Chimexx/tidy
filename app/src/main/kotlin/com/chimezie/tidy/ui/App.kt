@@ -104,8 +104,9 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
     ) {
         val browsing = ui.screen == Screen.BROWSE
         val homeSheet = ui.screen == Screen.HOME && browse.sheet != null
-        BackHandler(homeSheet || menus.open != null || ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
-            if (menus.open != null) menus.open = null else if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (homeSheet) files.sheet(null) else if (!browsing || !files.back()) on.back()
+        val viewing = browse.viewer?.takeIf { browsing || ui.screen == Screen.HOME }
+        BackHandler(viewing != null || homeSheet || menus.open != null || ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
+            if (menus.open != null) menus.open = null else if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (homeSheet) files.sheet(null) else if (viewing != null) files.back() else if (!browsing || !files.back()) on.back()
         }
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -126,8 +127,9 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                     }
                 }
             }
+            viewing?.let { ViewerScreen(it, browse.toast, files) }
             // Unsorted shows its own messages at the top, where they don't cover the folders, and Files places its own.
-            val message = if (ui.screen == Screen.INBOX || browsing) null else ui.toast ?: browse.toast
+            val message = if (ui.screen == Screen.INBOX || browsing || viewing != null) null else ui.toast ?: browse.toast
             message?.let { t ->
                 val low = if (ui.screen == Screen.RULES) 90.dp else 24.dp
                 ToastBar(b, t, { if (ui.toast != null) on.undoToast() else files.undo() }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, low))

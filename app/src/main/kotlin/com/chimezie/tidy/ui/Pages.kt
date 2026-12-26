@@ -195,7 +195,7 @@ fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width(80.dp).combinedClickable(onLongClickLabel = "Actions", onLongClick = { files.actions(e) }) { files.openWith(e.path) }) {
+private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width(80.dp).combinedClickable(onLongClickLabel = "Actions", onLongClick = { files.actions(e) }) { files.open(e.path) }) {
     val f = FileItem(e.path, e.size, e.modified)
     Box(Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)).background(c.fill), Alignment.Center) {
         val picture = if (f.kind == Kind.IMAGE || f.kind == Kind.VIDEO) rememberPicture(f) else null
@@ -289,11 +289,12 @@ fun HistoryPage(ui: Ui, on: Do) = Top {
 @Composable
 private fun Past(s: Session, last: Boolean, on: Do) {
     val first = s.entries.first()
-    val (hue, ic) = when (first.act) { Act.COPY -> c.tint to Ic.COPY; Act.MOVE -> Color(0xFF8A5CF0) to Ic.MOVE; Act.TRASH -> Color(0xFFD2553F) to Ic.TRASH; Act.RENAME -> Color(0xFF2FA57F) to Ic.PEN }
+    val (hue, ic) = when (first.act) { Act.COPY -> c.tint to Ic.COPY; Act.MOVE -> Color(0xFF8A5CF0) to Ic.MOVE; Act.TRASH -> Color(0xFFD2553F) to Ic.TRASH; Act.RENAME -> Color(0xFF2FA57F) to Ic.PEN; Act.MADE -> c.tint to Ic.ZIP }
     val from = where(first.from.substringBeforeLast('/', ""))
     val route = when (first.act) {
         Act.TRASH -> "From $from"
         Act.RENAME -> "In $from"
+        Act.MADE -> "In $from"
         else -> "From $from\nTo ${where(first.to.substringBeforeLast('/', ""))}"
     }
     Item(s.shown, route, line = !last, lines = 2, go = { on.openSession(s) }, art = { GlassArt(hue, ic, 4.dp) }) {

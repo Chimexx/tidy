@@ -124,7 +124,7 @@ object Notices {
     /** What to say once it's over. Null when the person stopped it themselves. */
     fun summary(f: Finished): Pair<String, String>? {
         val o = f.outcome
-        val verb = if (f.request.op == Op.COPY) "copied" else "moved"
+        val verb = f.done ?: if (f.request.op == Op.COPY) "copied" else "moved"
         return when {
             o.end == End.FULL -> "Not enough space" to "${f.label} didn’t fit in ${f.into}"
             o.end == End.STOPPED -> null

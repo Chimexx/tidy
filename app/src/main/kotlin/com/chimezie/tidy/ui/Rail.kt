@@ -40,7 +40,7 @@ private val RailItem.icon: Ic get() = when (this) {
     RailItem.HOME -> Ic.HOME; RailItem.PHONE -> Ic.PHONE; RailItem.DOWNLOADS -> Ic.DOWN; RailItem.IMAGES -> Ic.PICTURE
     RailItem.VIDEOS -> Ic.PLAY; RailItem.AUDIO -> Ic.MUSIC; RailItem.DOCUMENTS -> Ic.DOC; RailItem.SEARCH -> Ic.SEARCH; RailItem.TRASH -> Ic.TRASH
     RailItem.NEW -> Ic.NEWF; RailItem.SELECT -> Ic.CHECK; RailItem.COPY -> Ic.COPY; RailItem.MOVE -> Ic.MOVE; RailItem.PASTE -> Ic.PASTE
-    RailItem.SEND -> Ic.SHARE; RailItem.RENAME -> Ic.PEN; RailItem.DELETE -> Ic.TRASH; RailItem.MORE -> Ic.INFO; RailItem.SORT -> Ic.WAND
+    RailItem.SEND -> Ic.SHARE; RailItem.RENAME -> Ic.PEN; RailItem.PACK -> Ic.ZIP; RailItem.DELETE -> Ic.TRASH; RailItem.MORE -> Ic.INFO; RailItem.SORT -> Ic.WAND
 }
 
 @Composable
@@ -86,6 +86,7 @@ private fun press(i: RailItem, p: Pane?, ui: BrowseUi, on: BrowseDo, app: Do) {
         RailItem.SEND -> on.share()
         RailItem.RENAME -> ui.picked.singleOrNull()?.let(on::rename) ?: Unit
         RailItem.DELETE -> on.trash()
+        RailItem.PACK -> on.compress(ui.picked.map { it.path })
         RailItem.MORE -> on.more()
         RailItem.SORT -> p?.let { app.sortFolder(it.path) } ?: Unit
         else -> Unit

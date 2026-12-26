@@ -100,11 +100,11 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
             Column(Modifier.fillMaxWidth().headerArt()) {
-                TabStrip(ui, on)
+                if (ui.tabsBottom) Spacer(Modifier.statusBarsPadding()) else TabStrip(ui, on, Modifier.statusBarsPadding().padding(top = 4.dp))
                 ui.pane?.let { PaneHead(it, ui, on, app) }
             }
             Row(Modifier.weight(1f)) {
-                val under = if (ui.clip != null) 176.dp else if (ui.moving != null) 116.dp else 8.dp
+                val under = (if (ui.clip != null) 176.dp else if (ui.moving != null) 116.dp else 8.dp) + if (ui.tabsBottom) TabsHeight else 0.dp
                 val bar: @Composable () -> Unit = { Box(Modifier.navigationBarsPadding().padding(horizontal = 6.dp)) { SideRail(ui, on, app, under) } }
                 if (ui.rail.on && !ui.rail.right) bar()
                 Panes(ui, on, Modifier.weight(1f).fillMaxHeight())
@@ -117,21 +117,28 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
             when {
                 // The bar at the bottom is only needed when the side bar can't do the same.
                 selecting && !ui.rail.carriesMarked -> Actions(b, ui, on)
-                selecting -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
-                ui.clip != null -> Clipboard(b, ui, on)
-                else -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
+                ui.clip != null && !selecting -> Clipboard(b, ui, on)
+                !ui.tabsBottom -> Spacer(Modifier.navigationBarsPadding().height(6.dp))
             }
+            if (ui.tabsBottom) TabStrip(ui, on, Modifier.navigationBarsPadding().padding(8.dp, 0.dp, 8.dp, 6.dp).glass(b, 24.dp).padding(vertical = 4.dp))
         }
     }
 }
 
+/** With the tabs underneath, they are what keeps clear of the system's bar. */
+private fun Modifier.aboveBar(ui: BrowseUi) = if (ui.tabsBottom) this else navigationBarsPadding()
+
+private val TabsHeight = 60.dp
+
 /** A held tab: its name in full, and what can be done with it. */
-private fun tabMenu(p: Pane, i: Int, on: BrowseDo) = MenuList(
+private fun tabMenu(p: Pane, i: Int, ui: BrowseUi, on: BrowseDo) = MenuList(
     p.title,
     listOf(listOfNotNull(
         Action(Ic.TEXT, "Copy path") { on.copyPath(p.path) }.takeIf { p.place != Place.KIND },
         Action(Ic.OPEN, "Open a path") { on.openPath() },
         Action(Ic.CLOSE, "Close tab") { on.closeTab(i) },
+    ), listOf(
+        Action(Ic.MOVE, if (ui.tabsBottom) "Move tabs to the top" else "Move tabs to the bottom") { on.tabsBottom(!ui.tabsBottom) },
     ), listOf(
         Action(Ic.CLOSE, "Close other tabs") { on.closeOtherTabs(i) },
         Action(Ic.TRASH, "Close all tabs") { on.closeAllTabs() },
@@ -140,11 +147,11 @@ private fun tabMenu(p: Pane, i: Int, on: BrowseDo) = MenuList(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
+private fun TabStrip(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
     val menus = LocalMenu.current
     val strip = rememberLazyListState()
     LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(Modifier.weight(1f, fill = false), strip, PaddingValues(start = 10.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
                 val here = i == ui.at
@@ -154,7 +161,7 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
                     Modifier.animateItem().widthIn(max = 168.dp).heightIn(min = 40.dp)
                         .semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }
                         .clip(RoundedCornerShape(15.dp)).drawBehind { drawRect(chip) }
-                        .combinedClickable(role = Role.Tab, onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, on) }) { on.showTab(i) }
+                        .combinedClickable(role = Role.Tab, onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, ui, on) }) { on.showTab(i) }
                         .padding(start = 11.dp, end = if (here) 2.dp else 13.dp),
                     Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
                 ) {
@@ -247,7 +254,7 @@ private fun PaneHead(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
 private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
     Column(Modifier.fillMaxSize()) {
         val rows = p.rows
-        val bottom = PaddingValues(bottom = if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp)
+        val bottom = PaddingValues(bottom = (if (ui.clip != null) 190.dp else if (ui.selected.isNotEmpty() || ui.moving != null) 130.dp else 48.dp) + if (ui.tabsBottom) TabsHeight else 0.dp)
         when {
             rows == null -> Note("Looking…", "")
             p.closed -> Note("Android keeps this folder closed", "Apps can’t show what’s inside it.")
@@ -340,7 +347,7 @@ private fun Tile(e: Entry, large: Boolean, m: Mark, on: BrowseDo) {
 
 @Composable
 private fun Actions(b: Backdrop, ui: BrowseUi, on: BrowseDo) =
-    Row(Modifier.navigationBarsPadding().padding(12.dp, 0.dp, 12.dp, 14.dp).fillMaxWidth().height(64.dp).glass(b, 24.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.aboveBar(ui).padding(12.dp, 0.dp, 12.dp, if (ui.tabsBottom) 0.dp else 14.dp).fillMaxWidth().height(64.dp).glass(b, 24.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         for ((ic, label, go) in listOf(Triple(Ic.COPY, "Copy", { on.pickUp(Op.COPY) }), Triple(Ic.MOVE, "Move", { on.pickUp(Op.MOVE) }), Triple(Ic.SHARE, "Share", on::share), Triple(Ic.TRASH, "Delete", on::trash), Triple(Ic.MORE, "More", on::more)))
             Column(Modifier.weight(1f).height(60.dp).tap(sink = .9f) { go() }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Icon(ic, 22.dp); T(label, size = 12.sp, weight = 500) }
     }
@@ -350,7 +357,7 @@ private fun Clipboard(b: Backdrop, ui: BrowseUi, on: BrowseDo) {
     val clip = ui.clip ?: return
     val here = ui.pane
     val elsewhere = here != null && here.place != Place.KIND && clip.paths.any { it.substringBeforeLast('/') != here.path }
-    Column(Modifier.navigationBarsPadding().padding(12.dp, 0.dp, 12.dp, 14.dp).fillMaxWidth().glass(b, 26.dp).padding(16.dp, 15.dp, 16.dp, 14.dp)) {
+    Column(Modifier.aboveBar(ui).padding(12.dp, 0.dp, 12.dp, if (ui.tabsBottom) 0.dp else 14.dp).fillMaxWidth().glass(b, 26.dp).padding(16.dp, 15.dp, 16.dp, 14.dp)) {
         @Composable fun line(label: String, text: String, weight: Int) = Row(Modifier.padding(bottom = 3.dp)) { T(label, Modifier.widthIn(min = 48.dp).padding(end = 12.dp), 14.5.sp, color = c.mute); T(text, Modifier.weight(1f), 14.5.sp, weight) }
         line("From", clip.from, 400)
         line("To", if (elsewhere) here!!.crumbs.takeLast(2).joinToString(" › ") { it.first } else "Swipe or tap another tab", 600)
@@ -365,7 +372,7 @@ private fun Clipboard(b: Backdrop, ui: BrowseUi, on: BrowseDo) {
 private fun MovingCard(b: Backdrop, m: Moving, on: BrowseDo, modifier: Modifier) = Column(modifier.fillMaxWidth().glass(b, 22.dp).padding(18.dp, 12.dp, 8.dp, 14.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            T("${if (m.op == Op.COPY) "Copying" else "Moving"} ${m.label} to ${m.into}", size = 15.sp, weight = 500)
+            T("${m.doing ?: if (m.op == Op.COPY) "Copying" else "Moving"} ${m.label} to ${m.into}", size = 15.sp, weight = 500)
             T(if (m.paused) "Paused at ${(m.part * 100).toInt()}%" else listOfNotNull("${(m.part * 100).toInt()}%", m.secondsLeft?.let(Labels::time)).joinToString(", "), size = 13.sp, color = c.mute)
         }
         if (m.paused) Box(Modifier.height(44.dp).tap(onClick = on::resumeMoving).padding(horizontal = 8.dp), Alignment.Center) { T("Resume", size = 14.sp, weight = 600, color = c.accent) }
@@ -398,7 +405,7 @@ private fun Overview(ui: BrowseUi, on: BrowseDo) {
         }
         items(ui.panes.size, key = { ui.panes[it].id }) { i ->
             val p = ui.panes[i]; val here = i == ui.at
-            Box(Modifier.height(226.dp).semantics { contentDescription = "Tab ${p.title}" }.combinedClickable(onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, on) }) { on.showTab(i) }.background(c.fill, RoundedCornerShape(22.dp)).then(if (here) Modifier.border(2.dp, c.accent, RoundedCornerShape(22.dp)) else Modifier).padding(12.dp)) {
+            Box(Modifier.height(226.dp).semantics { contentDescription = "Tab ${p.title}" }.combinedClickable(onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, ui, on) }) { on.showTab(i) }.background(c.fill, RoundedCornerShape(22.dp)).then(if (here) Modifier.border(2.dp, c.accent, RoundedCornerShape(22.dp)) else Modifier).padding(12.dp)) {
                 Column {
                     Row(Modifier.padding(end = 28.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { TabMark(p, ui.moving); T(p.title, size = 13.5.sp, weight = 700, grow = false) }
                     T(p.crumbs.dropLast(1).joinToString(" › ") { it.first }.ifEmpty { " " }, Modifier.padding(top = 2.dp, bottom = 4.dp), 12.sp, color = c.mute)

@@ -2,6 +2,7 @@ package com.chimezie.tidy.browse
 
 import androidx.compose.runtime.Immutable
 import com.chimezie.tidy.core.browse.Rail
+import com.chimezie.tidy.core.archive.Packing
 import com.chimezie.tidy.core.browse.Entry
 import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.browse.Op
@@ -32,6 +33,8 @@ data class Pane(
 data class Moving(
     val op: Op, val label: String, val into: String, val intoPath: String, val done: Long, val total: Long,
     val secondsLeft: Long?, val speed: Long, val paused: Boolean, val waiting: Int,
+    /** Said instead of "Copying" or "Moving", for packing and unpacking. */
+    val doing: String? = null,
 ) {
     val part: Float get() = if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
 }
@@ -49,6 +52,10 @@ sealed interface Sheet {
     data class Favourites(val dir: String, val folders: List<String>, val chosen: Set<String>) : Sheet
     /** A path to open in a new tab. */
     data class GoTo(val text: String, val problem: String? = null) : Sheet
+    /** Several marked things at once. */
+    data class Many(val paths: List<String>, val title: String) : Sheet
+    /** Packing [paths] into an archive called [name], put in [into]. */
+    data class Pack(val paths: List<String>, val into: String, val name: String, val kind: Packing = Packing.ZIP, val problem: String? = null) : Sheet
     data class Details(val name: String, val lines: List<Pair<String, String>>) : Sheet
     data class Clash(val request: Request, val title: String, val sub: String, val choice: OnClash, val newName: String) : Sheet
 }
@@ -70,7 +77,12 @@ data class BrowseUi(
     /** Paths that have just arrived, shown tinted. */
     val arrived: Set<String> = emptySet(), val now: Long = 0,
     val rail: Rail = Rail.standard,
+    /** Files open over the browser, the one in front last. */
+    val viewers: List<Viewer> = emptyList(),
+    /** The tabs sit under the files instead of above them. */
+    val tabsBottom: Boolean = false,
 ) {
+    val viewer: Viewer? get() = viewers.lastOrNull()
     val pane: Pane? get() = panes.getOrNull(at)
     /** The picked rows in the current tab, in the order shown. */
     val picked: List<Entry> get() = pane?.rows.orEmpty().filter { it.path in selected }
@@ -106,6 +118,27 @@ interface BrowseDo {
     fun submitName() {}
     fun fromClipboard() {}
     fun openWith(path: String) {}
+    /** Shows a file in Tidy when it can, otherwise hands it to another app. */
+    fun open(path: String) {}
+    fun closeViewer() {}
+    fun discard() {}
+    fun keepEditing() {}
+    fun edit(on: Boolean) {}
+    fun draft(text: String) {}
+    fun save() {}
+    fun format() {}
+    fun sortTable(column: Int) {}
+    fun archiveDir(dir: String) {}
+    fun archiveMark(path: String) {}
+    fun archiveOpen(path: String) {}
+    fun extractChoice(on: Boolean) {}
+    fun extract(into: String? = null) {}
+    fun extractHere(path: String) {}
+    fun compress(paths: List<String>) {}
+    fun weighMarked() {}
+    fun packAs(kind: Packing) {}
+    fun packGo() {}
+    fun tabsBottom(on: Boolean) {}
     fun shareOne(path: String) {}
     fun details(e: Entry) {}
     fun hide(e: Entry) {}

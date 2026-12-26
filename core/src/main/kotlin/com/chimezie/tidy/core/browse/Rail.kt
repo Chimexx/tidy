@@ -21,6 +21,7 @@ enum class RailItem(val group: RailGroup, val label: String) {
     PASTE(RailGroup.ACTIONS, "Paste here"),
     SEND(RailGroup.ACTIONS, "Send"),
     RENAME(RailGroup.ACTIONS, "Rename"),
+    PACK(RailGroup.ACTIONS, "Compress"),
     DELETE(RailGroup.ACTIONS, "Delete"),
     MORE(RailGroup.ACTIONS, "Details and more"),
     SORT(RailGroup.ACTIONS, "Sort this folder"),

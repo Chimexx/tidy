@@ -1,5 +1,10 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.core.view.TextDoc
+import com.chimezie.tidy.core.view.Table
+import com.chimezie.tidy.core.archive.Packing
+import com.chimezie.tidy.core.archive.Packed
+import com.chimezie.tidy.browse.Viewer
 import androidx.compose.ui.graphics.Color
 import com.chimezie.tidy.browse.*
 import com.chimezie.tidy.browse.Sheet as Menu
@@ -124,6 +129,10 @@ object Sample {
     private val three = setOf("$R/Download/IMG_2041.jpg", "$R/Download/Match highlights.mp4", "$R/Download/Wedding.mkv")
     private val clip = Clip(Op.COPY, three.toList(), "Download", "3 files")
 
+    private fun text(path: String, body: String) = Viewer.Text(path, TextDoc.read(body.toByteArray())!!)
+    private fun seen(v: Viewer) = files.copy(viewers = listOf(v))
+    private val zip get() = Viewer.Archive("$R/Download/Holiday photos.zip", listOf(Packed("Day one", true, 0, now), Packed("Day one/IMG_1.jpg", false, 3_400_000, now), Packed("readme.txt", false, 1_200, now), Packed("route.pdf", false, 640_000, now)))
+
     val browsing: Map<String, BrowseUi> = mapOf(
         "files" to files, "filesdetails" to front { it.copy(view = ViewMode.DETAILS) }, "filesgrid" to front { it.copy(view = ViewMode.GRID) }, "fileslarge" to front { it.copy(view = ViewMode.LARGE) },
         "filesselect" to files.copy(selected = three), "filesclip" to files.copy(at = 1, clip = clip), "filesclipsame" to files.copy(clip = clip),
@@ -132,6 +141,15 @@ object Sample {
         "filesclosed" to front { it.copy(rows = emptyList(), closed = true) }, "filesempty" to front { it.copy(rows = emptyList()) }, "tabs" to files.copy(overview = true),
         "viewsheet" to files.copy(sheet = Menu.View), "createsheet" to files.copy(sheet = Menu.Create), "newfolder" to files.copy(sheet = Menu.Name(Naming.FOLDER, "New folder")),
         "itemsheet" to files.copy(sheet = Menu.Item(download[9], false)),
+        "filesbottom" to files.copy(tabsBottom = true), "filesbottomselect" to files.copy(tabsBottom = true, selected = three), "filesbottomclip" to files.copy(tabsBottom = true, at = 1, clip = clip),
+        "viewtext" to seen(text("$R/Download/Shopping list.txt", "Rice\nTomatoes\nPepper")), "viewedit" to seen(text("$R/Download/Shopping list.txt", "Rice\nTomatoes").copy(editing = true, text = "Rice\nTomatoes\nPepper")),
+        "viewjson" to seen(text("$R/Download/settings.json", "{\n  \"name\": \"Tidy\",\n  \"tabs\": 2,\n  \"dark\": true\n}")), "viewunsaved" to seen(text("$R/Download/Shopping list.txt", "Rice").copy(editing = true, text = "Beans", leaving = true)),
+        "viewmarkdown" to seen(text("$R/Download/notes.md", "# Trip to Ibadan\nPack **light** and leave by `7am`.\n\n- [x] Fuel\n- [ ] Snacks\n\n> Call Ada first\n\n| Item | Cost |\n|---|---|\n| Fuel | 20,000 |")),
+        "viewcsv" to seen(Viewer.Grid("$R/Download/expenses.csv", Table.read("Item,Amount,Paid by\nRent,450000,Ada\nData,15000,Chimezie\nFuel,20000,Ada"))),
+        "viewpdf" to seen(Viewer.Pdf("$R/Download/Tenancy agreement.pdf")), "viewfailed" to seen(Viewer.Failed("$R/Download/broken.zip", "It may be damaged")),
+        "viewzip" to seen(zip), "viewzipmarked" to seen(zip.copy(marked = setOf("readme.txt"))),
+        "viewzipto" to seen(zip.copy(choosing = true, places = listOf("$R/VidMate/Video" to "Video, open in a tab", "$R/Documents" to "Documents, open in a tab"))),
+        "packsheet" to files.copy(sheet = Menu.Pack(three.toList(), "$R/Download", "Download", Packing.ZIP, null)), "manysheet" to files.copy(selected = three, sheet = Menu.Many(three.toList(), "3 files")),
         "sidebarsheet" to files.copy(sheet = Menu.SideBar), "favsheet" to files.copy(sheet = Menu.Favourites(files.root, listOf("${files.root}/DCIM", "${files.root}/Download", "${files.root}/Music"), setOf("${files.root}/Music"))), "pathsheet" to files.copy(sheet = Menu.GoTo("Download/Invoices")), "clashsheet" to files.copy(at = 1, sheet = Menu.Clash(Request(Op.COPY, three.toList(), "$R/VidMate/Video"), "Video already has Wedding.mkv", "1.2 GB here, 1.2 GB coming in", OnClash.KEEP_BOTH, "Wedding (2).mkv")),
     )
 }
