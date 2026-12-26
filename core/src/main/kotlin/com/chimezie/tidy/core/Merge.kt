@@ -36,6 +36,34 @@ object Merge {
         return gone
     }
 
+    /** Folders with no file anywhere inside, not even a hidden one. Only the outermost of a nest is given. [keep] is never offered. */
+    fun empties(root: File, keep: Set<String>): List<File> {
+        val out = ArrayList<File>()
+        /** True when [d] holds nothing at all, in which case its parent speaks for it. */
+        fun walk(d: File, depth: Int): Boolean {
+            val all = d.listFiles() ?: return false
+            var bare = true; val found = ArrayList<File>()
+            for (f in all) {
+                if (!f.isDirectory || depth > 14) { bare = false; continue }
+                if (f.name.startsWith(".") || (depth == 0 && f.name == "Android") || isWhatsApp(f.path + "/")) { bare = false; continue }
+                if (walk(f, depth + 1)) found += f else bare = false
+            }
+            if (bare && depth > 0 && d.path !in keep) return true
+            out += found
+            return false
+        }
+        walk(root, 0)
+        return out.sortedBy { it.path.lowercase() }
+    }
+
+    /** Removes [dir] and the empty folders in it. Returns the paths removed, outermost first. Anything that has gained a file since is left. */
+    fun clear(dir: File): List<String> {
+        val gone = ArrayList<String>()
+        fun walk(d: File) { d.listFiles().orEmpty().filter { it.isDirectory }.forEach(::walk); if (d.listFiles()?.isEmpty() == true && d.delete()) gone += d.path }
+        walk(dir)
+        return gone.reversed()
+    }
+
     /** Jobs whose name is taken, by a file already there or by another job, with the name each will get. */
     fun clashes(jobs: List<Sorter.Job>): List<Pair<Sorter.Job, String>> {
         val used = HashSet<String>()

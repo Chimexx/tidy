@@ -37,6 +37,14 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T = TidyModel(Engine.get(applicationContext)) as T
         }
     }
+    private var saving = ""
+    private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) model.saved(runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(saving.toByteArray()) } }.isSuccess)
+    }
+    private val load = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // A rules file is small, so nothing past 2 MB is worth reading.
+        if (uri != null) model.loaded(runCatching { contentResolver.openInputStream(uri)!!.use { val b = ByteArray(2_000_000); var n = 0; while (n < b.size) { val k = it.read(b, n, b.size - n); if (k < 0) break; n += k }; b.decodeToString(0, n) } }.getOrNull())
+    }
     private val notify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.notifyAllowed(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +70,8 @@ class MainActivity : ComponentActivity() {
         when (a) {
             Ask.Access -> open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
             Ask.Notify -> if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            is Ask.Save -> { saving = a.text; try { save.launch(a.name) } catch (_: ActivityNotFoundException) { model.saved(false) } }
+            Ask.Load -> try { load.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } catch (_: ActivityNotFoundException) { model.loaded(null) }
             Ask.Buzz -> if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java)?.defaultVibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)) else window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
             is Ask.View -> send(a.path) { uri, type -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, type) }
             is Ask.Share -> send(a.path) { uri, type -> Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null) }

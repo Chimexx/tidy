@@ -111,7 +111,7 @@ class Engine(
             val at = out.size; var n = 0; var deep = 0
             for (f in d.listFiles().orEmpty().sortedBy { it.name.lowercase() }) {
                 if (f.name.startsWith(".")) continue
-                if (f.isDirectory) { val p = if (path.isEmpty()) f.name else "$path/${f.name}"; if (p != "Android" && !isWhatsApp(f.path + "/") && depth < 6) deep += walk(f, p, depth + 1) }
+                if (f.isDirectory) { val p = if (path.isEmpty()) f.name else "$path/${f.name}"; if (p != "Android" && !isWhatsApp(f.path + "/") && depth < 10) deep += walk(f, p, depth + 1) }
                 else if (f.isFile && !Skip.file(f.name)) n++
             }
             if (path.isNotEmpty()) out.add(at, SpotUi(spotLook(path), path, n, n + deep))

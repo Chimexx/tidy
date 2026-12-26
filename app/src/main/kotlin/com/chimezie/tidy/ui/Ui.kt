@@ -10,7 +10,7 @@ import com.chimezie.tidy.core.Rule
 import com.chimezie.tidy.core.Session
 import com.chimezie.tidy.core.Trashed
 
-enum class Screen { WELCOME, ACCESS, PICK, HOME, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION, EDIT, FOLDERS, FILES, MERGE, WHATSAPP }
+enum class Screen { WELCOME, ACCESS, PICK, HOME, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION, EDIT, FOLDERS, FILES, MERGE, WHATSAPP, TYPES, FOUND, EMPTY }
 enum class Theme { SYSTEM, LIGHT, DARK }
 enum class When(val short: String) { ARRIVE("On arrival"), NIGHT("Nightly"), OFF("Off") }
 enum class Switch { WHATSAPP, ONLINE, TIDY, SUMMARY, HAPTICS }
@@ -32,11 +32,15 @@ enum class By(val label: String) { ALL("All"), KIND("Type"), EXT("Ending"), NAME
     val narrowed get() = fixed != null || when (by) { By.ALL -> from != null; By.KIND -> kinds.isNotEmpty(); By.EXT -> exts.isNotEmpty(); By.NAME -> word.isNotBlank(); By.FILES -> files.isNotEmpty() }
     val ready get() = narrowed && (to != null || toGenre) && (!once || (from != null || by == By.FILES) && !matches.isNullOrEmpty())
 }
+/** Every file with one ending, wherever it is. */
+@Immutable data class TypeUi(val ext: String, val kind: Kind, val files: Int, val bytes: Long, val folders: Int)
+/** A folder holding nothing, with how many empty folders are inside it. */
+@Immutable data class EmptyUi(val path: String, val look: Look, val inside: Int)
 @Immutable data class Picker(val title: String, val from: Boolean, val any: Boolean, val back: Screen)
 @Immutable data class ChatUi(val kind: Kind, val on: Boolean, val to: Look)
 @Immutable data class SourceUi(val id: String, val look: Look, val count: Int, val sub: String, val picked: Boolean = true, val auto: Boolean = false)
 @Immutable data class GroupUi(val look: Look, val files: List<FileItem>, val on: Boolean = true, val open: Boolean = false, val sub: String = "${files.size} ${if (files.size == 1) "file" else "files"}", val count: Int = files.size)
-@Immutable data class SortUi(val look: Look, val title: String, val total: Int, val moved: Int, val into: List<GroupUi>, val copied: Boolean, val full: Boolean = false, val auto: Boolean = false, val canKeep: Boolean = true, val failed: Int = 0)
+@Immutable data class SortUi(val look: Look, val title: String, val total: Int, val moved: Int, val into: List<GroupUi>, val copied: Boolean, val full: Boolean = false, val auto: Boolean = false, val canKeep: Boolean = true, val offer: String? = null, val offered: Boolean = false, val failed: Int = 0)
 @Immutable data class ArtistUi(val name: String?, val songs: Int, val genre: String?, val color: Color)
 @Immutable data class MemeUi(val item: FileItem, val on: Boolean, val paper: Paper)
 @Immutable data class DupeUi(val group: Group, val keep: Int?, val tidy: Boolean) {
@@ -76,7 +80,10 @@ data class Ui(
     val inbox: List<FileItem> = emptyList(), val bins: List<Look> = emptyList(), val filed: Int = 0, val alike: Boolean = false, val single: Boolean = false,
     /** Folders worth offering first, and ready-made ones that aren't on the phone yet. */
     val near: List<Look> = emptyList(), val fresh: List<Look> = emptyList(),
-    val edit: DraftUi? = null, val picker: Picker? = null, val spots: List<SpotUi>? = null, val marked: Set<String> = emptySet(), val pickFrom: List<FileItem>? = null,
+    val edit: DraftUi? = null, val picker: Picker? = null, val spots: List<SpotUi>? = null, val marked: Set<String> = emptySet(), 
+    /** What's directly inside each folder that has been opened in the tree. */
+    val opened: Map<String, List<FileItem>> = emptyMap(), val start: String? = null,
+    val types: List<TypeUi>? = null, val typed: Set<String> = emptySet(), val found: List<FileItem>? = null, val filedIn: Set<String> = emptySet(), val empties: List<EmptyUi>? = null, val spared: Set<String> = emptySet(),
     val peek: FileItem? = null, val chats: List<ChatUi> = emptyList(),
     val rules: List<Rule> = emptyList(),
     val sessions: List<Session> = emptyList(), val session: Session? = null,
@@ -88,7 +95,7 @@ data class Ui(
     val folders: List<Look> = emptyList(),
     val whenAuto: When = When.ARRIVE, val switches: Set<Switch> = emptySet(),
     val trash: List<Trashed> = emptyList(),
-    val setup: Boolean = false,
+    val setup: Boolean = false, val root: String = "",
     val now: Long = 0L,
 )
 
@@ -130,6 +137,17 @@ interface Do {
     fun ruleKeep() {}
     fun ruleDeep() {}
     fun useFiles() {}
+    fun open(path: String) {}
+    fun tickFolder(path: String, on: Boolean) {}
+    fun pickType(ext: String) {}
+    fun showTypes() {}
+    fun moveFound() {}
+    fun deleteFound() {}
+    fun saveOffer() {}
+    fun spare(path: String?) {}
+    fun clearEmpties() {}
+    fun exportRules() {}
+    fun importRules() {}
     fun likeThese(b: By) {}
     fun chooseSource(id: String?) {}
     fun mark(id: String) {}

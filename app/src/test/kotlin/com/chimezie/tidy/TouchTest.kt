@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.chimezie.tidy.ui.Do
@@ -41,6 +42,9 @@ class TouchTest {
         override fun tick(files: List<com.chimezie.tidy.core.FileItem>, on: Boolean) { did += "tick ${files.joinToString { it.name }} $on" }
         override fun deleteTicked() { did += "deleteTicked" }
         override fun moveTicked() { did += "moveTicked" }
+        override fun open(path: String) { did += "open $path" }
+        override fun tickFolder(path: String, on: Boolean) { did += "folder $path $on" }
+        override fun togglePick(f: com.chimezie.tidy.core.FileItem) { did += "pick ${f.name}" }
         override fun peekMove() { did += "peekMove" }
         override fun closeSheet() { did += "close"; ui = ui.copy(sheet = null) }
     }
@@ -67,7 +71,18 @@ class TouchTest {
         show("folders")
         for (x in listOf("s", "c", "h")) { rule.onNode(hasSetTextAction()).also { if (x == "s") it.performClick() }; rule.onNode(hasSetTextAction() and isFocused()).performTextInput(x); rule.waitForIdle() }
         rule.onNode(hasSetTextAction() and isFocused()).assertIsDisplayed(); rule.onNodeWithText("School").assertIsDisplayed(); rule.onNodeWithText("Create “sch”").assertIsDisplayed()
-        rule.onNodeWithText("School").performClick(); assertEquals(listOf("choose /Documents/School"), did)
+        rule.onNodeWithText("School").performClick(); rule.waitForIdle(); assertEquals("a tap only opens it", listOf("open Documents/School"), did)
+        rule.onNodeWithContentDescription("Choose School").performClick(); assertEquals("choose /Documents/School", did.last())
+    }
+    @Test fun reachingAFileInsideAFolderInsideAFolder() {
+        show("tree"); rule.onNodeWithText("Wedding dance.mp4").assertExists()
+        ui = Sample.screens.getValue("pickfiles").copy(start = null); rule.waitForIdle(); did.clear()
+        val scroll = rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+        scroll.performScrollToNode(androidx.compose.ui.test.hasText("VidMate")); rule.onNodeWithText("VidMate").performClick(); rule.waitForIdle()
+        scroll.performScrollToNode(androidx.compose.ui.test.hasText("Video")); rule.onNodeWithText("Video").performClick(); rule.waitForIdle()
+        scroll.performScrollToNode(androidx.compose.ui.test.hasText("Highlife live set.mkv")); rule.onNodeWithText("Highlife live set.mkv").performClick()
+        assertEquals(listOf("open VidMate", "open VidMate/Video", "pick Highlife live set.mkv"), did)
+        rule.onNodeWithContentDescription("Pick everything in Video").performClick(); assertEquals("folder VidMate/Video true", did.last())
     }
     @Test fun tickingThenDeletingOrMoving() {
         show("inbox"); rule.onNodeWithText("scan 3.pdf").performClick(); assertEquals(listOf("tick scan 3.pdf true"), did)

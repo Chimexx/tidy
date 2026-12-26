@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches-ignore: [builds, try-phone]
+    branches-ignore: [builds, try-phone, phone-shots]
   workflow_dispatch:
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
@@ -58,6 +58,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -80,9 +81,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: phone, path: phone, if-no-files-found: ignore }
+      - name: Keep the phone's pictures
+        if: always()
+        run: |
+          git checkout -q --orphan shots && git rm -rfq --cached . && echo "${GITHUB_SHA}" > BUILD.txt
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f phone BUILD.txt && git commit -qm "Pictures from the phone" && git push -qf origin HEAD:refs/heads/phone-shots
+
   # Keeps the newest APK and screen pictures on their own branch, with no history.
   builds:
-    needs: [build, phone]
+    needs: build
     if: always() && github.event_name == 'push' && github.ref_name != 'builds'
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -93,7 +101,7 @@ jobs:
       - run: |
           git checkout --orphan builds && git rm -rfq --cached . && git clean -fdxq
           cp /tmp/out/Tidy/Tidy.apk . || true
-          cp -r /tmp/out/screens /tmp/out/phone . || true
+          cp -r /tmp/out/screens . || true
           echo "Built from ${GITHUB_SHA}" > BUILD.txt
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A

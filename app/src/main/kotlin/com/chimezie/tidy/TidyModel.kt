@@ -28,6 +28,9 @@ import com.chimezie.tidy.core.Source
 import com.chimezie.tidy.core.Special
 import com.chimezie.tidy.core.Trashed
 import com.chimezie.tidy.data.AutoSort
+import com.chimezie.tidy.data.Backup
+import com.chimezie.tidy.ui.EmptyUi
+import com.chimezie.tidy.ui.TypeUi
 import com.chimezie.tidy.data.Engine
 import com.chimezie.tidy.data.Seen
 import com.chimezie.tidy.data.genreLooks
@@ -73,6 +76,8 @@ sealed interface Ask {
     data object Access : Ask
     data object Notify : Ask
     data object Buzz : Ask
+    data class Save(val name: String, val text: String) : Ask
+    data object Load : Ask
     data class View(val path: String) : Ask
     data class Share(val path: String) : Ask
 }
@@ -89,7 +94,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private fun background(block: suspend () -> Unit): Job = viewModelScope.launch(io) { try { block() } catch (x: CancellationException) { throw x } catch (x: Exception) { Log.w("Tidy", "background work failed", x); set { it.copy(busy = false) }; toast("Something changed while Tidy was looking. Try again.") } }
 
     // ---- what the current sort is made of
-    private data class Work(val origin: Screen, val title: String, val source: String, val look: Look, val jobs: List<Pair<Sorter.Job, String>>, val keepId: String?, val done: String, val after: (() -> Unit)? = null)
+    private data class Work(val origin: Screen, val title: String, val source: String, val look: Look, val jobs: List<Pair<Sorter.Job, String>>, val keepId: String?, val done: String, val offer: Rule? = null, val from: List<String> = emptyList(), val after: (() -> Unit)? = null)
     private var work: Work? = null
     private var session: Long? = null
     @Volatile private var stop = false
@@ -111,7 +116,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private fun basics() = set { u ->
         val s = e.store
         u.copy(
-            theme = s.theme, access = e.access, setup = s.setUp, rules = s.rules, whenAuto = s.whenAuto, switches = s.switches, tidyAll = Switch.TIDY in s.switches, folders = e.dests.map { it.look }, chats = chats(),
+            root = e.root.path, theme = s.theme, access = e.access, setup = s.setUp, rules = s.rules, whenAuto = s.whenAuto, switches = s.switches, tidyAll = Switch.TIDY in s.switches, folders = e.dests.map { it.look }, chats = chats(),
             sources = e.sources.map { d -> val old = u.sources.firstOrNull { it.id == d.id }; SourceUi(d.id, d.look, old?.count ?: 0, old?.sub ?: "Looking…", d.id in s.picked, d.id in s.auto) },
             sessions = e.history.all(), now = now(), genres = u.genres.ifEmpty { genreLooks.map { GroupUi(it, emptyList(), sub = "To ${e.genrePath(it.name)}") } },
         )
@@ -166,6 +171,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         if (it.screen == Screen.SEARCH) search(it.query)
         val t = now()
         set { it.copy(large = all.filter { f -> Engine.isLarge(f, t) }.sortedByDescending { f -> f.size }) }
+
+        findEmpties()
 
         songs(all)
         if (off()) return
@@ -234,6 +241,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         when (s) {
             Screen.PREVIEW -> it.preview?.let { p -> openSource(p.id) }
             Screen.HISTORY -> set { it.copy(screen = s, sessions = e.history.all(), now = now()) }
+            Screen.TYPES -> { set { it.copy(screen = s, sheet = null, typed = emptySet(), found = null) }; loadTypes() }
+            Screen.EMPTY -> { set { it.copy(screen = s, sheet = null, spared = emptySet()) }; background { findEmpties() } }
             Screen.MERGE -> { set { it.copy(screen = s, marked = emptySet(), spots = null) }; loadSpots() }
             Screen.TRASH -> background { val t = e.trash.list(); set { it.copy(screen = s, trash = t, now = now()) } }
             Screen.INBOX -> set { it.copy(screen = s, sheet = null, picked = emptySet()) }
@@ -249,6 +258,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         Screen.AUTO, Screen.TRASH, Screen.WHATSAPP -> go(Screen.SETTINGS)
         Screen.EDIT -> { val once = it.edit?.once == true && original == null && !fromRules; go(if (once) Screen.HOME else Screen.RULES) }
         Screen.FILES -> go(Screen.EDIT)
+        Screen.FOUND -> set { it.copy(screen = Screen.TYPES, picked = emptySet()) }
         Screen.FOLDERS -> { chosen = null; set { it.copy(screen = it.picker?.back ?: Screen.HOME) } }
         Screen.SESSION -> go(Screen.HISTORY)
         Screen.ARTISTS -> go(Screen.GENRES)
@@ -331,7 +341,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         val names = java.util.IdentityHashMap<Sorter.Job, String>().apply { jobs.forEach { put(it.first, it.second) } }
         fun into() = got.map { (n, k) -> GroupUi(e.look(n), emptyList(), count = k, open = k > 0) }
         val copied = jobs.all { it.first.copy }
-        set { it.copy(screen = Screen.SORTING, sheet = null, sort = SortUi(w.look, w.done, base + jobs.size, base, into(), copied, auto = w.keepId != null && w.keepId in e.store.auto, canKeep = w.keepId != null)) }
+        set { it.copy(screen = Screen.SORTING, sheet = null, sort = SortUi(w.look, w.done, base + jobs.size, base, into(), copied, auto = w.keepId != null && w.keepId in e.store.auto, canKeep = w.keepId != null, offer = w.offer?.let { "${it.title} to ${e.look(it.dest).name}" })) }
         val began = System.currentTimeMillis(); var shown = 0L
         val r = withContext(io) {
             e.lock.withLock {
@@ -429,7 +439,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
             e.announce(r.touched)
             val gone = list.filter { !File(it.path).exists() }
             drop(gone)
-            set { u -> u.copy(hits = u.hits - gone.toSet(), large = u.large?.minus(gone.toSet()), trash = e.trash.list(), groups = u.groups.map { g -> if (g.files.any { it in gone }) g.with(g.files - gone.toSet()) else g }.filter { it.count > 0 }) }
+            set { u -> u.copy(hits = u.hits - gone.toSet(), found = u.found?.minus(gone.toSet()), large = u.large?.minus(gone.toSet()), trash = e.trash.list(), groups = u.groups.map { g -> if (g.files.any { it in gone }) g.with(g.files - gone.toSet()) else g }.filter { it.count > 0 }) }
             if (it.screen == Screen.PREVIEW && it.groups.isEmpty()) go(Screen.HOME)
             toast(if (r.done == 0) "Those files are no longer there" else if (r.done == 1) "Moved to Trash" else "${files(r.done)} moved to Trash", if (r.done == 0) null else ({
                 background { val b = e.lock.withLock { e.sorter.undo(r.session) }; e.announce(b.touched); told(b, "Put back"); if (it.screen == Screen.PREVIEW) it.preview?.let { p -> openSource(p.id) }; refresh() }
@@ -539,10 +549,13 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     override fun ruleBy(b: By) {
         if (b != By.FILES) return edit { it.copy(by = b, exts = if (b == By.EXT) it.exts else emptySet(), kinds = if (b == By.KIND && it.kinds.isEmpty()) setOf(Kind.PDF) else it.kinds) }
-        val from = it.edit?.from
-        set { u -> u.copy(screen = Screen.FILES, pickFrom = null, picked = u.edit?.files.orEmpty().map { it.path }.toSet()) }
-        background { val l = (if (from != null) dirs(from.id).flatMap { e.inside(it) } else { if (index.isEmpty()) index = e.everything(); index.filter { !isWhatsApp(it.path) } }).sortedByDescending { it.modified }; set { it.copy(pickFrom = l) } }
+        val from = it.edit?.from?.let { dirs(it.id).firstOrNull { p -> File(e.root, p).isDirectory } }
+        set { u -> u.copy(screen = Screen.FILES, opened = emptyMap(), start = from, query = "", filter = null, hits = emptyList(), picked = u.edit?.files.orEmpty().map { it.path }.toSet()) }
+        from?.let(::open); loadSpots()
     }
+
+    override fun open(path: String) { background { val l = e.inside(path).sortedByDescending { it.modified }; set { it.copy(opened = it.opened + (path to l)) } } }
+    override fun tickFolder(path: String, on: Boolean) { background { val l = e.inside(path, true).map { it.path }.toSet(); set { it.copy(picked = if (on) it.picked + l else it.picked - l) } } }
     override fun ruleKind(k: Kind) = edit { it.copy(kinds = setOf(k)) }
     override fun ruleExt(x: String?) {
         if (x != null) return edit { it.copy(exts = if (x in it.exts) it.exts - x else it.exts + x) }
@@ -556,7 +569,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     override fun ruleFrom() = choose("Look in", from = true, any = it.edit?.once == false) { n -> edit { it.copy(from = if (n.isEmpty()) null else sourceLook(n), files = emptyList(), by = if (it.by == By.FILES || (n.isEmpty() && it.by == By.ALL)) By.KIND else it.by, kinds = it.kinds.ifEmpty { setOf(Kind.PDF) }, deep = false) } }
 
     override fun useFiles() {
-        val list = it.pickFrom.orEmpty().filter { f -> f.path in it.picked }; if (list.isEmpty()) return
+        val list = it.picked.map(::File).filter { it.isFile }.map(FileItem::of).sortedByDescending { it.modified }; if (list.isEmpty()) return
         edit { it.copy(files = list, by = if (it.once) By.FILES else it.by) }
         val ends = list.map { it.ext }.filter { it.isNotEmpty() }.distinct()
         val sheet = if (it.edit?.once == true) null else Sheet.Like(list.size, if (ends.size in 1..3) ends.joinToString(", ") { ".$it" } else "", RuleEngine.sharedWord(list.map { it.name }))
@@ -579,8 +592,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     private fun keepRule(d: DraftUi) {
         val r = rule(d).let { if (original != null && same(it, original!!)) it.copy(title = original!!.title) else it }
-        val from = d.from?.id
-        if (from != null && from != Engine.WHATSAPP) { if (e.source(from) == null) e.store.customSources += from.removePrefix("x:"); e.store.picked += from }
+        watch(listOfNotNull(d.from?.id))
         val all = e.store.rules
         saveRules(if (d.index == null) listOf(r) + all else all.map { if (it.id == r.id) r else it })
     }
@@ -591,7 +603,99 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         val bases = d.from?.let { f -> dirs(f.id).map { File(e.root, it) } }.orEmpty()
         val jobs = list.map { f -> val at = File(f.path); val base = if (d.deep) bases.firstOrNull { f.path.startsWith(it.path + "/") } else null; Sorter.Job(at, if (base != null) Merge.place(at, base, target) else target, e.copies(f)) to to.id }
         if (d.keep && d.by != By.FILES) keepRule(d)
-        begin(Work(Screen.HOME, "Files moved", to.id, to, jobs, null, if (list.size == 1) "It’s in ${to.name}" else "They’re in ${to.name}"))
+        begin(Work(Screen.HOME, "Files moved", to.id, to, jobs, null, there(list.size, to), if (d.keep && d.by != By.FILES) null else if (d.by == By.FILES) offer(list, to.id) else rule(d), if (d.by == By.FILES) list.map { it.folder }.distinct() else emptyList()))
+    }
+
+    private fun there(n: Int, to: Look) = if (n == 1) "It’s in ${to.name}" else "They’re in ${to.name}"
+
+    /** The rule that would do this move again: the same endings, from the same folder when there was only one. */
+    private fun offer(list: List<FileItem>, to: String): Rule? {
+        val ends = list.map { it.ext }.toSet(); if (ends.isEmpty() || ends.size > 6 || "" in ends) return null
+        val from = list.map { it.folder }.distinct().map { e.sourceAt(it.removePrefix(e.root.path).trim('/')) }.distinct()
+        return Rule("r${now()}", ends.sorted().joinToString(", ") { ".$it" } + " files", to, source = from.singleOrNull(), exts = ends)
+    }
+
+    /** Folders a rule should watch have to be among the ones Tidy looks in. */
+    private fun watch(ids: List<String>) {
+        for (id in ids.filter { it != Engine.WHATSAPP && it != "x:" }) { if (e.source(id) == null) e.store.customSources += id.removePrefix("x:"); e.store.picked += id }
+    }
+
+    /** Keeps the move just made as a rule, or takes that back. */
+    override fun saveOffer() {
+        val w = work ?: return; val r = w.offer ?: return; val on = it.sort?.offered != true
+        if (on) {
+            val homes = (e.dests.map { it.path } + Genres.all.map(e::genrePath)).toSet()
+            val from = w.from.map { it.removePrefix(e.root.path).trim('/') }.filter { it.isNotEmpty() && it !in homes }
+            watch(listOfNotNull(r.source) + if (r.source == null) from.take(12).map(e::sourceAt) else emptyList())
+            saveRules(listOf(r) + e.store.rules.filter { it.id != r.id })
+        } else saveRules(e.store.rules.filter { it.id != r.id })
+        set { it.copy(sort = it.sort?.copy(offered = on)) }; refresh()
+    }
+
+    // ---- every file of a type
+
+    private fun loadTypes() { background {
+        index = e.everything()
+        val by = index.filter { it.ext.isNotEmpty() && it.ext.length <= 8 && !isWhatsApp(it.path) }.groupBy { it.ext }
+        val l = by.map { (x, f) -> TypeUi(x, Kind.of("a.$x"), f.size, f.sumOf { it.size }, f.map { it.folder }.distinct().size) }.sortedByDescending { it.files }
+        set { it.copy(types = l, typed = it.typed.filter { x -> x in by }.toSet()) }
+    } }
+    override fun pickType(ext: String) = set { it.copy(typed = if (ext in it.typed) it.typed - ext else it.typed + ext) }
+
+    /** Everything is ticked except what's already in a folder Tidy sorts into. */
+    override fun showTypes() {
+        val want = it.typed; if (want.isEmpty()) return
+        val homes = (e.dests.map { it.path } + Genres.all.map(e::genrePath) + e.store.rules.map { e.pathOf(it.dest) }).map { File(e.root, it).path }.filter { it != File(e.root, "Music").path }.toSet()
+        val l = index.filter { it.ext in want && !isWhatsApp(it.path) }.sortedByDescending { it.modified }
+        set { it.copy(screen = Screen.FOUND, found = l, filedIn = homes, picked = l.filter { it.folder !in homes }.map { it.path }.toSet()) }
+    }
+    private fun chosenFound() = it.found.orEmpty().filter { f -> f.path in it.picked }
+    override fun moveFound() {
+        val l = chosenFound(); if (l.isEmpty()) return
+        choose("Move ${files(l.size)} to", like = l) { d ->
+            val go = l.filter { it.folder != e.dirOf(d).path }; val to = e.look(d)
+            if (go.isEmpty()) toast("They’re already in ${to.name}") else begin(Work(Screen.HOME, "Files moved", d, to, e.jobs(go.map { it to d }, false).map { it to d }, null, there(go.size, to), offer(go, d), go.map { it.folder }.distinct()))
+        }
+    }
+    override fun deleteFound() = remove(chosenFound())
+
+    // ---- empty folders
+
+    private fun findEmpties() {
+        val l = Merge.empties(e.root, e.fixed).map { d -> val p = d.path.removePrefix(e.root.path).trim('/'); EmptyUi(p, e.look("/$p"), d.walkTopDown().count { it.isDirectory } - 1) }
+        set { it.copy(empties = l, spared = it.spared.filter { p -> l.any { it.path == p } }.toSet()) }
+    }
+    override fun spare(path: String?) = set { it.copy(spared = if (path == null) (if (it.spared.isEmpty()) it.empties.orEmpty().map { it.path }.toSet() else emptySet()) else if (path in it.spared) it.spared - path else it.spared + path) }
+    override fun clearEmpties() {
+        val l = it.empties.orEmpty().filter { x -> x.path !in it.spared }; if (l.isEmpty()) return
+        confirmed = { background {
+            val gone = l.flatMap { Merge.clear(File(e.root, it.path)) }
+            findEmpties()
+            set { it.copy(screen = Screen.HOME) }
+            toast("${files(gone.size, "folder")} removed") { background { gone.forEach { File(it).mkdirs() }; findEmpties(); toast("Folders put back") } }
+        } }
+        set { it.copy(sheet = Sheet.Confirm("Remove ${files(l.sumOf { it.inside + 1 }, "folder")}?", "They have nothing in them. An app that needs one will make it again.", "Remove")) }
+    }
+
+    // ---- taking rules elsewhere
+
+    override fun exportRules() = ask(Ask.Save("Tidy rules.json", Backup.write(e.store)))
+    override fun importRules() = ask(Ask.Load)
+    /** The answers to [Ask.Save] and [Ask.Load]. */
+    fun saved(ok: Boolean) = toast(if (ok) "${files(e.store.rules.size, "rule")} exported" else "That couldn’t be saved there")
+    fun loaded(text: String?) {
+        val b = text?.let(Backup::read) ?: return toast("That isn’t a Tidy rules file")
+        fun Rule.what() = copy(id = "", title = "", enabled = true)
+        val have = e.store.rules.map { it.what() }.toSet(); val new = b.rules.filter { it.what() !in have }
+        if (new.isEmpty()) return toast("You already have these rules")
+        confirmed = {
+            val before = e.store.rules; val ids = before.map { it.id }.toSet()
+            e.store.customDests = (e.store.customDests + b.dests).distinct(); e.store.genreFolders = b.genres + e.store.genreFolders
+            watch(new.mapNotNull { it.source }.filter { s -> s.startsWith("x:") || e.source(s) != null }.distinct())
+            saveRules(before + new.mapIndexed { i, r -> if (r.id in ids) r.copy(id = "r${now()}-$i") else r })
+            toast("${files(new.size, "rule")} added") { saveRules(before); refresh() }; refresh()
+        }
+        set { it.copy(sheet = Sheet.Confirm("Add ${files(new.size, "rule")}?", "They go below the rules you already have, so yours still come first.", "Add rules")) }
     }
 
     override fun deleteRule() { val d = original ?: return; val old = e.store.rules; saveRules(old.filter { it.id != d.id }); go(Screen.RULES); toast("Rule deleted") { saveRules(old); refresh() }; refresh() }
@@ -603,7 +707,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     /** Opens the folder list and comes back with the one chosen: a destination's id, or a source's when [from]. */
     private fun choose(title: String, from: Boolean = false, any: Boolean = false, like: List<FileItem> = emptyList(), then: (String) -> Unit) {
         chosen = then
-        set { it.copy(screen = Screen.FOLDERS, sheet = null, near = if (from) emptyList() else near(like), picker = Picker(title, from, any, if (it.screen == Screen.FOLDERS) it.picker?.back ?: Screen.HOME else it.screen)) }
+        set { it.copy(screen = Screen.FOLDERS, sheet = null, opened = emptyMap(), start = null, near = if (from) emptyList() else near(like), picker = Picker(title, from, any, if (it.screen == Screen.FOLDERS) it.picker?.back ?: Screen.HOME else it.screen)) }
         loadSpots()
     }
     private fun loadSpots() { background { val l = e.folders(); set { it.copy(spots = l, fresh = e.dests.filter { d -> !File(e.root, d.path).isDirectory }.map { d -> d.look }) } } }

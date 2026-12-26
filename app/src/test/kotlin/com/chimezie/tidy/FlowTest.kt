@@ -134,12 +134,49 @@ class FlowTest {
 
     @Test fun pickedFilesBecomeARuleOrMoveOnce() {
         put("Download/Invoice_1.docx"); put("Download/Invoice_2.docx"); put("Download/letter.docx"); start()
-        m.editRule(null); m.ruleBy(By.FILES); until("listed") { ui.pickFrom?.size == 3 }
-        ui.pickFrom!!.filter { "Invoice" in it.name }.forEach(m::togglePick); m.useFiles()
+        m.editRule(null); m.ruleBy(By.FILES); until("listed") { ui.opened["Download"]?.size == 3 }; assertEquals("opens where the rule looks", "Download", ui.start)
+        ui.opened.getValue("Download").filter { "Invoice" in it.name }.forEach(m::togglePick); m.useFiles()
         assertEquals(Sheet.Like(2, ".docx", "invoice"), ui.sheet); m.likeThese(By.NAME); until("counted") { ui.edit?.matches?.size == 2 }; assertEquals("invoice", ui.edit!!.word); m.ruleTo(); pick("Work")
-        m.ruleBy(By.FILES); until("listed") { ui.pickFrom != null }; m.useFiles(); m.likeThese(By.FILES); until("ready") { ui.edit?.ready == true }
+        m.ruleBy(By.FILES); assertEquals("still ticked", 2, ui.picked.size); m.useFiles(); m.likeThese(By.FILES); until("ready") { ui.edit?.ready == true }
         val rules = e.store.rules; m.saveRule(); until("done") { ui.screen == Screen.DONE }
         assertTrue(has("Documents/Work/Invoice_1.docx")); assertTrue(has("Download/letter.docx")); assertEquals(rules, e.store.rules)
+    }
+
+    @Test fun findsEveryFileOfATypeMovesThemAndRemembers() {
+        put("VidMate/Video/a.mp4"); put("VidMate/Video/b.mkv"); put("Telegram/c.mp4"); put("Movies/Videos/done.mp4"); put("Download/d.pdf"); put("$wa/WhatsApp Video/w.mp4"); start()
+        m.go(Screen.TYPES); until("listed") { ui.types != null }; assertEquals(3, ui.types!!.first { it.ext == "mp4" }.files)
+        m.pickType("mp4"); m.pickType("mkv"); m.showTypes(); assertEquals(4, ui.found!!.size); assertEquals("sorted ones start unticked", 3, ui.picked.size)
+        m.moveFound(); pick("Videos"); until("done") { ui.screen == Screen.DONE }
+        assertTrue(has("Movies/Videos/a.mp4")); assertTrue(has("Movies/Videos/b.mkv")); assertTrue(has("Movies/Videos/c.mp4")); assertTrue(has("$wa/WhatsApp Video/w.mp4"))
+        assertEquals(".mkv, .mp4 files to Videos", ui.sort!!.offer); assertTrue(e.store.rules.none { it.exts.isNotEmpty() })
+        m.saveOffer(); assertEquals(setOf("mkv", "mp4"), e.store.rules[0].exts); assertTrue(ui.sort!!.offered); assertTrue("looks where they came from", e.store.picked.containsAll(listOf("x:VidMate/Video", "x:Telegram")))
+        put("VidMate/Video/next.mp4"); m.refresh(); until("the rule catches new ones") { ui.sources.first { it.id == "x:VidMate/Video" }.count == 1 }
+        m.saveOffer(); assertTrue(e.store.rules.none { it.exts.isNotEmpty() })
+    }
+
+    @Test fun picksAFileDeepInsideThenOffersARule() {
+        put("VidMate/Video/a.mp4"); put("VidMate/Video/b.mp4"); put("VidMate/x.txt"); start()
+        m.moveFiles(); m.ruleBy(By.FILES); until("tree") { ui.spots?.any { it.path == "VidMate/Video" } == true }; m.open("VidMate/Video"); until("opened") { ui.opened["VidMate/Video"]?.size == 2 }
+        m.tickFolder("VidMate", true); until("all") { ui.picked.size == 3 }; m.tickFolder("VidMate/Video", false); until("one") { ui.picked.size == 1 }; m.tickFolder("VidMate", false); until("none") { ui.picked.isEmpty() }
+        m.togglePick(ui.opened.getValue("VidMate/Video").first { it.name == "a.mp4" }); m.useFiles(); m.ruleTo(); pick("Videos"); until("ready") { ui.edit?.ready == true }; m.saveRule(); until("done") { ui.screen == Screen.DONE }
+        assertTrue(has("Movies/Videos/a.mp4")); assertTrue(has("VidMate/Video/b.mp4")); m.saveOffer(); assertEquals("x:VidMate/Video", e.store.rules[0].source)
+    }
+
+    @Test fun clearsEmptyFoldersAndPutsThemBack() {
+        File(root, "Old app/cache/x").mkdirs(); File(root, "Pictures/Edits").mkdirs(); File(root, "Movies").mkdirs(); put("Notes/a.txt"); start(); until("found") { ui.empties?.size == 2 }
+        m.go(Screen.EMPTY); m.spare("Pictures/Edits"); m.clearEmpties(); m.confirm(); until("gone") { !has("Old app") }; assertTrue(has("Pictures/Edits")); assertTrue(has("Movies")); assertTrue(has("Notes/a.txt"))
+        until("told") { ui.toast?.text == "3 folders removed" }; m.undoToast(); until("back") { has("Old app/cache/x") }
+    }
+
+    @Test fun rulesTravelInAFile() {
+        put("Telegram/a.bin"); start(); m.editRule(null); m.ruleFrom(); pick("/Telegram"); m.ruleBy(By.ALL); m.ruleTo(); pick("Work"); until("ready") { ui.edit?.ready == true }; m.saveRule()
+        val text = com.chimezie.tidy.data.Backup.write(e.store); val rules = e.store.rules
+        assertEquals(rules, com.chimezie.tidy.data.Backup.read(text)!!.rules)
+        m.loaded(text); assertEquals("You already have these rules", ui.toast!!.text)
+        e.store.rules = RuleEngine.starter; e.store.customSources = emptyList(); e.store.picked = setOf("downloads"); m.loaded(text); assertTrue(ui.sheet is Sheet.Confirm); m.confirm()
+        until("added") { e.store.rules.size == RuleEngine.starter.size + 1 }; assertEquals("Everything in Telegram", e.store.rules.last().title); assertTrue("x:Telegram" in e.store.picked)
+        m.loaded("not a rules file"); assertEquals("That isn’t a Tidy rules file", ui.toast!!.text)
+        assertTrue("never outside the phone's own folders", com.chimezie.tidy.data.Backup.read(text.replace("\"Work\"", "\"/../../data\""))!!.rules.none { ".." in it.dest })
     }
 
     @Test fun mergesMarkedFoldersAndUndoes() {

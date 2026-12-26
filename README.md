@@ -12,6 +12,9 @@ An Android app that sorts messy folders. It shows what will move before anything
 - **Clears duplicates.** It keeps the sharpest or original version, says why, and takes "(1)" and "- Copy" off the name. Edited photos and bursts are left to you.
 - **Moves files your way.** Pick a folder and where its files go. Take everything, a type, an ending such as .docx, a word in the name, or files you pick. Keep it as a rule if you like.
 - **Lists what no rule wanted.** Tick several files, look inside them, then move or delete them together. Or go one at a time.
+- **Sorts by type.** Lists every .apk, .mp4, .pdf and so on across the phone, moves the ones you tick, then offers to keep that as a rule.
+- **Clears empty folders** all at once.
+- **Exports your rules** to a file, and imports them on another phone.
 - **Merges folders.** Tick several, choose the one that stays, and undo it if you change your mind.
 - **Lets you look first.** See a picture or play a song before choosing where it goes.
 - **Sorts by itself** when files arrive or every night, once you turn that on.

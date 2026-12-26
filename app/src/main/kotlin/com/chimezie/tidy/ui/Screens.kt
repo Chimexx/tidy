@@ -199,6 +199,7 @@ fun Home(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
             Head("Sort by what’s inside", 30.dp)
             Row3(Modifier.tap(ui.access) { on.go(Screen.GENRES) }, 12.dp) { Folder(Color(0xFFFF4F8B), 5.6.dp, List(3) { Paper.AUD }); Words("Songs by genre", when (ui.songs) { null -> "Looking…"; 0 -> "All sorted"; else -> files(ui.songs, "song") }); Icon(Ic.NEXT, 18.dp, c.mute) }
             Row3(Modifier.tap(ui.access) { on.go(Screen.MEMES) }, 12.dp) { Folder(Color(0xFFF2A900), 5.6.dp, listOf(Paper.MEME1, Paper.MEME3, Paper.MEME2)); Words("Memes", ui.memeSummary.ifEmpty { "Looking…" }); Icon(Ic.NEXT, 18.dp, c.mute) }
+            Row3(Modifier.tap(ui.access) { on.go(Screen.TYPES) }, 12.dp) { Folder(Color(0xFF0FA897), 5.6.dp, listOf(Paper.APK, Paper.VID, Paper.DOC)); Words("Sort by type", "Every .mp4, .pdf, .apk and more"); Icon(Ic.NEXT, 18.dp, c.mute) }
             Head("Move and merge", 32.dp)
             Row3(Modifier.tap(ui.access, onClick = on::moveFiles), 12.dp) { Folder(Blue, 5.6.dp, listOf(Paper.DOC, Paper.IMG, Paper.AUD)); Words("Move files", "From one folder to another"); Icon(Ic.NEXT, 18.dp, c.mute) }
             Row3(Modifier.tap(ui.access) { on.go(Screen.MERGE) }, 12.dp) { Folder(Color(0xFF7A4DFF), 5.6.dp, List(3) { Paper.DOC }); Words("Merge folders", "Turn several into one"); Icon(Ic.NEXT, 18.dp, c.mute) }
@@ -208,10 +209,12 @@ fun Home(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
                 Words(when { d == null -> "Duplicates"; d.isEmpty() && undecided == 0 -> "No duplicates"; d.isEmpty() -> files(undecided, "look-alike"); else -> files(d.size, "duplicate") }, if (d == null) "Looking…" else if (d.isEmpty() && undecided == 0) "Nothing is saved twice" else if (d.isEmpty()) "For you to decide" else "Best version already picked", weight = 500)
                 if (!d.isNullOrEmpty()) T(Sizes.text(d.sumOf { it.size }), weight = 600)
             }
-            Row3(Modifier.tap(ui.access && !ui.large.isNullOrEmpty()) { on.go(Screen.LARGE) }, line = false) {
+            Row3(Modifier.tap(ui.access && !ui.large.isNullOrEmpty()) { on.go(Screen.LARGE) }) {
                 Words(when { ui.large == null -> "Large files"; ui.large.isEmpty() -> "No large files"; else -> files(ui.large.size, "large file") }, if (ui.large == null) "Looking…" else if (ui.large.isEmpty()) "Nothing big and old" else "Older than 6 months", weight = 500)
                 if (!ui.large.isNullOrEmpty()) T(Sizes.text(ui.large.sumOf { it.size }), weight = 600)
             }
+            val bare = ui.empties?.sumOf { it.inside + 1 }
+            Row3(Modifier.tap(ui.access && !ui.empties.isNullOrEmpty()) { on.go(Screen.EMPTY) }, line = false) { Words(if (bare == null) "Empty folders" else if (bare == 0) "No empty folders" else files(bare, "empty folder"), if (bare == null) "Looking…" else if (bare == 0) "Nothing to clear out" else "Remove them all at once", weight = 500); if (bare != null && bare > 0) Icon(Ic.NEXT, 18.dp, c.mute) }
         }
     }
 }
@@ -365,6 +368,7 @@ fun Rules(ui: Ui, on: Do, look: (String) -> Look) = Tabbed(ui, on) { m ->
                 Toggle(r.enabled, r.title) { on.toggleRule(i) }
             }
         }
+        item("file") { Row(Modifier.padding(top = 22.dp), Arrangement.spacedBy(10.dp)) { Soft("Export rules", Modifier.weight(1f), 52.dp, on::exportRules); Soft("Import rules", Modifier.weight(1f), 52.dp, on::importRules) } }
     }
 }
 
@@ -473,6 +477,9 @@ fun Done(ui: Ui, on: Do) {
         T(if (s.failed > 0) "${files(s.moved)} done. ${s.failed} couldn’t be moved." else "${files(s.moved)} ${if (s.copied) "copied. Originals are still there." else "moved. Nothing was deleted."}", Modifier.padding(top = 8.dp), color = c.mute)
         Targets(s, true, Modifier.padding(top = 30.dp))
         if (s.canKeep) Row(Modifier.padding(top = 34.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) { Words("Keep ${s.look.name.let { if (it == "Songs" || it == "Memes") it.lowercase() else it }} sorted", "New files will move by themselves"); Toggle(s.auto, "Keep ${s.look.name} sorted", on::keepSorted) }
+        if (s.offer != null) Row(Modifier.padding(top = 34.dp).fillMaxWidth().tap(sink = 1f, onClick = on::saveOffer).background(c.fill, RoundedCornerShape(24.dp)).padding(20.dp, 16.dp, 18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) { T(if (s.offered) "Saved as a rule" else "Save this as a rule?", weight = 600); Sub(s.offer, lines = 2) }; Toggle(s.offered, "Save this as a rule", on::saveOffer)
+        }
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { Soft("Undo", Modifier.weight(1f), 58.dp, on::undoSort); Main("Done", Modifier.weight(1f)) { on.go(Screen.HOME) } }
     }
@@ -616,7 +623,7 @@ fun SettingsPage(ui: Ui, on: Do) = Page("", on::back, "Settings", null) {
         section("Music") { Card { nav(Ic.MUSIC, "Genre folders", "${ui.genres.size}") { on.go(Screen.GENRES) }; rule(); flip(Ic.SEARCH, "Look up artists online", "Once for each new artist", Switch.ONLINE) } }
         section("Clean-up") { Card { flip(Ic.COPY, "Tidy names", "Drops (1) and Copy", Switch.TIDY); rule(); nav(Ic.TRASH, "Trash", if (ui.trash.isEmpty()) "Empty" else files(ui.trash.size)) { on.go(Screen.TRASH) } } }
         section("Alerts") { Card { flip(Ic.BELL, "Daily summary", "Only if something moved", Switch.SUMMARY); rule(); flip(Ic.TAP, "Haptics", "A light tap when files land", Switch.HAPTICS) } }
-        Sub("Tidy 1.2, made by Chimezie", Modifier.padding(4.dp, 26.dp))
+        Sub("Tidy 1.3, made by Chimezie", Modifier.padding(4.dp, 26.dp))
     }
 }
 

@@ -50,4 +50,12 @@ class MergeTest {
         assertEquals(listOf("ok.txt"), Merge.files(dir("Media")).map { it.name })
         assertTrue(isWhatsApp("/s/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/x.jpg")); assertTrue(isWhatsApp("/s/WhatsApp/Media/WhatsApp Images/x.jpg")); assertFalse(isWhatsApp("/s/Pictures/WhatsApp copies/x.jpg"))
     }
+
+    @Test fun findsAndRemovesOnlyTrulyEmptyFolders() {
+        put("Full/a.txt"); put("Hidden/.nomedia"); dir("Full/Bare").mkdirs(); dir("Nest/One/Two").mkdirs(); dir("Nest/Three").mkdirs(); dir("Movies").mkdirs(); dir("Movies/Old").mkdirs(); dir("Android/data/x").mkdirs(); dir(".cache/y").mkdirs()
+        val found = Merge.empties(tmp.root, setOf(dir("Movies").path)).map { it.relativeTo(tmp.root).path }
+        assertEquals(listOf("Full/Bare", "Movies/Old", "Nest"), found)
+        assertEquals(4, Merge.clear(dir("Nest")).size); assertFalse(has("Nest"))
+        put("Full/Bare/new.txt"); assertEquals(0, Merge.clear(dir("Full/Bare")).size); assertTrue(has("Full/Bare/new.txt")); assertTrue(has("Movies")); assertTrue(has("Android/data/x"))
+    }
 }

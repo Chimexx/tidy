@@ -139,7 +139,7 @@ fun Round(ic: Ic, label: String, size: Dp = 48.dp, icon: Dp = 22.dp, bg: Color =
 @Composable
 fun Page(
     bar: String?, back: () -> Unit, title: String, sub: String?, action: String? = null, enabled: Boolean = true, onAction: () -> Unit = {},
-    right: (@Composable () -> Unit)? = null, body: LazyListScope.() -> Unit,
+    right: (@Composable () -> Unit)? = null, second: Pair<String, () -> Unit>? = null, body: LazyListScope.() -> Unit,
 ) {
     val b = rememberBackdrop()
     Box(Modifier.fillMaxSize().imePadding()) {
@@ -154,7 +154,7 @@ fun Page(
             body()
         }
         if (bar != null) TopGlass(b, bar, back, right)
-        if (action != null) BottomGlass(b) { Main(action, enabled = enabled, onClick = onAction) }
+        if (action != null) BottomGlass(b) { if (second == null) Main(action, enabled = enabled, onClick = onAction) else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Soft(second.first, Modifier.weight(1f), 58.dp, second.second); Main(action, Modifier.weight(1.8f), enabled, onAction) } }
     }
 }
 
