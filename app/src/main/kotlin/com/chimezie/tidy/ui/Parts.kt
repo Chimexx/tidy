@@ -235,18 +235,18 @@ fun Route(from: String, to: String?, new: Boolean = false, modifier: Modifier = 
 fun LazyListScope.group(g: GroupUi, on: Do, one: String = "file") {
     item(g.look.id) {
         Column(Modifier.fillMaxWidth().semantics { stateDescription = if (g.open) "Expanded" else "Collapsed" }.tap(sink = .99f) { on.expand(g.look.id) }.padding(top = 14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (g.home) Folder(g.look.color, 4.dp, g.look.papers, open = g.open) else Box(Modifier.size(60.dp, 50.dp), Alignment.Center) { Box(Modifier.size(48.dp).background(g.look.color, CircleShape), Alignment.Center) { Icon(Ic.MUSIC, 24.dp, Color.White, 2f) } }
-                Words(g.look.name, g.sub, size = 17f)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (g.home) Folder(g.look.color, 4.dp, g.look.papers, open = g.open) else GlassArt(g.look.color, Ic.MUSIC, 4.dp)
+                Words(g.look.name, g.sub)
                 if (g.home) Check(g.on, "Include ${g.look.name}") { on.toggleGroup(g.look.id) } else Pill("Choose folder", true, pad = 14.dp) { on.retarget(g.look.id) }
             }
-            Route(g.from, if (g.home) g.to else null, g.new, Modifier.padding(top = 6.dp, bottom = 12.dp))
-            if (g.open && g.home) Row(Modifier.padding(bottom = 12.dp)) { Pill("Change folder", pad = 16.dp) { on.retarget(g.look.id) } }
-            if (!g.open) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            Route(g.from, if (g.home) g.to else null, g.new, Modifier.padding(start = 54.dp, top = 4.dp, bottom = 12.dp))
+            if (g.open && g.home) Row(Modifier.padding(start = 54.dp, bottom = 12.dp)) { Pill("Change folder", pad = 16.dp) { on.retarget(g.look.id) } }
+            if (!g.open) Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(1.dp).background(c.line))
         }
     }
     if (g.open) {
-        items(g.files.take(200), { g.look.id + it.path }) { f -> Row(Modifier.animateItem().fillMaxWidth().semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }.padding(bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Thumb(f, Modifier.size(36.dp, 42.dp), 7.dp, 6.dp); Column(Modifier.weight(1f)) { T(f.name, size = 15.sp, weight = 500); Sub("In ${where(f.folder)}", lines = 2) } } }
-        item(g.look.id + "/end") { if (g.count > g.files.size.coerceAtMost(200)) T("and ${files(g.count - g.files.size.coerceAtMost(200), "more $one")}", size = 15.sp, weight = 500); Row3(pad = 5.dp) {} }
+        items(g.files.take(200), { g.look.id + it.path }) { f -> Row(Modifier.animateItem().fillMaxWidth().semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }.padding(start = 54.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Thumb(f, Modifier.size(34.dp), 7.dp, 6.dp); Column(Modifier.weight(1f)) { Name(f.name, size = 15.sp); Sub("In ${where(f.folder)}", lines = 2) } } }
+        item(g.look.id + "/end") { if (g.count > g.files.size.coerceAtMost(200)) T("and ${files(g.count - g.files.size.coerceAtMost(200), "more $one")}", Modifier.padding(start = 54.dp), 14.sp, color = c.mute); Row3(pad = 5.dp) {} }
     }
 }
