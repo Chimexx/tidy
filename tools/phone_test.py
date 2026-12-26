@@ -91,7 +91,7 @@ note("2026-01-05" in sh(f"ls -l '{SD}/Documents/PDFs/Tenancy agreement.pdf'"), "
 tap("Undo"); until(lambda: has("Download/Tenancy agreement.pdf") and has("Download/holiday.png") and not has("Documents/PDFs/Lease (2).pdf"), "Undo puts them back")
 time.sleep(2); tap("Back"); see("\\d+ files? to sort", 40)
 
-print("\nDuplicates"); tap("1 duplicate", scroll=4); time.sleep(1); shot("duplicates"); tap("Accept all"); time.sleep(1); shot("confirm"); tap("Remove.*")
+print("\nDuplicates"); tap("1 duplicate", scroll=4); time.sleep(1); shot("duplicates"); tap("Accept all"); time.sleep(1); shot("confirm"); tap("Move to Trash|Remove and tidy")
 until(lambda: has("Movies/Videos/tour.mp4") and not has("Download/tour (1).mp4"), "keeps the sorted copy and removes the other"); time.sleep(1); shot("removed")
 tap("Undo"); until(lambda: has("Download/tour (1).mp4"), "Undo brings the copy back")
 

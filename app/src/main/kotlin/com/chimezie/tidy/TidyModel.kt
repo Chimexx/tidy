@@ -542,7 +542,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
                 refresh()
             }
         }
-        set { it.copy(sheet = Sheet.Confirm("Remove ${gone.size}${if (names > 0) " and tidy ${files(names, "name")}" else ""}?", "They stay in Trash for 30 days." + if (names > 0) " Undo brings back the old names too." else "", if (names > 0) "Remove and tidy" else "Move to Trash")) }
+        set { it.copy(sheet = Sheet.Confirm("Remove ${gone.size}${if (names > 0) " and tidy ${files(names, "name")}" else ""}?", (if (gone.size == 1) "It stays in Trash for 30 days." else "They stay in Trash for 30 days.") + if (names > 0) " Undo brings back the old names too." else "", if (names > 0) "Remove and tidy" else "Move to Trash")) }
     }
 
     override fun togglePick(f: FileItem) = set { it.copy(picked = if (f.path in it.picked) it.picked - f.path else it.picked + f.path) }
