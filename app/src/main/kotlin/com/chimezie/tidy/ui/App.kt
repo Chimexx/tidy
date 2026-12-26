@@ -79,7 +79,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
     val dark = when (ui.theme) { Theme.SYSTEM -> isSystemInDarkTheme(); Theme.LIGHT -> false; Theme.DARK -> true }
     // The screens were drawn 390 wide. A narrower phone shows them slightly smaller, so nothing wraps or gets cut that didn't in the design.
     val real = LocalDensity.current; val fit = (LocalConfiguration.current.screenWidthDp / 390f).coerceIn(.88f, 1f)
-    CompositionLocalProvider(Colors provides if (dark) Dark else Light, LocalDensity provides Density(real.density * fit, real.fontScale)) {
+    CompositionLocalProvider(Colors provides if (dark) Dark else Light, LocalDensity provides Density(real.density * fit, real.fontScale), Root provides ui.root) {
         BackHandler(ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) { if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else on.back() }
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -122,6 +122,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
 @Composable private fun H(text: String) = T(text, size = 24.sp, weight = 700, tight = true, lines = 2)
 @Composable private fun P(text: String) = T(text, Modifier.padding(top = 8.dp, bottom = 18.dp), lines = 4)
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Look) {
     val soft = c.ink.copy(alpha = .09f)
@@ -145,7 +146,7 @@ private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Lo
             Row(Modifier.height(60.dp).tap { on.mergeInto(null) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Ic.PLUS); T("Another folder", weight = 600) }
             Gap(6.dp); Main(if (s.files == 0) "Merge" else "Merge ${files(s.files)}", onClick = on::mergeNow); Plain("Cancel", onClick = on::closeSheet)
         }
-        is Sheet.Genre -> { H(s.artist ?: "No artist name"); Grid(Genres.all.map(look), on::setGenre, null) }
+        is Sheet.Genre -> { H(s.artist ?: "No artist name"); P("What kind of music is it?"); androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { for (g in Genres.all) Pill(g, false, soft, 18.dp, 48.dp) { on.setGenre(g) } } }
         is Sheet.Name -> {
             H(s.title); T("Name", Modifier.padding(top = 16.dp, bottom = 8.dp), 15.sp, 500)
             val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -190,7 +191,7 @@ private fun Compare(i: Int, d: DupeUi, ui: Ui, on: Do, soft: androidx.compose.ui
             val on1 = d.keep == null || d.keep == v; val f = g.versions[v]
             Column(Modifier.weight(1f).semantics { stateDescription = if (on1) "Keep" else "Remove" }.tap { on.keep(i, v) }.alpha(if (on1) 1f else .62f).background(soft, RoundedCornerShape(22.dp)).then(if (on1) Modifier.border(3.dp, Blue, RoundedCornerShape(22.dp)) else Modifier).padding(8.dp, 8.dp, 8.dp, 12.dp)) {
                 Thumb(f.item, Modifier.fillMaxWidth().height(104.dp), 15.dp, if (row.size > 2) 15.dp else 19.dp)
-                Column(Modifier.padding(4.dp, 10.dp, 0.dp, 0.dp)) { T(if (on1) "Keep" else "Remove", weight = 700); if (f.quality != Sizes.text(f.item.size)) T(f.quality, size = 14.sp); T(Sizes.text(f.item.size), size = 14.sp); T(placeName(f.item.folder), size = 14.sp) }
+                Column(Modifier.padding(4.dp, 10.dp, 0.dp, 0.dp)) { T(if (on1) "Keep" else "Remove", weight = 700); if (f.quality != Sizes.text(f.item.size)) T(f.quality, size = 14.sp); T(Sizes.text(f.item.size), size = 14.sp); T(where(f.item.folder), size = 14.sp, lines = 2) }
             }
         }
     }

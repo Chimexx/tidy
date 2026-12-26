@@ -96,13 +96,15 @@ until(lambda: has("Movies/Videos/tour.mp4") and not has("Download/tour (1).mp4")
 tap("Undo"); until(lambda: has("Download/tour (1).mp4"), "Undo brings the copy back")
 
 print("\nSongs by genre, looked up online")
+for f in ["Afrobeats", "Hip-hop &RnB", "Gospel songs", "Amapiano", "Highlife", "Reggae"]: put(f"Music/{f}/kept.mp3")
 for a in ARTISTS: put(f"Music/{a} - Song.mp3")
 sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort", 40); tap("Songs by genre", scroll=3)
 for i in range(90):
     ns = [s for s, *_ in nodes()]
     if not any(s.startswith("Looking up") for s in ns): break
     time.sleep(3)
-shot("genres"); tap("Sort \\d+ songs?", 60); see(".*sorted", 60); shot("songs-done")
+shot("genres"); print("      your own folder is used:", any("Hip-hop &RnB" in x for x in ns))
+tap("Sort \\d+ songs?", 60); see(".*sorted", 60); shot("songs-done")
 got = {}
 for line in sh(f"find {SD}/Music -name '*Song.mp3'").split("\n"):
     if line: got.setdefault(line.split("/")[-2], []).append(line.split("/")[-1].replace(" - Song.mp3", "").strip())

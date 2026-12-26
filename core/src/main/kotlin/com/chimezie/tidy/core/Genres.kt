@@ -54,6 +54,22 @@ object Genres {
         return words.firstOrNull { (_, w) -> w.any { if (it == "pop" || it == "dub" || it == "ska" || it == "rap" || it == "alte") k.contains(" $it ") else k.contains(" $it") } }?.first
     }
 
+    /** What people call the folder for each genre. */
+    private val folders = mapOf(
+        "Afrobeats" to setOf("afrobeats", "afrobeat", "afro", "afropop", "naija", "nigerian", "naijamusic"), "Hip-hop" to setOf("hiphop", "rap", "rapmusic"), "Gospel" to setOf("gospel", "worship", "praise", "christian"),
+        "R&B" to setOf("rnb", "rb", "randb", "rhythmandblues"), "Amapiano" to setOf("amapiano"), "Highlife" to setOf("highlife"), "Reggae" to setOf("reggae", "dancehall"), "Fuji" to setOf("fuji"), "Pop" to setOf("pop", "popmusic"),
+    )
+
+    /** How well a folder's name suits a genre: 0 for not at all, more for a closer match. "Hip-hop &RnB" suits two. */
+    fun fit(genre: String, folder: String): Int {
+        val names = folders[genre] ?: return 0
+        val w = Regex("[a-z0-9]+").findAll(folder.lowercase(Locale.ROOT)).map { it.value }.toList()
+        if (w.joinToString("") in names) return 3
+        for (i in w.indices) for (j in i until minOf(w.size, i + 3)) if (w.subList(i, j + 1).joinToString("") in names) return 2
+        // "HipHopRnB" has no gaps to split on, so only names too long to turn up by chance count.
+        return if (names.any { it.length >= 6 && it in w.joinToString("") }) 1 else 0
+    }
+
     /** Picks from several names, each with a number of votes. Ties go to the first. */
     fun pick(tags: List<Pair<String, Int>>): String? {
         val score = LinkedHashMap<String, Int>()

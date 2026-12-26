@@ -13,14 +13,15 @@ object Sample {
     fun f(path: String, mb: Double = 1.2) = FileItem("/s/$path", (mb * 1_000_000).toLong(), now - 200 * DAY)
     private fun many(dir: String, n: Int, vararg names: String) = names.map { f("$dir/$it") } + List(n - names.size) { f("$dir/x$it.${names[0].substringAfterLast('.')}") }
 
-    fun look(n: String): Look = if (n.startsWith("/")) folderLook(n) else genreLooks.firstOrNull { it.name == n } ?: builtInDests.firstOrNull { it.look.name == n }?.look ?: builtInSources.firstOrNull { it.look.name == n }?.look ?: customDest(n).look
+    fun look(n: String): Look = plain(n).let { l -> if (l.path.isEmpty()) l.copy(path = builtInDests.firstOrNull { it.look.name == n }?.path ?: "") else l }
+    private fun plain(n: String): Look = if (n.startsWith("/")) folderLook(n) else genreLooks.firstOrNull { it.name == n } ?: builtInDests.firstOrNull { it.look.name == n }?.look ?: builtInSources.firstOrNull { it.look.name == n }?.look ?: customDest(n).look
 
     private fun src(id: String, n: Int, on: Boolean = true, auto: Boolean = false, sub: String = "$n to sort") = SourceUi(id, builtInSources.first { it.id == id }.look, n, sub, on, auto)
     val sources = listOf(src("downloads", 148, auto = true), src("screenshots", 63, auto = true), src("whatsapp", 37, false), src("documents", 13), src("camera", 2140, false, sub = "2,140 files"), src("bluetooth", 4, false, sub = "4 files"))
 
     val groups = listOf(
-        GroupUi(look("PDFs"), many("Download", 42, "Tenancy agreement signed.pdf", "Bank statement Nov.pdf", "Boarding pass LOS-ABV.pdf").take(3), open = true, count = 42, sub = "42 files"),
-        GroupUi(look("Images"), many("Download", 57, "a.jpg")), GroupUi(look("Videos"), many("Download", 11, "a.mp4")), GroupUi(look("Music"), many("Download", 16, "a.mp3")), GroupUi(look("Apps"), many("Download", 22, "a.apk")),
+        GroupUi(look("PDFs"), many("Download", 42, "Tenancy agreement signed.pdf", "Bank statement Nov.pdf", "Boarding pass LOS-ABV.pdf").take(3), open = true, count = 42, sub = "42 files", from = "Downloads", to = "Documents › PDFs"),
+        GroupUi(look("Images"), many("Download", 57, "a.jpg"), from = "Downloads", to = "Pictures › Images"), GroupUi(look("Videos"), many("Download", 11, "a.mp4"), from = "VidMate › Video", to = "Movies › Videos"), GroupUi(look("Music"), many("Download", 16, "a.mp3"), from = "Downloads and 3 other folders", to = "Music"), GroupUi(look("Apps"), many("Download", 22, "a.apk"), from = "Downloads", to = "Downloads › Apps", new = true),
     )
     fun sort(moved: Int, title: String = "Downloads is sorted") = SortUi(sources[0].look, title, 148, moved, groups.zip(if (moved == 148) listOf(42, 57, 11, 16, 22) else listOf(26, 35, 7, 10, 14)) { g, n -> g.copy(count = n, open = true) }, false)
 
@@ -36,7 +37,7 @@ object Sample {
     ).map { DupeUi(it, it.keep, true) }
 
     val rules = RuleEngine.starter
-    private fun songs(n: String, k: Int) = GroupUi(look(n), many("Music", k, "a.mp3"), sub = "$k songs, to Music/$n")
+    private fun songs(n: String, k: Int) = GroupUi(look(n), many("Music", k, "a.mp3"), sub = "$k songs", from = "Music and 2 other folders", to = if (n == "Hip-hop" || n == "R&B") "Music › Hip-hop &RnB" else "Music › $n", home = n != "Pop" && n != "Fuji")
     private fun act(from: String, to: String, n: String) = Entry(Act.MOVE, "/s/$from/$n", "/s/$to/$n")
     private val entries = listOf(act("Downloads", "PDFs", "Tenancy agreement signed.pdf"), act("Downloads", "PDFs", "Bank statement Nov.pdf"), act("Downloads", "Images", "IMG_20261219_184402.jpg"), act("Downloads", "Images", "wallpaper-dunes.png"), act("Downloads", "Videos", "screen-recording-1217.mp4"), act("Downloads", "Videos", "birthday speech.mov"), act("Downloads", "Music", "mixdown v2.wav"))
     private fun ses(ago: Double, t: String, s: String, n: Int) = Session(now - (ago * DAY).toLong(), t, s, false, List(n) { entries[it % entries.size] })
@@ -54,7 +55,7 @@ object Sample {
         large = listOf("Wedding full cut.mp4" to 1100.0, "screen-recording-1103.mp4" to 740.0, "Course module 6.mp4" to 520.0, "old phone backup.zip" to 410.0, "drone clip 02.mov" to 330.0, "live set raw.wav" to 240.0, "game-installer.apk" to 200.0, "Atlas scans.pdf" to 160.0, "panorama stitch.tif" to 100.0).map { f("Download/${it.first}", it.second) },
         preview = sources[0], groups = groups, sort = sort(92), rules = rules, sessions = sessions, session = sessions[0],
         inbox = listOf(f("Download/Invoice_0412.pdf"), f("Download/Invoice_0398.pdf"), f("WhatsApp/IMG-20261224-WA0017.jpg", 3.4), f("Download/recording 12.m4a"), f("Documents/scan 3.pdf")), bins = listOf("PDFs", "Receipts", "Work").map(::look),
-        genres = listOf(songs("Afrobeats", 96), songs("Hip-hop", 71), songs("Gospel", 58), songs("R&B", 41), songs("Amapiano", 23), songs("Highlife", 19), songs("Reggae", 15), songs("Fuji", 12), songs("Pop", 12)),
+        genres = listOf(songs("Pop", 106), songs("Hip-hop", 71).copy(open = true, files = many("Music", 2, "Drake - Hotline.mp3"), count = 2, sub = "2 songs"), songs("Afrobeats", 96), songs("Gospel", 58), songs("R&B", 41), songs("Amapiano", 23), songs("Highlife", 19), songs("Reggae", 15), songs("Fuji", 0), songs("Highlife", 0).copy(look = look("Highlife").copy(id = "h2"))),
         artists = listOf(ArtistUi("Kola Vibez", 12, "Afrobeats", look("Afrobeats").color), ArtistUi("Sister Adaeze", 9, "Gospel", look("Gospel").color), ArtistUi("DJ Mellow K", 8, null, Color.Gray), ArtistUi("Tobi North", 5, null, Color.Gray), ArtistUi(null, 3, null, Color.Gray)),
         memes = List(96) { meme(it, it != 4) }, maybe = List(116) { meme(it, it == 0 || it == 5) }, picked = setOf("/s/Download/Wedding full cut.mp4", "/s/Download/old phone backup.zip"),
         query = "dec", hits = listOf(f("Music/sermon 14 Dec.mp3", 8.6), f("Receipts/Transfer receipt 12 Dec.png"), f("Receipts/Fuel 09 Dec.jpg", 8.6), f("Work/Meeting notes 11 Dec.docx", 3.4)),
@@ -72,6 +73,7 @@ object Sample {
         "genres" to base.copy(screen = Screen.GENRES), "artists" to base.copy(screen = Screen.ARTISTS), "memes" to base.copy(screen = Screen.MEMES), "maybe" to base.copy(screen = Screen.MEMES, maybeTab = true),
         "search" to base.copy(screen = Screen.SEARCH), "dupes" to base.copy(screen = Screen.DUPES), "large" to base.copy(screen = Screen.LARGE), "settings" to base.copy(screen = Screen.SETTINGS), "auto" to base.copy(screen = Screen.AUTO), "trash" to base.copy(screen = Screen.TRASH),
         "welcome" to base.copy(screen = Screen.WELCOME), "access" to base.copy(screen = Screen.ACCESS), "pick" to base.copy(screen = Screen.PICK), "noaccess" to base.copy(access = false), "clear" to base.copy(inbox = emptyList(), sources = sources.map { it.copy(count = 0, sub = "All sorted", picked = it.id != "whatsapp") }),
+        "homevideo" to base.copy(sources = listOf(SourceUi("x:VidMate/Video", folderLook("VidMate/Video").copy(icon = Ic.FOLDER, id = "x:VidMate/Video"), 2, "2 to sort", where = "VidMate")) + sources.drop(1).map { it.copy(count = 0) }),
         "homemixed" to base.copy(sources = sources.map { it.copy(count = if (it.id == "downloads") 5 else 0, picked = it.id != "whatsapp") }), "homelooking" to base.copy(busy = true, inbox = emptyList(), sources = sources.map { it.copy(count = 0, sub = "Looking…", picked = true) }),
         "toast" to base.copy(toast = Toast("8 copies removed", true, 1)),
         "suggest" to base.copy(screen = Screen.INBOX, sheet = Sheet.Suggest("invoice", "Receipts")), "newrule" to base.copy(screen = Screen.EDIT, edit = rule), "editrule" to base.copy(screen = Screen.EDIT, edit = rule.copy(index = 1, to = look("PDFs"))),
@@ -81,7 +83,7 @@ object Sample {
         "pickfiles" to base.copy(screen = Screen.FILES, start = "VidMate/Video", opened = mapOf("VidMate" to emptyList(), "VidMate/Video" to vids), picked = setOf(vids[0].path)), "tree" to base.copy(screen = Screen.FOLDERS, picker = Picker("Move 3 files to", false, false, Screen.EDIT), start = "VidMate/Video", opened = mapOf("VidMate" to emptyList(), "VidMate/Video" to vids)),
         "types" to base.copy(screen = Screen.TYPES, typed = setOf("mp4", "mkv"), types = listOf(TypeUi("mp4", Kind.VIDEO, 44, 2_100_000_000, 6), TypeUi("mkv", Kind.VIDEO, 8, 5_400_000_000, 2), TypeUi("pdf", Kind.PDF, 61, 240_000_000, 9), TypeUi("apk", Kind.APP, 18, 900_000_000, 2), TypeUi("docx", Kind.DOC, 12, 9_000_000, 3))),
         "found" to base.copy(screen = Screen.FOUND, typed = setOf("mp4", "mkv"), found = vids + f("Download/clip.mp4", 9.0) + f("Movies/Videos/old.mp4", 80.0), filedIn = setOf("/s/Movies/Videos"), picked = (vids.map { it.path } + "/s/Download/clip.mp4").toSet()),
-        "empty" to base.copy(screen = Screen.EMPTY, spared = setOf("Pictures/Edits")), "offer" to base.copy(screen = Screen.DONE, sort = SortUi(look("Videos"), "They’re in Videos", 56, 56, listOf(GroupUi(look("Videos"), emptyList(), count = 56, open = true)), false, canKeep = false, offer = ".mkv, .mp4 files to Videos", offered = true)),
+        "empty" to base.copy(screen = Screen.EMPTY, spared = setOf("Pictures/Edits")), "offer" to base.copy(screen = Screen.DONE, sort = SortUi(look("Videos"), "They’re in Videos", 56, 56, listOf(GroupUi(look("Videos"), emptyList(), count = 56, open = true, to = "Movies › Videos")), false, canKeep = false, offer = ".mkv, .mp4 files to Videos", offered = true)),
         "like" to base.copy(screen = Screen.EDIT, edit = rule, sheet = Sheet.Like(3, ".pdf", "invoice")),
         "merge" to base.copy(screen = Screen.MERGE, marked = setOf("/Documents/School", "/Documents/School work")), "mergeinto" to base.copy(screen = Screen.MERGE, marked = setOf("/Documents/School", "/Documents/School work"), sheet = Sheet.MergeInto(spots.subList(3, 5), "/Documents/School", 9)),
         "whatsapp" to base.copy(screen = Screen.WHATSAPP), "whatsappoff" to base.copy(screen = Screen.WHATSAPP, chats = base.chats.map { it.copy(on = false) }),

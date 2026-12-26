@@ -56,7 +56,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.chimezie.tidy.core.FileItem
 import com.chimezie.tidy.core.Kind
 import com.chimezie.tidy.core.Sizes
-import com.chimezie.tidy.core.placeName
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -68,7 +67,7 @@ fun Peek(f: FileItem, screen: Screen, on: Do) = Column(Modifier.fillMaxSize().ba
     Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Round(Ic.CLOSE, "Close preview") { on.peek(null) }; Box(Modifier.weight(1f)); Round(Ic.OPEN, "Open in another app") { on.peekOpen() } }
     Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), Alignment.Center) { if (f.kind == Kind.IMAGE) Picture(f) else Thumb(f, Modifier.size(230.dp, if (f.kind == Kind.MUSIC || f.kind == Kind.APP) 230.dp else 280.dp), 28.dp, 40.dp) }
     T(shownName(f), size = 20.sp, weight = 700, lines = 2, tight = true)
-    Sub("${f.kind.one}, ${Sizes.text(f.size)}, in ${placeName(f.folder)}", Modifier.padding(top = 4.dp))
+    Sub("${f.kind.one}, ${Sizes.text(f.size)}, in ${where(f.folder)}", Modifier.padding(top = 4.dp), lines = 2)
     if (f.kind == Kind.MUSIC) Listen(f)
     Gap(18.dp)
     if (screen in setOf(Screen.INBOX, Screen.PREVIEW, Screen.SEARCH, Screen.LARGE)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Soft("Delete", Modifier.weight(1f), 58.dp, on::peekDelete); Main("Choose folder", Modifier.weight(1.5f), onClick = on::peekMove) } else Main("Done") { on.peek(null) }

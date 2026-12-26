@@ -58,6 +58,13 @@ object Sizes {
 /** WhatsApp opens photos and videos from its own folders, so a file taken out of them stops opening in the chat. */
 fun isWhatsApp(path: String): Boolean = "/com.whatsapp" in path || "/WhatsApp/Media/" in path || "/WhatsApp Business/Media/" in path
 
+/** A folder's whole path the way a person would say it: "VidMate › Video". [path] is relative to the phone's storage. */
+fun trail(path: String): String = when {
+    isWhatsApp("/$path/") -> "WhatsApp"
+    path.isBlank() -> "Phone storage"
+    else -> path.trim('/').split('/').joinToString(" › ") { placeName(it) }
+}
+
 /** What to call a folder: the names people know rather than the ones on disk. */
 fun placeName(folder: String): String = when (val n = folder.trimEnd('/').substringAfterLast('/')) {
     "Download" -> "Downloads"

@@ -16,7 +16,7 @@ enum class When(val short: String) { ARRIVE("On arrival"), NIGHT("Nightly"), OFF
 enum class Switch { WHATSAPP, ONLINE, TIDY, SUMMARY, HAPTICS }
 
 /** A folder as drawn: a colour and what pokes out of it. */
-@Immutable data class Look(val name: String, val color: Color, val papers: List<Paper>, val icon: Ic? = null, val id: String = name)
+@Immutable data class Look(val name: String, val color: Color, val papers: List<Paper>, val icon: Ic? = null, val id: String = name, val path: String = "")
 /** A folder already on the phone. [files] are directly in it, [all] counts the folders inside too. */
 @Immutable data class SpotUi(val look: Look, val path: String, val files: Int, val all: Int) {
     val place get() = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "Phone storage" else it.replace("Download", "Downloads").replace("/", ", ") }
@@ -36,10 +36,11 @@ enum class By(val label: String) { ALL("All"), KIND("Type"), EXT("Ending"), NAME
 @Immutable data class TypeUi(val ext: String, val kind: Kind, val files: Int, val bytes: Long, val folders: Int)
 /** A folder holding nothing, with how many empty folders are inside it. */
 @Immutable data class EmptyUi(val path: String, val look: Look, val inside: Int)
-@Immutable data class Picker(val title: String, val from: Boolean, val any: Boolean, val back: Screen)
+@Immutable data class Picker(val title: String, val from: Boolean, val any: Boolean, val back: Screen, val base: String = "Documents")
 @Immutable data class ChatUi(val kind: Kind, val on: Boolean, val to: Look)
-@Immutable data class SourceUi(val id: String, val look: Look, val count: Int, val sub: String, val picked: Boolean = true, val auto: Boolean = false)
-@Immutable data class GroupUi(val look: Look, val files: List<FileItem>, val on: Boolean = true, val open: Boolean = false, val sub: String = "${files.size} ${if (files.size == 1) "file" else "files"}", val count: Int = files.size)
+@Immutable data class SourceUi(val id: String, val look: Look, val count: Int, val sub: String, val picked: Boolean = true, val auto: Boolean = false, val where: String = "")
+/** [from] and [to] are the folders' whole paths. [home] is false while nobody has said where these go, and [new] is true when that folder isn't there yet. */
+@Immutable data class GroupUi(val look: Look, val files: List<FileItem>, val on: Boolean = true, val open: Boolean = false, val sub: String = "${files.size} ${if (files.size == 1) "file" else "files"}", val count: Int = files.size, val from: String = "", val to: String = "", val home: Boolean = true, val new: Boolean = false)
 @Immutable data class SortUi(val look: Look, val title: String, val total: Int, val moved: Int, val into: List<GroupUi>, val copied: Boolean, val full: Boolean = false, val auto: Boolean = false, val canKeep: Boolean = true, val offer: String? = null, val offered: Boolean = false, val failed: Int = 0)
 @Immutable data class ArtistUi(val name: String?, val songs: Int, val genre: String?, val color: Color)
 @Immutable data class MemeUi(val item: FileItem, val on: Boolean, val paper: Paper)
@@ -109,6 +110,7 @@ interface Do {
     fun openSource(id: String) {}
     fun toggleGroup(name: String) {}
     fun expand(name: String) {}
+    fun retarget(id: String) {}
     fun sort() {}
     fun clash(keepBoth: Boolean) {}
     fun stop() {}

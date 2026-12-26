@@ -90,7 +90,7 @@ fun EditPage(ui: Ui, on: Do) {
             if (d.index != null) Row(Modifier.padding(top = 18.dp), Arrangement.spacedBy(8.dp)) { if (d.index > 0) Soft("Move up", Modifier.weight(1f), 50.dp, on::raiseRule); Soft("Delete rule", Modifier.weight(1f), 50.dp, on::deleteRule) }
             if (hits != null && d.narrowed && (d.from != null || !d.once || d.by == By.FILES)) Head(if (n == 0) "No files match right now" else "${files(n)} ${if (n == 1) "matches" else "match"} right now")
         }
-        items(hits.orEmpty().take(60), { it.path }) { f -> Row3(Modifier.tap { on.peek(f) }, 10.dp) { Thumb(f, Modifier.size(40.dp, 48.dp)); Words(f.name, "${Sizes.text(f.size)}, in ${placeName(f.folder)}", weight = 500); Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 20.dp, c.mute) } }
+        items(hits.orEmpty().take(60), { it.path }) { f -> Row3(Modifier.tap { on.peek(f) }, 10.dp) { Thumb(f, Modifier.size(40.dp, 48.dp)); Words(f.name, "${Sizes.text(f.size)}, in ${where(f.folder)}", weight = 500); Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 20.dp, c.mute) } }
         if (n > 60) item { T("and ${n - 60} more", Modifier.padding(top = 14.dp), 15.sp, 500) }
     }
 }
@@ -102,6 +102,7 @@ private fun RowScope.End(label: String, l: Look?, none: String, go: () -> Unit) 
     T(label, Modifier.padding(bottom = 8.dp), 15.sp, 500, c.mute)
     if (l != null) Folder(l.color, 8.6.dp, l.papers) else Dashed(86.dp, 67.dp, icon = Ic.FOLDER)
     T(l?.name ?: none, Modifier.padding(top = 10.dp), weight = 600)
+    if (l != null && '/' in l.path) Sub("In " + com.chimezie.tidy.core.trail(l.path.substringBeforeLast('/')), lines = 3)
 }
 
 /** A smaller choice under the main ones, blue so the two rows read apart. */
@@ -206,8 +207,8 @@ fun FoldersPage(ui: Ui, on: Do) {
         },
         last = { q ->
             if (!p.from) {
-                items(ui.fresh.filter { it.name.contains(q, true) }, { "new/" + it.id }) { l -> Row(Modifier.padding(start = 40.dp, end = 20.dp).padding(vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Folder(l.color, 4.6.dp, emptyList()); Words(l.name, "Tidy will create it"); Choose(l.name) { on.chooseFolder(l.id) } } }
-                if (q.isNotEmpty() && ui.spots.orEmpty().none { it.look.name.equals(q, true) } && ui.fresh.none { it.name.equals(q, true) }) item("make") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.makeFolder(q) }, 11.dp) { Dashed(50.dp, 39.dp); Words("Create “$q”", "A new folder in Documents") } }
+                items(ui.fresh.filter { it.name.contains(q, true) }, { "new/" + it.id }) { l -> Row(Modifier.padding(start = 40.dp, end = 20.dp).padding(vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Folder(l.color, 4.6.dp, emptyList()); Words(l.name, if (l.path.isEmpty()) "Tidy will create it" else "New, in " + com.chimezie.tidy.core.trail(l.path.substringBeforeLast('/', ""))); Choose(l.name) { on.chooseFolder(l.id) } } }
+                if (q.isNotEmpty() && ui.spots.orEmpty().none { it.look.name.equals(q, true) } && ui.fresh.none { it.name.equals(q, true) }) item("make") { Row3(Modifier.padding(horizontal = 20.dp).tap { on.makeFolder(q) }, 11.dp) { Dashed(50.dp, 39.dp); Words("Create “$q”", "A new folder in ${p.base}") } }
             } else if (q.isNotEmpty() && ui.spots.orEmpty().none { it.all > 0 && it.look.name.contains(q, true) }) item("none") { Sub("No folder has that name", Modifier.padding(20.dp, 14.dp)) }
         },
         end = { s -> Choose(s.look.name) { choose(s.look.id) } }, leaf = { f, m -> Glance(f, m, on) })

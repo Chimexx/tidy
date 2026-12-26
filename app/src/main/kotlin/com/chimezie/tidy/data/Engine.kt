@@ -1,5 +1,6 @@
 package com.chimezie.tidy.data
 
+import com.chimezie.tidy.core.Kind
 import com.chimezie.tidy.ui.SpotUi
 import com.chimezie.tidy.core.isWhatsApp
 import com.chimezie.tidy.core.Merge
@@ -50,19 +51,38 @@ class Engine(
     // ---- places
 
     val sources: List<SourceDef> get() = builtInSources + store.customSources.map(::customSource)
-    val dests: List<DestDef> get() = builtInDests + store.customDests.map(::customDest)
+    /** Folders the person already has that do the same job as one of Tidy's, by name. Tidy uses theirs rather than making another. */
+    @Volatile private var theirs: Map<String, String> = emptyMap()
+    val dests: List<DestDef> get() = (builtInDests + store.customDests.map(::customDest)).map { d -> theirs[d.look.name]?.let { d.copy(path = it) } ?: d }
+
+    /** Looks over the phone for folders that already suit each kind of file and each genre. */
+    fun meet(spots: List<SpotUi> = folders()) {
+        val out = HashMap<String, String>()
+        fun plain(n: String) = n.lowercase().filter { it.isLetterOrDigit() }.removeSuffix("s")
+        // Another app's folder, or one being sorted from, is never taken for a place to sort into.
+        val from = sources.flatMap { it.dirs }.toSet(); val usual = setOf("Documents", "Pictures", "Movies", "Music", "DCIM", "Download")
+        for (d in builtInDests) if (!File(root, d.path).isDirectory) spots.filter { it.path !in from && ('/' !in it.path || it.path.substringBefore('/') in usual) && plain(it.path.substringAfterLast('/')) == plain(d.look.name) }.maxByOrNull { it.files }?.let { out[d.look.name] = it.path }
+        for (g in Genres.all) if (!File(root, "Music/$g").isDirectory) {
+            spots.map { it to Genres.fit(g, it.path.substringAfterLast('/')) }.filter { (s, k) -> k > 0 && (s.path.startsWith("Music/") || File(root, s.path).listFiles().orEmpty().any { Kind.of(it.name) == Kind.MUSIC }) }
+                .maxWithOrNull(compareBy({ it.second }, { it.first.path.startsWith("Music/") }, { it.first.files }))?.let { out["genre:$g"] = it.first.path }
+        }
+        theirs = out
+    }
     fun source(id: String) = sources.firstOrNull { it.id == id }
     fun isGenre(name: String) = name in Genres.all
-    fun genrePath(g: String) = store.genreFolders[g] ?: "Music/$g"
+    fun genrePath(g: String) = store.genreFolders[g] ?: theirs["genre:$g"] ?: "Music/$g"
+    /** Whether songs of this genre have anywhere to go: a folder the person chose, or one already on the phone. */
+    fun hasHome(g: String) = g in store.genreFolders || "genre:$g" in theirs || File(root, "Music/$g").isDirectory
     /** The path a destination stands for. One starting with "/" is a folder that was already on the phone. */
     fun pathOf(dest: String): String = if (dest.startsWith("/")) dest.drop(1) else if (isGenre(dest)) genrePath(dest) else dests.firstOrNull { it.look.name == dest }?.path ?: "Documents/$dest"
     fun dirOf(dest: String): File = File(root, pathOf(dest))
     /** The other way round: a folder Tidy already has a name for goes by that name. */
-    fun destAt(path: String): String = dests.firstOrNull { it.path == path }?.look?.name ?: Genres.all.firstOrNull { genrePath(it) == path } ?: "/$path"
+    fun destAt(path: String): String = dests.firstOrNull { it.path == path }?.look?.name ?: Genres.all.firstOrNull { it == path.substringAfterLast('/') && genrePath(it) == path } ?: "/$path"
     fun sourceAt(path: String): String = builtInSources.firstOrNull { it.id != WHATSAPP && path in it.dirs }?.id ?: "x:$path"
 
     /** How to draw a folder, whether it is a genre, somewhere files go, or somewhere they come from. */
-    fun look(name: String): Look = if (name.startsWith("/")) spotLook(name.drop(1)) else genreLooks.firstOrNull { it.name == name } ?: dests.firstOrNull { it.look.name == name }?.look
+    fun look(name: String): Look = plainLook(name).let { it.copy(path = pathOf(name)) }
+    private fun plainLook(name: String): Look = if (name.startsWith("/")) spotLook(name.drop(1)) else genreLooks.firstOrNull { it.name == name } ?: dests.firstOrNull { it.look.name == name }?.look
         ?: sources.firstOrNull { it.look.name == name }?.look ?: when (name) { "Songs" -> songsLook; "Duplicates" -> dupesLook; else -> customDest(name).look }
 
     /** A folder on the phone, drawn the way Tidy draws it everywhere else if it's one it knows. */
@@ -81,7 +101,7 @@ class Engine(
     /** Files waiting in a source. WhatsApp files that were copied before are left out. */
     fun waiting(s: SourceDef, now: Long = System.currentTimeMillis()): List<FileItem> {
         val copied = if (s.copy) copiedBefore() else emptySet()
-        val targets = (dests.map { File(root, it.path).path } + Genres.all.map { dirOf(it).path }).toSet()
+        val targets = (dests.map { File(root, it.path).path } + Genres.all.filter(::hasHome).map { dirOf(it).path }).toSet() - s.dirs.map { File(root, it).path }.toSet()
         return s.dirs.map { File(root, it) }.filter { it.isDirectory && (s.id.startsWith("x:") || it.path !in targets) }.flatMap(::list).filter { !Skip.settling(it, now) && it.path !in copied }
     }
 
@@ -136,7 +156,8 @@ class Engine(
     }
 
     val facts = object : Facts {
-        override fun genre(item: FileItem) = genreOf(item)
+        // A genre with no folder yet leaves its songs for the person to place.
+        override fun genre(item: FileItem) = genreOf(item)?.takeIf(::hasHome)
         override fun isMeme(item: FileItem) = media.picture(item)?.meme == MemeGuess.LIKELY && item.path !in store.notMemes
         override fun seconds(item: FileItem) = media.tune(item)?.seconds
     }
@@ -164,6 +185,7 @@ class Engine(
     /** Sorts every folder the person has left to Tidy. Returns how many files moved. */
     fun auto(stop: () -> Boolean = { false }): Int {
         if (!access) return 0
+        meet()
         var moved = 0
         for (s in sources.filter { it.id in store.auto && it.id in store.picked }) {
             if (stop()) break

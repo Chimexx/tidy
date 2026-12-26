@@ -195,14 +195,14 @@ class FlowTest {
         until("waiting") { ui.inbox.size == 4 }; while (ui.inbox[0].ext != "apk") m.skip()
         assertEquals("Apps", ui.bins[0].name); assertTrue(ui.bins.none { it.name == "Receipts" })
         m.alike(); m.file(0); until("all moved") { has("Download/Apps/app0.apk") && has("Download/Apps/app1.apk") && has("Download/Apps/app2.apk") }
-        until("told") { ui.toast?.text == "3 files moved to Apps" }; assertEquals("last, so other rules come first", setOf("apk"), e.store.rules.last().exts); assertFalse(ui.alike)
+        until("told") { ui.toast?.text == "3 files moved to Downloads › Apps" }; assertEquals("last, so other rules come first", setOf("apk"), e.store.rules.last().exts); assertFalse(ui.alike)
         m.undoToast(); until("back") { has("Applications/app0.apk") && has("Applications/app2.apk") }; assertTrue(e.store.rules.none { it.exts.isNotEmpty() })
     }
 
     @Test fun ticksSeveralThenMovesOrDeletesThem() {
         repeat(4) { put("Download/f$it.xyz") }; put("Documents/Odd/old.txt"); start(); until("waiting") { ui.inbox.size == 4 }
         m.go(Screen.INBOX); m.tick(ui.inbox.filter { it.name in listOf("f0.xyz", "f1.xyz") }, true); m.moveTicked(); assertEquals("Move 2 files to", ui.picker!!.title); pick("/Documents/Odd")
-        until("moved") { has("Documents/Odd/f0.xyz") && has("Documents/Odd/f1.xyz") }; until("told") { ui.toast?.text == "2 files moved to Odd" }; assertTrue(ui.picked.isEmpty()); assertEquals(Screen.INBOX, ui.screen)
+        until("moved") { has("Documents/Odd/f0.xyz") && has("Documents/Odd/f1.xyz") }; until("told") { ui.toast?.text == "2 files moved to Documents › Odd" }; assertTrue(ui.picked.isEmpty()); assertEquals(Screen.INBOX, ui.screen)
         m.undoToast(); until("back") { has("Download/f0.xyz") && has("Download/f1.xyz") }; until("listed") { ui.inbox.size == 4 && !ui.busy }
         m.tick(ui.inbox.take(3), true); m.deleteTicked(); until("deleted") { ui.inbox.size == 1 && e.trash.list().size == 3 }; until("told") { ui.toast?.text == "3 files moved to Trash" }
         m.undoToast(); until("restored") { (0..3).all { has("Download/f$it.xyz") } }; assertTrue(e.trash.list().isEmpty())
@@ -264,8 +264,29 @@ class FlowTest {
         until("sorted by genre") { ui.genres.first { it.look.name == "Afrobeats" }.count == 2 }
         assertEquals(1, asked.size); assertTrue("only names are sent", "Midnight" in asked[0] || "Sunrise" in asked[0])
         m.refresh(); settle(); assertEquals(1, asked.size)
-        m.go(Screen.GENRES); m.sort(); until("done") { ui.screen == Screen.DONE }
+        m.go(Screen.GENRES); assertFalse("Tidy makes no folder by itself", ui.genres[0].home); m.sort(); Thread.sleep(150); assertEquals(Screen.GENRES, ui.screen); assertFalse(has("Music/Afrobeats"))
+        m.retarget("Afrobeats"); pick("/Music/Afrobeats"); until("has a folder") { ui.genres.first { it.look.name == "Afrobeats" }.home }; m.sort(); until("done") { ui.screen == Screen.DONE }
         assertTrue(has("Music/Afrobeats/Kola Vibez - Midnight.mp3"))
+    }
+
+    @Test fun usesTheMusicFoldersAlreadyThere() {
+        put("Music/Hip-hop &RnB/old.mp3"); put("Download/Drake - One.mp3"); put("Download/SZA - Two.mp3"); put("Download/Tyla - Three.mp3")
+        e.artists.remember("Drake", "Hip-hop", Source.YOU); e.artists.remember("SZA", "R&B", Source.YOU); e.artists.remember("Tyla", "Pop", Source.YOU); start(); until("songs") { ui.songs != null && ui.genres.sumOf { it.count } == 3 }
+        fun g(n: String) = ui.genres.first { it.look.name == n }
+        assertEquals("Music › Hip-hop &RnB", g("Hip-hop").to); assertEquals("Music › Hip-hop &RnB", g("R&B").to); assertEquals("Downloads", g("R&B").from); assertFalse(g("Pop").home)
+        // Sorting Downloads leaves the song with nowhere to go for the person to place.
+        m.openSource("downloads"); until("preview") { ui.screen == Screen.PREVIEW }; assertEquals(setOf("Hip-hop", "R&B"), ui.groups.map { it.look.name }.toSet()); m.sort(); until("done") { ui.screen == Screen.DONE }
+        assertTrue(has("Music/Hip-hop &RnB/Drake - One.mp3")); assertTrue(has("Music/Hip-hop &RnB/SZA - Two.mp3")); assertTrue(has("Download/Tyla - Three.mp3")); assertFalse(has("Music/Pop")); assertFalse(has("Music/R&B"))
+        until("waiting") { ui.inbox.any { it.name == "Tyla - Three.mp3" } }
+    }
+
+    @Test fun showsWhereFilesAreAndWhereTheyGoAndCanChangeIt() {
+        e.store.customSources = listOf("VidMate/Video"); e.store.picked = setOf("x:VidMate/Video"); e.store.rules = listOf(com.chimezie.tidy.core.Rule("v", "Videos", "Videos", setOf(Kind.VIDEO)))
+        put("VidMate/Video/a.mp4"); put("Movies/Films/old.mp4"); start(); assertEquals("VidMate", ui.sources.first { it.id == "x:VidMate/Video" }.where)
+        m.openSource("x:VidMate/Video"); until("preview") { ui.screen == Screen.PREVIEW }
+        ui.groups.single().let { assertEquals("VidMate › Video", it.from); assertEquals("its own folder is not mistaken for Videos", "Movies › Videos", it.to); assertTrue(it.new) }
+        m.retarget("Videos"); pick("/Movies/Films"); until("changed") { ui.groups.singleOrNull()?.to == "Movies › Films" }; assertFalse(ui.groups.single().new); assertEquals("/Movies/Films", e.store.rules.single().dest)
+        m.sort(); until("done") { ui.screen == Screen.DONE }; assertTrue(has("Movies/Films/a.mp4")); assertEquals("Movies › Films", ui.sort!!.into.single().to); assertFalse(has("Movies/Videos"))
     }
 
     @Test fun fallsBackToMusicBrainzAndThenToYou() {

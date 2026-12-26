@@ -40,7 +40,9 @@ fun folderLook(path: String): Look {
         "Music", "Ringtones", "Alarms", "Notifications", "Podcasts", "Audiobooks", "Recordings" -> 0xFFFF4F8B to AUD
         else -> hues[Math.floorMod(p.hashCode(), hues.size)] to DOC
     }
-    return Look(placeName(p), Color(color), List(3) { paper }, null, "/$p")
+    val n = p.substringAfterLast('/').lowercase()
+    val says = when { listOf("video", "movie", "film", "clip").any { it in n } -> VID; listOf("image", "photo", "picture", "pics", "camera", "wallpaper").any { it in n } -> IMG; listOf("music", "audio", "song", "mp3").any { it in n } -> AUD; else -> paper }
+    return Look(placeName(p), Color(color), List(3) { says }, null, "/$p", p)
 }
 
 data class DestDef(val look: Look, val path: String)

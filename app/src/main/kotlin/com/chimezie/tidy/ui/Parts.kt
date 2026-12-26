@@ -189,3 +189,35 @@ fun BoxScope.BottomGlass(b: Backdrop, content: @Composable BoxScope.() -> Unit) 
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp), content = content)
+
+/** The phone's storage, so any file's folder can be said as "VidMate › Video". */
+val Root = androidx.compose.runtime.staticCompositionLocalOf { "" }
+@Composable fun where(folder: String): String = com.chimezie.tidy.core.trail(folder.removePrefix(Root.current).trim('/'))
+
+/** Where files are and where they will go, one under the other. */
+@Composable
+fun Route(from: String, to: String?, new: Boolean = false, modifier: Modifier = Modifier) = Column(modifier) {
+    @Composable fun line(label: String, text: String, color: Color, weight: Int) = Row(Modifier.padding(top = 3.dp)) { T(label, Modifier.width(44.dp), 15.sp, 400, c.mute); T(text, Modifier.weight(1f), 15.sp, weight, color, lines = 3) }
+    if (from.isNotEmpty()) line("From", from, c.ink, 500)
+    if (to != null) line("To", if (new) "$to (new folder)" else to, c.ink, 600)
+}
+
+/** Some files that belong together: how many, where they are, where they'll go, and a way to change that. */
+fun LazyListScope.group(g: GroupUi, on: Do, one: String = "file") {
+    item(g.look.id) {
+        Column(Modifier.fillMaxWidth().semantics { stateDescription = if (g.open) "Expanded" else "Collapsed" }.tap(sink = .99f) { on.expand(g.look.id) }.padding(top = 14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (g.home) Folder(g.look.color, 6.dp, g.look.papers, open = g.open) else Box(Modifier.size(60.dp, 50.dp), Alignment.Center) { Box(Modifier.size(48.dp).background(g.look.color, CircleShape), Alignment.Center) { Icon(Ic.MUSIC, 24.dp, Color.White, 2f) } }
+                Words(g.look.name, g.sub, size = 17f)
+                if (g.home) Check(g.on, "Include ${g.look.name}") { on.toggleGroup(g.look.id) } else Pill("Choose folder", true, pad = 14.dp) { on.retarget(g.look.id) }
+            }
+            Route(g.from, if (g.home) g.to else null, g.new, Modifier.padding(top = 6.dp, bottom = 12.dp))
+            if (g.open && g.home) Row(Modifier.padding(bottom = 12.dp)) { Pill("Change folder", pad = 16.dp) { on.retarget(g.look.id) } }
+            if (!g.open) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        }
+    }
+    if (g.open) {
+        items(g.files.take(200), { g.look.id + it.path }) { f -> Row(Modifier.animateItem().fillMaxWidth().semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }.padding(bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Thumb(f, Modifier.size(36.dp, 42.dp), 7.dp, 6.dp); Column(Modifier.weight(1f)) { T(f.name, size = 15.sp, weight = 500); Sub("In ${where(f.folder)}", lines = 2) } } }
+        item(g.look.id + "/end") { if (g.count > g.files.size.coerceAtMost(200)) T("and ${files(g.count - g.files.size.coerceAtMost(200), "more $one")}", size = 15.sp, weight = 500); Row3(pad = 5.dp) {} }
+    }
+}
