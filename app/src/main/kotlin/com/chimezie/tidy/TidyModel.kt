@@ -99,8 +99,6 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private var index: List<FileItem> = emptyList()
     private var scan: Job? = null; private var deep: Job? = null; private var finding: Job? = null; private var toasting: Job? = null; private var counting: Job? = null; private var learning: Job? = null
 
-    init { basics(); if (e.store.setUp) refresh() }
-
     private fun basics() = set { u ->
         val s = e.store
         u.copy(
@@ -619,4 +617,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     }
 
     fun look(name: String): Look = e.look(name)
+
+    // Last on purpose: this starts work on other threads, which must find everything above ready.
+    init { basics(); if (e.store.setUp) refresh() }
 }
