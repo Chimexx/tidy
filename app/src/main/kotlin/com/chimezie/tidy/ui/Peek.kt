@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,7 +85,8 @@ private fun open(f: FileItem): Bitmap? = runCatching {
 
 @Composable
 private fun Picture(f: FileItem) {
-    val pic by produceState<Bitmap?>(null, f.path) { value = withContext(Dispatchers.IO) { open(f) } }
+    var pic by remember(f.path) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(f.path) { pic = withContext(Dispatchers.IO) { open(f) } }
     var zoom by remember(f.path) { mutableFloatStateOf(1f) }; var at by remember(f.path) { mutableStateOf(Offset.Zero) }
     val p = pic
     if (p == null) Thumb(f, Modifier.size(230.dp, 280.dp), 28.dp, 40.dp)
