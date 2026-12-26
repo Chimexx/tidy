@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -141,7 +142,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
             AnimatedVisibility(up, Modifier.align(Alignment.BottomCenter), slideInVertically(spring(.82f, 420f)) { it }, slideOutVertically(tween(200)) { it }) {
                 last[0]?.let { s ->
                     val inset = if (s is Sheet) Modifier.padding(20.dp, 26.dp, 20.dp, 18.dp) else Modifier.padding(top = 20.dp, bottom = 12.dp)
-                    Column(Modifier.imePadding().navigationBarsPadding().padding(8.dp).fillMaxWidth().glass(b, 30.dp, under = c.scrim).clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).then(inset)) {
+                    // A tall sheet stops short of the status bar and scrolls instead.
+                    Column(Modifier.statusBarsPadding().padding(top = 28.dp).imePadding().navigationBarsPadding().padding(8.dp).fillMaxWidth().glass(b, 30.dp, under = c.scrim).clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).then(inset)) {
                         if (s is Sheet) SheetBody(s, ui, on, look) else BrowseSheet(s as com.chimezie.tidy.browse.Sheet, browse, files, on)
                     }
                 }
