@@ -65,12 +65,17 @@ class Transfers(
 
     private fun work() {
         while (true) {
-            val next = synchronized(lock) {
-                cancelled = false
-                queue.removeFirstOrNull() ?: run { working = false; paused = false; state.value = null; return }
-            }
+            val next = take() ?: return
             try { move(next) } catch (x: Exception) { Log.w("Tidy", "transfer failed", x) }
         }
+    }
+
+    /** The next in line, or null once the queue is empty and this thread is done. */
+    private fun take(): Waiting? = synchronized(lock) {
+        cancelled = false
+        val next = queue.removeFirstOrNull()
+        if (next == null) { working = false; paused = false; state.value = null }
+        next
     }
 
     private fun move(w: Waiting) {
