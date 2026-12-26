@@ -16,7 +16,7 @@ jobs:
       - name: Engine tests
         run: ./gradlew :core:test --stacktrace
       - name: Compile
-        run: ./gradlew :app:compileDebugKotlin
+        run: ./gradlew :app:compileDebugUnitTestKotlin --continue
       - name: App and screen tests
         run: ./gradlew :app:testDebugUnitTest
       - name: Lint

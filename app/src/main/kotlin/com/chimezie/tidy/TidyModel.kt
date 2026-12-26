@@ -437,7 +437,10 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     }
 
     override fun memeTab(maybe: Boolean) = set { it.copy(maybeTab = maybe) }
-    override fun toggleMeme(m: MemeUi) = set { u -> fun f(l: List<MemeUi>) = l.map { if (it.item.path == m.item.path) it.copy(on = !it.on) else it }; u.copy(memes = f(u.memes), maybe = f(u.maybe)) }
+    override fun toggleMeme(m: MemeUi) {
+        fun flip(l: List<MemeUi>) = l.map { if (it.item.path == m.item.path) it.copy(on = !it.on) else it }
+        set { u -> u.copy(memes = flip(u.memes), maybe = flip(u.maybe)) }
+    }
 
     // ---- search and one file
 
