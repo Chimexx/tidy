@@ -108,8 +108,20 @@ fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
     }
 }
 
+/** A held tab: its name in full, and what can be done with it. */
+private fun tabMenu(p: Pane, i: Int, on: BrowseDo) = MenuList(
+    p.title,
+    listOf(listOfNotNull(
+        Action(Ic.TEXT, "Copy path") { on.copyPath(p.path) }.takeIf { p.place != Place.KIND },
+        Action(Ic.OPEN, "Open a path") { on.openPath() },
+        Action(Ic.CLOSE, "Close tab") { on.closeTab(i) },
+    )),
+)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
+    val menus = LocalMenu.current
     val strip = rememberLazyListState()
     LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
     val page = c.bg
@@ -126,11 +138,11 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
                                 lineTo(size.width - r, 0f); quadraticTo(size.width, 0f, size.width, r); lineTo(size.width, size.height - f); quadraticTo(size.width, size.height, size.width + f, size.height); close()
                             }, page)
                         }
-                    }.semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }.tap(role = Role.Tab, sink = 1f) { on.showTab(i) }.padding(start = 12.dp),
+                    }.semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }.combinedClickable(role = Role.Tab, onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, on) }) { on.showTab(i) }.padding(start = 12.dp),
                     Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
                 ) {
                     TabMark(p, ui.moving)
-                    T(p.title, Modifier.weight(1f, fill = false), 14.sp, if (here) 600 else 400, if (here) c.ink else c.mute)
+                    T(p.title, Modifier.weight(1f, fill = false), 14.sp, if (here) 600 else 400, if (here) c.ink else c.mute, grow = false)
                     if (here) Box(Modifier.size(32.dp, 44.dp).semantics { contentDescription = "Close tab" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp, c.mute) }
                     else {
                         Spacer(Modifier.width(4.dp))
@@ -139,7 +151,7 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
                 }
             }
         }
-        Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "New tab" }.tap(sink = .85f, onClick = on::newTab), Alignment.Center) { Icon(Ic.PLUS, 20.dp) }
+        Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "New tab" }.combinedClickable(onLongClickLabel = "Open a path", onLongClick = on::openPath, onClick = on::newTab), Alignment.Center) { Icon(Ic.PLUS, 20.dp) }
         Spacer(Modifier.weight(.0001f))
         Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "Show all tabs" }.tap(sink = .85f) { on.overview(true) }, Alignment.Center) {
             Box(Modifier.size(21.dp).border(1.7.dp, c.ink, RoundedCornerShape(6.dp)), Alignment.Center) { T("${ui.panes.size}", size = 11.sp, weight = 700, tight = true) }
@@ -342,8 +354,10 @@ private fun MovingCard(b: Backdrop, m: Moving, on: BrowseDo, modifier: Modifier)
 }
 
 /** Every open tab as a card. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Overview(ui: BrowseUi, on: BrowseDo) {
+    val menus = LocalMenu.current
     LazyVerticalGrid(
         GridCells.Fixed(2), Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding(),
         contentPadding = PaddingValues(14.dp, 4.dp, 14.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -357,9 +371,9 @@ private fun Overview(ui: BrowseUi, on: BrowseDo) {
         }
         items(ui.panes.size, key = { ui.panes[it].id }) { i ->
             val p = ui.panes[i]; val here = i == ui.at
-            Box(Modifier.height(226.dp).semantics { contentDescription = "Tab ${p.title}" }.tap(sink = .98f) { on.showTab(i) }.background(c.fill, RoundedCornerShape(22.dp)).then(if (here) Modifier.border(2.dp, c.accent, RoundedCornerShape(22.dp)) else Modifier).padding(12.dp)) {
+            Box(Modifier.height(226.dp).semantics { contentDescription = "Tab ${p.title}" }.combinedClickable(onLongClickLabel = "Full name", onLongClick = { menus.open = tabMenu(p, i, on) }) { on.showTab(i) }.background(c.fill, RoundedCornerShape(22.dp)).then(if (here) Modifier.border(2.dp, c.accent, RoundedCornerShape(22.dp)) else Modifier).padding(12.dp)) {
                 Column {
-                    Row(Modifier.padding(end = 28.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { TabMark(p, ui.moving); T(p.title, size = 13.5.sp, weight = 700) }
+                    Row(Modifier.padding(end = 28.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { TabMark(p, ui.moving); T(p.title, size = 13.5.sp, weight = 700, grow = false) }
                     T(p.crumbs.dropLast(1).joinToString(" › ") { it.first }.ifEmpty { " " }, Modifier.padding(top = 2.dp, bottom = 4.dp), 12.sp, color = c.mute)
                     for (e in p.rows.orEmpty().take(5)) Row(Modifier.height(31.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Box(Modifier.width(22.dp), Alignment.Center) { EntryArt(e, 21.dp) }
@@ -389,6 +403,8 @@ private fun FolderButtons(p: Pane, ui: BrowseUi, on: BrowseDo, app: Do) {
             Action(Ic.EYE, if (ui.hidden) "Hide hidden files" else "Show hidden files") { on.showHidden() },
             Action(Ic.STAR, if (favourite) "Remove from Favourites" else "Add to Favourites") { on.favourite(p.path) }.takeIf { p.place == Place.FOLDER },
             Action(Ic.WAND, "Sort this folder") { app.sortFolder(p.path) }.takeIf { folder },
+            Action(Ic.TEXT, "Copy path") { on.copyPath(p.path) }.takeIf { folder },
+            Action(Ic.OPEN, "Open a path") { on.openPath() },
         )
         val go = places(app, Screen.BROWSE)
         MenuList(p.title, listOf(here, go[0].filterNot { it.on }, go[1]))

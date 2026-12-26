@@ -41,7 +41,12 @@ sealed interface Sheet {
     data object View : Sheet
     data object Create : Sheet
     data class Name(val kind: Naming, val text: String, val problem: String? = null, val target: String? = null) : Sheet
-    data class Item(val entry: Entry, val favourite: Boolean) : Sheet
+    /** What can be done with one file or folder. [fromHome] when it was held on Home rather than in its folder. */
+    data class Item(val entry: Entry, val favourite: Boolean, val fromHome: Boolean = false) : Sheet
+    /** Choosing favourite folders, looking inside [dir]. */
+    data class Favourites(val dir: String, val folders: List<String>, val chosen: Set<String>) : Sheet
+    /** A path to open in a new tab. */
+    data class GoTo(val text: String, val problem: String? = null) : Sheet
     data class Details(val name: String, val lines: List<Pair<String, String>>) : Sheet
     data class Clash(val request: Request, val title: String, val sub: String, val choice: OnClash, val newName: String) : Sheet
 }
@@ -102,6 +107,13 @@ interface BrowseDo {
     fun copyOne(e: Entry, op: Op) {}
     fun rename(e: Entry) {}
     fun favourite(path: String) {}
+    fun chooseFavourites(dir: String? = null) {}
+    /** Opens the menu for a file held outside its folder. */
+    fun actions(e: Entry) {}
+    fun showInFolder(path: String) {}
+    fun copyPath(path: String) {}
+    fun openPath() {}
+    fun submitPath() {}
     fun clashChoice(c: OnClash) {}
     fun clashGo() {}
     fun pauseMoving() {}

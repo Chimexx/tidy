@@ -100,8 +100,9 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
         Root provides ui.root, Zoom provides ui.textSize.scale, LocalMenu provides menus,
     ) {
         val browsing = ui.screen == Screen.BROWSE
-        BackHandler(menus.open != null || ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
-            if (menus.open != null) menus.open = null else if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (!browsing || !files.back()) on.back()
+        val homeSheet = ui.screen == Screen.HOME && browse.sheet != null
+        BackHandler(homeSheet || menus.open != null || ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
+            if (menus.open != null) menus.open = null else if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (homeSheet) files.sheet(null) else if (!browsing || !files.back()) on.back()
         }
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -127,7 +128,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                 val low = if (ui.screen == Screen.RULES) 90.dp else 24.dp
                 ToastBar(b, t, { if (ui.toast != null) on.undoToast() else files.undo() }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, low))
             }
-            val menu = if (browsing) browse.sheet else null
+            // Home shows the menu of a held file, so the browser's sheets appear there too.
+            val menu = if (browsing || ui.screen == Screen.HOME) browse.sheet else null
             val up = ui.sheet != null || menu != null
             fun close() = if (ui.sheet != null) on.closeSheet() else files.sheet(null)
             AnimatedVisibility(up, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) { Box(Modifier.fillMaxSize().background(c.scrim).semantics { contentDescription = "Close" }.clickable(remember { MutableInteractionSource() }, null) { close() }) }

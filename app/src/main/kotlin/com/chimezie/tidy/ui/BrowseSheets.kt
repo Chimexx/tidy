@@ -79,7 +79,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
             Line(Ic.PLUS, "This folder in a new tab", go = { on.openTab(pane.path) })
         }
         is Menu.Name -> {
-            SheetHead(when (s.kind) { Naming.FOLDER -> "New folder"; Naming.FILE -> "New text file"; Naming.RENAME -> "Rename" }, "In $where")
+            SheetHead(when (s.kind) { Naming.FOLDER -> "New folder"; Naming.FILE -> "New text file"; Naming.RENAME -> "Rename" }, "In ${s.target?.let { folderOf(it, ui.root) } ?: where}")
             val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             Field(s.text, on::typed, Modifier.padding(16.dp, 6.dp).fillMaxWidth().focusRequester(focus).background(c.ink.copy(alpha = .08f), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp), done = on::submitName)
             s.problem?.let { T(it, Modifier.padding(20.dp, 2.dp), 14.sp, color = c.danger, lines = 3) }
@@ -87,19 +87,42 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
         }
         is Menu.Item -> {
             val e = s.entry
-            SheetHead(e.name, "In $where")
+            SheetHead(e.name, "In ${folderOf(e.path, ui.root)}")
+            fun carry(op: Op) { on.copyOne(e, op); if (s.fromHome) app.go(Screen.BROWSE) }
             if (!e.folder) Line(Ic.OPEN, "Open with", go = { on.openWith(e.path) })
-            else {
+            if (s.fromHome) Line(Ic.FOLDER, "Show in its folder", go = { on.showInFolder(e.path); app.go(Screen.BROWSE) })
+            if (e.folder) {
                 Line(Ic.PLUS, "Open in a new tab", go = { on.clearSelection(); on.openTab(e.path) })
                 Line(Ic.STAR, if (s.favourite) "Remove from Favourites" else "Add to Favourites", go = { on.clearSelection(); on.favourite(e.path) })
             }
-            Line(Ic.COPY, "Copy", go = { on.copyOne(e, Op.COPY) })
-            Line(Ic.MOVE, "Move", go = { on.copyOne(e, Op.MOVE) })
+            Line(Ic.COPY, "Copy", go = { carry(Op.COPY) })
+            Line(Ic.MOVE, "Move", go = { carry(Op.MOVE) })
             Line(Ic.PEN, "Rename", go = { on.rename(e) })
             if (!e.folder) Line(Ic.SHARE, "Share or send to a device", go = { on.shareOne(e.path) })
             Line(Ic.EYE, if (e.hidden) "Unhide" else "Hide", if (e.hidden) "Takes the dot off the name" else "Puts a dot in front of the name", go = { on.hide(e) })
+            Line(Ic.TEXT, "Copy path", go = { on.copyPath(e.path) })
             Line(Ic.INFO, "Details", go = { on.details(e) })
             Line(Ic.TRASH, "Move to Trash", color = c.danger, go = { on.trashOne(e) })
+        }
+        is Menu.Favourites -> {
+            SheetHead("Favourite folders", if (s.dir == ui.root) "Tap a star to show a folder on Home" else "In ${s.dir.removePrefix("${ui.root}/").replace("/", " › ")}")
+            if (s.dir != ui.root) Line(Ic.BACK, "Back", go = { on.chooseFavourites(s.dir.substringBeforeLast('/')) })
+            if (s.folders.isEmpty()) T("No folders in here", Modifier.padding(20.dp, 10.dp), color = c.mute)
+            for (path in s.folders) {
+                val name = path.substringAfterLast('/'); val chosen = path in s.chosen
+                Line(Ic.FOLDER, name, modifier = Modifier.chosen(chosen), go = { on.favourite(path) }) {
+                    Icon(Ic.STAR, 20.dp, if (chosen) c.accent else c.mute.copy(alpha = .35f), 2.4f)
+                    Box(Modifier.size(44.dp).semantics { contentDescription = "Look inside $name" }.tap(sink = .85f) { on.chooseFavourites(path) }, Alignment.Center) { Icon(Ic.NEXT, 18.dp, c.mute) }
+                }
+            }
+            Main("Done", Modifier.padding(16.dp, 10.dp, 16.dp, 0.dp), onClick = { on.sheet(null) })
+        }
+        is Menu.GoTo -> {
+            SheetHead("Open a path", "A folder or file, in a new tab")
+            val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            Field(s.text, on::typed, Modifier.padding(16.dp, 6.dp).fillMaxWidth().focusRequester(focus).background(c.ink.copy(alpha = .08f), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp), hint = "Download/Music", done = on::submitPath)
+            s.problem?.let { T(it, Modifier.padding(20.dp, 2.dp), 14.sp, color = c.danger, lines = 3) }
+            Main("Open", Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), s.text.isNotBlank(), on::submitPath)
         }
         is Menu.Details -> {
             SheetHead(s.name)
@@ -118,3 +141,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
 }
 
 private data class Choice4(val choice: OnClash, val icon: Ic, val label: String, val sub: String)
+
+/** The folder holding [path], the way the app writes it. */
+private fun folderOf(path: String, root: String) =
+    path.substringBeforeLast('/').let { dir -> if (dir == root) "Phone" else dir.removePrefix("$root/").replace("/", " › ") }

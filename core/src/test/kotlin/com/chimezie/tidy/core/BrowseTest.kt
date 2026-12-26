@@ -1,5 +1,6 @@
 package com.chimezie.tidy.core
 
+import com.chimezie.tidy.core.browse.Paths
 import com.chimezie.tidy.core.browse.*
 import java.io.File
 import java.io.IOException
@@ -132,5 +133,16 @@ class BrowseTest {
         FileOps.file(root, "Note.txt"); assertEquals("Note (2).txt", FileOps.file(root, "Note.txt").name)
         assertThrows(IOException::class.java) { FileOps.rename(at("Note.txt"), "Note (2).txt") }
         assertEquals("note.txt", FileOps.rename(at("Note.txt"), "note.txt").name)
+    }
+
+    @Test fun readsAPastedPathHoweverItIsWritten() {
+        val root = java.nio.file.Files.createTempDirectory("paths").toFile()
+        java.io.File(root, "Download/a.txt").apply { parentFile!!.mkdirs(); writeText("a") }
+        val want = java.io.File(root, "Download").path
+        for (text in listOf("Download", "  \"$want\" ", "file://$want", "/sdcard/Download", "Phone › Download", "$want/"))
+            org.junit.Assert.assertEquals(text, want, Paths.resolve(text, listOf(root.path))?.path)
+        for (text in listOf("", "Nowhere", "/etc", "$want/../..", "Download\nmore"))
+            org.junit.Assert.assertNull(text, Paths.resolve(text, listOf(root.path)))
+        root.deleteRecursively()
     }
 }

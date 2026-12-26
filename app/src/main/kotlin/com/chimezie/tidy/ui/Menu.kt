@@ -100,7 +100,7 @@ fun MenuCard(state: MenuState, b: Backdrop) {
                 Modifier.widthIn(min = 232.dp, max = 300.dp).width(IntrinsicSize.Max).glass(b, 28.dp, under = dim)
                     .clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
             ) {
-                T(list.title, Modifier.padding(24.dp, 8.dp, 24.dp, 6.dp), 14.sp, color = c.mute)
+                T(list.title, Modifier.padding(24.dp, 8.dp, 24.dp, 6.dp), 14.sp, color = c.mute, lines = 4)
                 list.groups.forEachIndexed { g, group ->
                     if (g > 0) Box(Modifier.padding(22.dp, 6.dp).fillMaxWidth().height(1.dp).background(c.mute.copy(alpha = .3f)))
                     for (a in group) Row(
@@ -115,4 +115,10 @@ fun MenuCard(state: MenuState, b: Backdrop) {
             }
         }
     }
+}
+/** A short message with a way back, if there is one. */
+@Composable
+fun ToastBar(b: Backdrop, t: Toast, undo: () -> Unit, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().heightIn(min = 52.dp).glass(b, 22.dp).padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    T(t.text, Modifier.weight(1f).padding(end = 12.dp, top = 10.dp, bottom = 10.dp), size = 15.sp, weight = 500, lines = 2)
+    if (t.undo) Box(Modifier.height(52.dp).tap(onClick = undo).padding(horizontal = 18.dp), Alignment.Center) { T("Undo", size = 15.sp, weight = 600, color = c.accent) }
 }

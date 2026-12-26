@@ -3,6 +3,7 @@ package com.chimezie.tidy.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -150,8 +152,15 @@ fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
                 }
         }
     }
-    if (home.favourites.isNotEmpty()) {
-        item("fav-head") { Section("Favourites", 30.dp) }
+    item("fav-head") {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) { Section("Favourites", 30.dp) }
+            if (home.favourites.isNotEmpty()) Box(Modifier.heightIn(min = 40.dp).semantics { contentDescription = "Choose favourites" }.tap { files.chooseFavourites() }.padding(horizontal = 22.dp), Alignment.Center) { T("Edit", size = 15.sp, weight = 500, color = c.accent) }
+        }
+    }
+    if (home.favourites.isEmpty()) item("fav-none") {
+        Item("Choose folders", "Pick the folders you want to keep here", line = false, go = { files.chooseFavourites() }, art = { Icon(Ic.STAR, 24.dp, c.accent) })
+    } else {
         items(home.favourites, { "fav$it" }) { path ->
             val name = path.substringAfterLast('/')
             Item(name, line = path != home.favourites.last(), go = { open(path) }, art = { FolderArt(c.tint, 3.7.dp, icon = folderMark(name)) })
@@ -166,8 +175,9 @@ fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width(80.dp).tap { files.openWith(e.path) }) {
+private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width(80.dp).combinedClickable(onLongClickLabel = "Actions", onLongClick = { files.actions(e) }) { files.openWith(e.path) }) {
     val f = FileItem(e.path, e.size, e.modified)
     Box(Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)).background(c.fill), Alignment.Center) {
         val picture = if (f.kind == Kind.IMAGE || f.kind == Kind.VIDEO) rememberPicture(f) else null
@@ -250,7 +260,7 @@ fun TidyPage(ui: Ui, on: Do) {
 
 @Composable
 fun HistoryPage(ui: Ui, on: Do) = Top {
-    item("title") { TopTitle("History", if (ui.sessions.isEmpty() { Shortcuts(on, Screen.HISTORY, "History") }) "What Tidy moves shows up here." else "Undo anything for 30 days.") }
+    item("title") { TopTitle("History", if (ui.sessions.isEmpty()) "What Tidy moves shows up here." else "Undo anything for 30 days.") { Shortcuts(on, Screen.HISTORY, "History") } }
     val days = ui.sessions.groupBy { dayText(it.id, ui.now) }
     for ((day, sessions) in days) {
         item("day$day") { Section(day) }

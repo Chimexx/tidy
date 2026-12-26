@@ -1,5 +1,6 @@
 package com.chimezie.tidy.browse
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.FileObserver
 import android.util.Log
@@ -12,6 +13,7 @@ import com.chimezie.tidy.core.browse.FileOps
 import com.chimezie.tidy.core.browse.Listing
 import com.chimezie.tidy.core.browse.OnClash
 import com.chimezie.tidy.core.browse.Op
+import com.chimezie.tidy.core.browse.Paths
 import com.chimezie.tidy.core.browse.Request
 import com.chimezie.tidy.core.browse.SortBy
 import com.chimezie.tidy.core.browse.Tabs
@@ -169,7 +171,7 @@ class BrowseModel(
         if (!e.access) return
         homing = work {
             val volumes = volumes()
-            val favourites = (e.store.favourites ?: listOf("$root/Download", "$root/DCIM")).filter { File(it).isDirectory }
+            val favourites = favourites().filter { File(it).isDirectory }
             set { u -> u.copy(home = u.home.copy(favourites = favourites, volumes = volumes)) }
             val all = everything()
             val day = now() - 86_400_000L
@@ -230,7 +232,10 @@ class BrowseModel(
     }
 
     override fun pickUp(op: Op) {
-        val paths = it.picked.map { it.path }
+        hold(op, it.picked.map { it.path })
+    }
+
+    private fun hold(op: Op, paths: List<String>) {
         if (paths.isEmpty() || (op == Op.MOVE && refused(paths))) return
         val from = paths.map { it.substringBeforeLast('/') }.distinct()
         set { u -> u.copy(clip = Clip(op, paths, if (from.size == 1) where(from[0]) else Labels.count(from.size, "folder"), Labels.of(paths)), selected = emptySet(), sheet = null) }
@@ -346,13 +351,25 @@ class BrowseModel(
 
     private fun item(e: Entry) = sheet(Sheet.Item(e, e.folder && e.path in favourites()))
 
-    private fun favourites() = this.e.store.favourites ?: listOf("$root/Download", "$root/DCIM")
+    private fun favourites() = this.e.store.favourites.orEmpty()
 
     override fun favourite(path: String) {
         val on = path in favourites()
         e.store.favourites = if (on) favourites() - path else favourites() + path
+        set { u -> u.copy(home = u.home.copy(favourites = favourites().filter { File(it).isDirectory })) }
+        // The picker stays open so several folders can be chosen in one go.
+        val picker = it.sheet as? Sheet.Favourites
+        if (picker != null) return sheet(picker.copy(chosen = favourites().toSet()))
         sheet(null); home()
         toast(if (on) "Removed from Favourites" else "Added to Favourites")
+    }
+
+    override fun chooseFavourites(dir: String?) {
+        work {
+            val at = dir ?: root
+            val folders = File(at).listFiles { f -> f.isDirectory && !f.isHidden }.orEmpty().sortedBy { it.name.lowercase() }.map { it.path }
+            sheet(Sheet.Favourites(at, folders, favourites().toSet()))
+        }
     }
 
     override fun details(e: Entry) {
@@ -371,8 +388,8 @@ class BrowseModel(
     }
 
     override fun copyOne(e: Entry, op: Op) {
-        set { it.copy(selected = setOf(e.path), sheet = null) }
-        pickUp(op)
+        sheet(null)
+        hold(op, listOf(e.path))
     }
 
     override fun hide(e: Entry) {
@@ -405,7 +422,46 @@ class BrowseModel(
     // ---- making
 
     override fun naming(kind: Naming) = sheet(Sheet.Name(kind, if (kind == Naming.FOLDER) "New folder" else "Note.txt"))
-    override fun typed(text: String) = set { u -> (u.sheet as? Sheet.Name)?.let { u.copy(sheet = it.copy(text = text, problem = null)) } ?: u }
+    override fun typed(text: String) = set { u ->
+        when (val s = u.sheet) {
+            is Sheet.Name -> u.copy(sheet = s.copy(text = text, problem = null))
+            is Sheet.GoTo -> u.copy(sheet = s.copy(text = text, problem = null))
+            else -> u
+        }
+    }
+
+    // ---- paths
+
+    private fun clipboard() = e.context.getSystemService(ClipboardManager::class.java)
+
+    private fun pathIn(text: String) = Paths.resolve(text, volumes().sortedBy { it.removable }.map { it.path })
+
+    override fun actions(e: Entry) = sheet(Sheet.Item(e, false, fromHome = true))
+
+    override fun showInFolder(path: String) {
+        openHere(path.substringBeforeLast('/'))
+        set { it.copy(arrived = setOf(path)) }
+    }
+
+    override fun copyPath(path: String) {
+        sheet(null)
+        clipboard()?.setPrimaryClip(ClipData.newPlainText("Path", path))
+        toast("Path copied")
+    }
+
+    /** Starts with the copied path already filled in, when what was copied is one. */
+    override fun openPath() {
+        val copied = clipboard()?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
+        sheet(Sheet.GoTo(if (pathIn(copied) != null) copied.trim() else ""))
+    }
+
+    override fun submitPath() {
+        val s = it.sheet as? Sheet.GoTo ?: return
+        val to = pathIn(s.text) ?: return set { it.copy(sheet = s.copy(problem = "Nothing is at that path")) }
+        if (to.isDirectory) return openTab(to.path)
+        openTab(to.parent ?: return)
+        set { it.copy(arrived = setOf(to.path)) }
+    }
 
     override fun submitName() {
         val s = it.sheet as? Sheet.Name ?: return

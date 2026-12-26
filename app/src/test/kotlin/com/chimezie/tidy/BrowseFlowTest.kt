@@ -103,6 +103,31 @@ class BrowseFlowTest {
         m.undo(); until("back") { has("Download/b.jpg") }
     }
 
+    @Test fun onlyThePickedFoldersAreFavourites() {
+        start(); until("home") { ui.home.volumes.isNotEmpty() }
+        assertTrue(ui.home.favourites.isEmpty())
+        m.chooseFavourites(); until("picker") { ui.sheet is Sheet.Favourites }
+        m.favourite("${root.path}/VidMate")
+        assertEquals(setOf("${root.path}/VidMate"), (ui.sheet as Sheet.Favourites).chosen)
+        assertEquals(listOf("${root.path}/VidMate"), ui.home.favourites)
+        m.favourite("${root.path}/VidMate"); assertTrue(ui.home.favourites.isEmpty())
+    }
+
+    @Test fun aNewFileCanBeCopiedFromHome() {
+        start(); until("home") { ui.home.recent.isNotEmpty() }
+        val e = ui.home.recent.first()
+        m.actions(e); assertTrue((ui.sheet as Sheet.Item).fromHome)
+        m.copyOne(e, Op.COPY); assertEquals(listOf(e.path), ui.clip!!.paths)
+    }
+
+    @Test fun copiesAPathAndOpensATabFromIt() {
+        start(); open("Download"); m.copyPath("${root.path}/VidMate/Video")
+        m.openPath(); assertEquals("${root.path}/VidMate/Video", (ui.sheet as Sheet.GoTo).text)
+        m.submitPath(); until("opened") { ui.panes.size == 2 && names() == listOf("clip.mp4") }
+        m.openPath(); m.typed("Nowhere"); m.submitPath(); assertEquals("Nothing is at that path", (ui.sheet as Sheet.GoTo).problem)
+        m.typed("Download/a.pdf"); m.submitPath(); until("shows the file") { ui.panes.size == 3 && ui.pane!!.path.endsWith("Download") && ui.arrived.single().endsWith("a.pdf") }
+    }
+
     @Test fun keepsAndroidsOwnFoldersWhereTheyAre() {
         start(); m.trashOne(row("Download"))
         until("refused") { ui.toast?.text == "Android needs Download where it is" }
