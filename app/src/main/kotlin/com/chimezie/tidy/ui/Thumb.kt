@@ -3,6 +3,8 @@ package com.chimezie.tidy.ui
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
 import android.util.LruCache
 import android.util.Size
@@ -43,12 +45,25 @@ private object Thumbs {
     /** What an app calls itself, since its file is often named after its package. */
     fun loadName(c: Context, f: FileItem): String? = name(f) ?: runCatching { app(c, f)?.loadLabel(c.packageManager)?.toString()?.takeIf { it.isNotBlank() } }.getOrNull()?.also { names[key(f)] = it }
     private fun icon(c: Context, f: FileItem): Bitmap? = app(c, f)?.loadIcon(c.packageManager)?.let { d -> Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, 256, 256); d.draw(android.graphics.Canvas(b)) } }
+    /** Only the cover inside the song. Android would otherwise borrow any picture lying in the same folder. */
+    private fun cover(path: String): Bitmap? {
+        val m = MediaMetadataRetriever()
+        try {
+            m.setDataSource(path)
+            val b = m.embeddedPicture ?: return null
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(b, 0, b.size, o)
+            o.inJustDecodeBounds = false; o.inSampleSize = 1
+            while (minOf(o.outWidth, o.outHeight) / (o.inSampleSize * 2) >= 480) o.inSampleSize *= 2
+            return BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        } finally { runCatching { m.release() } }
+    }
     fun load(c: Context, f: FileItem): Bitmap? = peek(f) ?: runCatching {
         val file = File(f.path)
         when (f.kind) {
             Kind.IMAGE -> ThumbnailUtils.createImageThumbnail(file, Size(320, 320), null)
             Kind.VIDEO -> ThumbnailUtils.createVideoThumbnail(file, Size(320, 320), null)
-            Kind.MUSIC -> ThumbnailUtils.createAudioThumbnail(file, Size(320, 320), null)
+            Kind.MUSIC -> cover(f.path)
             Kind.APP -> icon(c, f)
             else -> null
         }

@@ -590,7 +590,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     // ---- WhatsApp, set up by hand
 
-    private val chatKinds = mapOf(Kind.IMAGE to "/Pictures/From WhatsApp", Kind.VIDEO to "/Movies/From WhatsApp", Kind.DOC to "/Documents/From WhatsApp", Kind.MUSIC to "/Music/From WhatsApp")
+    private val chatKinds = mapOf(Kind.IMAGE to "/Pictures/WhatsApp copies", Kind.VIDEO to "/Movies/WhatsApp copies", Kind.DOC to "/Documents/WhatsApp copies", Kind.MUSIC to "/Music/WhatsApp copies")
     private fun chats() = chatKinds.map { (k, to) -> val r = e.store.rules.firstOrNull { it.id == "wa-$k" }; ChatUi(k, r?.enabled == true, e.look(r?.dest ?: to)) }
     private fun chatRule(k: Kind, f: (Rule) -> Rule) {
         val all = e.store.rules; val id = "wa-$k"

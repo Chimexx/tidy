@@ -48,6 +48,6 @@ class MergeTest {
     @Test fun neverTakesFromWhatsApp() {
         put("Media/com.whatsapp/WhatsApp/Media/WhatsApp Video/v.mp4"); put("Media/ok.txt")
         assertEquals(listOf("ok.txt"), Merge.files(dir("Media")).map { it.name })
-        assertTrue(isWhatsApp("/s/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/x.jpg")); assertTrue(isWhatsApp("/s/WhatsApp/Media/WhatsApp Images/x.jpg")); assertFalse(isWhatsApp("/s/Pictures/From WhatsApp/x.jpg"))
+        assertTrue(isWhatsApp("/s/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/x.jpg")); assertTrue(isWhatsApp("/s/WhatsApp/Media/WhatsApp Images/x.jpg")); assertFalse(isWhatsApp("/s/Pictures/WhatsApp copies/x.jpg"))
     }
 }

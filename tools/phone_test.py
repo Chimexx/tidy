@@ -111,7 +111,7 @@ for g, a in sorted(got.items()): print(f"      {g}: {', '.join(sorted(a))}")
 note(sum(len(a) for g, a in got.items() if g != "Music") >= 15, f"finds a genre for most artists ({sum(len(a) for g, a in got.items() if g != 'Music')} of {len(ARTISTS)})")
 
 print("\nMoving a folder's files")
-def wav(sec=6, rate=8000):
+def wav(sec=60, rate=8000):
     import math
     d = b"".join(struct.pack("<h", int(9000 * math.sin(i * .35))) for i in range(sec * rate))
     return b"RIFF" + struct.pack("<I", 36 + len(d)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(d)) + d
@@ -121,7 +121,7 @@ WA = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/clip.mp4"; put(WA
 def fresh(): sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("\\d+ files? to sort|All sorted", 40)
 fresh(); tap("Move files", scroll=4); shot("move-start"); tap("From Choose"); see("On this phone"); time.sleep(1); shot("folder-list"); tap("Stuff", scroll=6)
 tap("To Choose"); time.sleep(1.5); tap("School", scroll=8); see("3 files match right now"); shot("move-ready")
-tap("view.png", scroll=2); time.sleep(1.5); shot("look-picture"); tap("Close preview"); tap("tone.wav", scroll=2); tap("Play"); time.sleep(2); see("Pause"); shot("listen"); note(any(re.fullmatch(r"0:0[1-6]", s) and s != "0:06" for s, *_ in nodes()), "the sound plays"); tap("Close preview")
+tap("view.png", scroll=2); time.sleep(1.5); shot("look-picture"); tap("Close preview"); tap("tone.wav", scroll=2); tap("Play"); time.sleep(2); see("Pause"); shot("listen"); note(any(re.fullmatch(r"0:(0[1-9]|[1-5]\d)", s) for s, *_ in nodes()), "the sound plays"); tap("Close preview")
 tap("Move 3 files"); until(lambda: has("Documents/School/view.png") and has("Documents/School/tone.wav") and not has("Stuff/n.txt"), "moves them into the chosen folder"); time.sleep(2); shot("moved"); tap("Undo"); until(lambda: has("Stuff/view.png"), "Undo puts them back")
 
 print("\nMerging folders"); fresh(); tap("Merge folders", scroll=4); time.sleep(1.5); tap("Class A", scroll=8); tap("Class B", scroll=4); shot("merge"); tap("Merge 2 folders"); see("Which folder stays\\?"); shot("merge-into"); tap("Merge \\d files?"); tap("Keep both and sort")

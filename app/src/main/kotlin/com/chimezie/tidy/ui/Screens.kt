@@ -271,7 +271,7 @@ private fun DragCard(f: FileItem, h: Dp, bins: Int, step: Float, fall: Float, ne
             Thumb(f, Modifier.fillMaxSize(), 16.dp, if (h < 230.dp) 22.dp else 30.dp)
             Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(44.dp).background(Color(0xCC0C0C10), CircleShape), Alignment.Center) { Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 22.dp, Color.White) }
         }
-        T(shownName(f), Modifier.padding(top = 12.dp), weight = 600); Sub("${f.kind.one}, ${Sizes.text(f.size)}, in ${placeName(f.folder)}")
+        T(shownName(f), Modifier.padding(top = 12.dp), weight = 600); Sub("${Sizes.text(f.size)}, in ${placeName(f.folder)}")
     }
 }
 

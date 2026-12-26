@@ -57,7 +57,7 @@ object Sample {
         memes = List(96) { meme(it, it != 4) }, maybe = List(116) { meme(it, it == 0 || it == 5) }, picked = setOf("/s/Download/Wedding full cut.mp4", "/s/Download/old phone backup.zip"),
         query = "dec", hits = listOf(f("Music/sermon 14 Dec.mp3", 8.6), f("Receipts/Transfer receipt 12 Dec.png"), f("Receipts/Fuel 09 Dec.jpg", 8.6), f("Work/Meeting notes 11 Dec.docx", 3.4)),
         folders = builtInDests.map { it.look }, switches = Switch.entries.toSet(), trash = listOf(gone("old invoice draft.docx", 29), gone("blurry_0092.jpg", 24), gone("installer-old.apk", 12), gone("voice test.m4a", 3)), setup = true, now = now, spots = spots,
-        chats = listOf(ChatUi(Kind.IMAGE, true, look("/Pictures/From WhatsApp")), ChatUi(Kind.VIDEO, false, look("/Movies/From WhatsApp")), ChatUi(Kind.DOC, true, look("/Documents/From WhatsApp")), ChatUi(Kind.MUSIC, false, look("/Music/From WhatsApp"))),
+        chats = listOf(ChatUi(Kind.IMAGE, true, look("/Pictures/WhatsApp copies")), ChatUi(Kind.VIDEO, false, look("/Movies/WhatsApp copies")), ChatUi(Kind.DOC, true, look("/Documents/WhatsApp copies")), ChatUi(Kind.MUSIC, false, look("/Music/WhatsApp copies"))),
     )
     private val endings = listOf("pdf" to 42, "jpg" to 31, "docx" to 12, "mp3" to 9, "apk" to 6, "zip" to 3, "xyz" to 1)
     private val pdfs = listOf("Tenancy agreement signed.pdf", "Bank statement Nov.pdf", "Boarding pass LOS-ABV.pdf").map { f("Download/$it") } + List(39) { f("Download/doc $it.pdf") }

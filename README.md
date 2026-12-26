@@ -6,13 +6,16 @@ An Android app that sorts messy folders. It shows what will move before anything
 
 ## What it does
 
-- **Sorts folders by rules.** Downloads, Screenshots, WhatsApp, Documents or any folder you pick. The higher rule wins.
+- **Sorts folders by rules.** Downloads, Screenshots, Documents or any folder you pick. The higher rule wins.
 - **Sorts songs by genre.** It looks up each new artist online once (Apple's music search, then MusicBrainz) and remembers the answer. Your own choice always wins. Only the artist and song name are sent.
 - **Finds memes** from plain clues: a caption bar, where the picture came from, no camera details. Anything unclear waits under "Not sure".
 - **Clears duplicates.** It keeps the sharpest or original version, says why, and takes "(1)" and "- Copy" off the name. Edited photos and bursts are left to you.
+- **Moves files your way.** Pick a folder and where its files go. Take everything, a type, an ending such as .docx, a word in the name, or files you pick. Keep it as a rule if you like.
+- **Merges folders.** Tick several, choose the one that stays, and undo it if you change your mind.
+- **Lets you look first.** See a picture or play a song before choosing where it goes.
 - **Sorts by itself** when files arrive or every night, once you turn that on.
 
-Nothing is overwritten. Deleted files wait 30 days in Trash. WhatsApp files are copied, so chats still open them.
+Nothing is overwritten. Deleted files wait 30 days in Trash. WhatsApp is left alone unless you set it up in Settings, and then its files are copied so chats still open them.
 
 ## How it is built
 

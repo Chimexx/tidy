@@ -89,7 +89,7 @@ class FlowTest {
         m.chat(Kind.VIDEO); settle(); until("counted") { ui.sources.first { it.id == "whatsapp" }.count == 1 }
         m.openSource("whatsapp"); until("preview") { ui.screen == Screen.PREVIEW }; assertTrue(ui.copies); assertEquals("rules for any folder don't reach WhatsApp", listOf("v.mp4"), ui.groups.flatMap { it.files }.map { it.name })
         m.sort(); until("done") { ui.screen == Screen.DONE }
-        assertTrue(has("$wa/WhatsApp Video/v.mp4")); assertTrue(has("Movies/From WhatsApp/v.mp4"))
+        assertTrue(has("$wa/WhatsApp Video/v.mp4")); assertTrue(has("Movies/WhatsApp copies/v.mp4"))
         until("counted") { ui.sources.first { it.id == "whatsapp" }.count == 0 }; until("looked again") { !ui.busy }
         assertTrue("WhatsApp's own copy is never offered for removal", ui.dupes!!.flatMap { it.gone }.none { "whatsapp" in it.path })
         m.switch(Switch.WHATSAPP); assertTrue("moving is a warned choice", ui.sheet is Sheet.Confirm); assertTrue(Switch.WHATSAPP in e.store.switches)

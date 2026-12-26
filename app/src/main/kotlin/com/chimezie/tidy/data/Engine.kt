@@ -62,8 +62,15 @@ class Engine(
     fun sourceAt(path: String): String = builtInSources.firstOrNull { it.id != WHATSAPP && path in it.dirs }?.id ?: "x:$path"
 
     /** How to draw a folder, whether it is a genre, somewhere files go, or somewhere they come from. */
-    fun look(name: String): Look = if (name.startsWith("/")) folderLook(name) else genreLooks.firstOrNull { it.name == name } ?: dests.firstOrNull { it.look.name == name }?.look
+    fun look(name: String): Look = if (name.startsWith("/")) spotLook(name.drop(1)) else genreLooks.firstOrNull { it.name == name } ?: dests.firstOrNull { it.look.name == name }?.look
         ?: sources.firstOrNull { it.look.name == name }?.look ?: when (name) { "Songs" -> songsLook; "Duplicates" -> dupesLook; else -> customDest(name).look }
+
+    /** A folder on the phone, drawn the way Tidy draws it everywhere else if it's one it knows. */
+    private fun spotLook(path: String): Look {
+        val at = destAt(path)
+        val known = if (!at.startsWith("/")) look(at) else builtInSources.firstOrNull { it.id != WHATSAPP && path in it.dirs }?.look
+        return known?.copy(name = folderLook(path).name, icon = null, id = "/$path") ?: folderLook(path)
+    }
 
     val place get() = dests.map { it.path }.plus(Genres.all.map(::genrePath)).plus(store.rules.filter { it.dest.startsWith("/") }.map { pathOf(it.dest) }).let { all -> HomePlace(root) { all } }
 
@@ -107,11 +114,12 @@ class Engine(
                 if (f.isDirectory) { val p = if (path.isEmpty()) f.name else "$path/${f.name}"; if (p != "Android" && !isWhatsApp(f.path + "/") && depth < 6) deep += walk(f, p, depth + 1) }
                 else if (f.isFile && !Skip.file(f.name)) n++
             }
-            if (path.isNotEmpty()) out.add(at, SpotUi(folderLook(path), path, n, n + deep))
+            if (path.isNotEmpty()) out.add(at, SpotUi(spotLook(path), path, n, n + deep))
             return n + deep
         }
         walk(root, "", 0)
-        return out
+        // The phone makes plenty of folders nobody uses, so empty ones go last.
+        return out.sortedBy { it.all == 0 }
     }
 
     /** What's in one folder right now, including files that only just arrived. */

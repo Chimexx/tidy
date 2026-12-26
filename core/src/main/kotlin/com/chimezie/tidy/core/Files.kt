@@ -62,5 +62,5 @@ fun isWhatsApp(path: String): Boolean = "/com.whatsapp" in path || "/WhatsApp/Me
 fun placeName(folder: String): String = when (val n = folder.trimEnd('/').substringAfterLast('/')) {
     "Download" -> "Downloads"
     "0", "" -> "Phone storage"
-    else -> if (n.startsWith("WhatsApp ") || isWhatsApp("$folder/")) "WhatsApp" else n
+    else -> if (isWhatsApp("$folder/")) "WhatsApp" else n
 }

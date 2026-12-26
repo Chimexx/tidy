@@ -50,6 +50,6 @@ class PlaceNamesTest {
     @org.junit.Test fun foldersUseTheNamesPeopleKnow() {
         fun check(want: String, folder: String) = org.junit.Assert.assertEquals(want, placeName(folder))
         check("Downloads", "/storage/emulated/0/Download"); check("Phone storage", "/storage/emulated/0"); check("Camera", "/storage/emulated/0/DCIM/Camera")
-        check("WhatsApp", "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent"); check("Work", "/storage/emulated/0/Documents/Work/")
+        check("WhatsApp", "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent"); check("Work", "/storage/emulated/0/Documents/Work/"); check("WhatsApp copies", "/storage/emulated/0/Pictures/WhatsApp copies")
     }
 }

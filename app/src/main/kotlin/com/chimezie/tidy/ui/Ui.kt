@@ -22,7 +22,7 @@ enum class Switch { WHATSAPP, ONLINE, TIDY, SUMMARY, HAPTICS }
     val place get() = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "Phone storage" else it.replace("Download", "Downloads").replace("/", ", ") }
 }
 /** What decides which files a rule or a move takes. */
-enum class By(val label: String) { ALL("All files"), KIND("Type"), EXT("Ending"), NAME("Name"), FILES("Pick files") }
+enum class By(val label: String) { ALL("All"), KIND("Type"), EXT("Ending"), NAME("Name"), FILES("Pick") }
 /** A move or a rule being put together. [once] moves files now, and [keep] saves it as a rule as well. */
 @Immutable data class DraftUi(
     val index: Int? = null, val once: Boolean = false, val by: By = By.KIND, val kinds: Set<Kind> = emptySet(), val exts: Set<String> = emptySet(), val word: String = "",
