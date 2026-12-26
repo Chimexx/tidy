@@ -4,7 +4,8 @@ import androidx.compose.ui.graphics.Color
 import com.chimezie.tidy.browse.*
 import com.chimezie.tidy.browse.Sheet as Menu
 import com.chimezie.tidy.core.browse.*
-import com.chimezie.tidy.core.browse.Entry
+import com.chimezie.tidy.core.browse.Entry as Listed
+import com.chimezie.tidy.browse.Place as Spot
 import com.chimezie.tidy.core.*
 import com.chimezie.tidy.data.*
 import com.chimezie.tidy.ui.*
@@ -106,13 +107,13 @@ object Sample {
 
     private const val R = "/s"
     private val today = now - 3_600_000
-    private fun dir(n: String, items: Int, at: String = "$R/Download") = Entry("$at/$n", true, 0, now - 9 * DAY, items)
-    private fun file(n: String, mb: Double, at: Long = now - 9 * DAY, dir: String = "$R/Download") = Entry("$dir/$n", false, (mb * 1_000_000).toLong(), at)
+    private fun dir(n: String, items: Int, at: String = "$R/Download") = Listed("$at/$n", true, 0, now - 9 * DAY, items)
+    private fun file(n: String, mb: Double, at: Long = now - 9 * DAY, dir: String = "$R/Download") = Listed("$dir/$n", false, (mb * 1_000_000).toLong(), at)
     private val download = listOf(
         dir(".thumbnails", 64), dir("Invoices", 14), file(".nomedia", 0.0), file("Holiday photos.zip", 86.0, today), file("IMG_2041.jpg", 3.4, today), file("Lagos nights.mp3", 7.8, now - DAY),
         file("Match highlights.mp4", 248.0, today), file("Tenancy agreement.pdf", 1.1), file("Tidy.apk", 9.6, today), file("Wedding.mkv", 1200.0), file("Shopping list.txt", .001),
     )
-    private fun pane(id: Int, path: String, rows: List<Entry>?, vararg names: String) = Pane(id, path, names.last(), Place.FOLDER, names.mapIndexed { i, n -> n to if (i == names.lastIndex) path else "$R/$i" }, rows)
+    private fun pane(id: Int, path: String, rows: List<Listed>?, vararg names: String) = Pane(id, path, names.last(), Spot.FOLDER, names.mapIndexed { i, n -> n to if (i == names.lastIndex) path else "$R/$i" }, rows)
     private val panes = listOf(
         pane(1, "$R/Download", download, "Phone", "Download"),
         pane(2, "$R/VidMate/Video", listOf(file("Wedding.mkv", 1200.0, dir = "$R/VidMate/Video")), "Phone", "VidMate", "Video"),
