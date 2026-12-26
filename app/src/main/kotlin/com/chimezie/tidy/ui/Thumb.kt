@@ -94,3 +94,11 @@ fun shownName(f: FileItem): String {
 }
 
 val Kind.one get() = when (this) { Kind.PDF -> "PDF"; Kind.DOC -> "Document"; Kind.IMAGE -> "Picture"; Kind.VIDEO -> "Video"; Kind.MUSIC -> "Audio"; Kind.APP -> "App"; Kind.ARCHIVE -> "Archive"; Kind.OTHER -> "File" }
+
+/** The picture inside a file, once it has been read. Null while loading, or when it has none. */
+@Composable
+fun rememberPicture(f: FileItem): androidx.compose.ui.graphics.ImageBitmap? {
+    val context = LocalContext.current
+    val pic by key(f.path, f.modified) { produceState(Thumbs.peek(f)) { value = value ?: withContext(Dispatchers.IO) { Thumbs.load(context, f) } } }
+    return pic?.asImageBitmap()
+}

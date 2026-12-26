@@ -1,6 +1,9 @@
 package com.chimezie.tidy
 
 import androidx.compose.ui.graphics.Color
+import com.chimezie.tidy.browse.*
+import com.chimezie.tidy.browse.Sheet as Menu
+import com.chimezie.tidy.core.browse.*
 import com.chimezie.tidy.core.*
 import com.chimezie.tidy.data.*
 import com.chimezie.tidy.ui.*
@@ -67,15 +70,17 @@ object Sample {
     private val move = DraftUi(once = true, by = By.ALL, from = look("Downloads"), to = look("/Documents/School"), endings = endings, matches = pdfs, inside = 18)
     private val rule = DraftUi(by = By.KIND, kinds = setOf(Kind.PDF), from = look("Downloads"), to = look("Work"), endings = endings, matches = pdfs)
 
-    val screens: Map<String, Ui> = mapOf(
-        "home" to base, "preview" to base.copy(screen = Screen.PREVIEW), "sorting" to base.copy(screen = Screen.SORTING), "done" to base.copy(screen = Screen.DONE, sort = sort(148)), "songsdone" to base.copy(screen = Screen.DONE, sort = SortUi(look("Music"), "Songs are sorted", 347, 347, listOf("Amapiano", "Afrobeats", "Highlife", "Hip-hop", "Amapiano").map { songs(it, 40).copy(open = true) }, false)), "stopped" to base.copy(screen = Screen.STOPPED), "nospace" to base.copy(screen = Screen.STOPPED, sort = SortUi(sources[2].look, "WhatsApp is copied", 37, 23, groups, true, full = true)),
+    val screens: Map<String, Ui> get() = sorting + browsing.keys.associateWith { base.copy(screen = Screen.BROWSE) }
+
+    private val sorting: Map<String, Ui> by lazy { mapOf(
+        "home" to base, "tidy" to base.copy(screen = Screen.SORT, untidy = 41), "look" to base.copy(screen = Screen.LOOK), "preview" to base.copy(screen = Screen.PREVIEW), "sorting" to base.copy(screen = Screen.SORTING), "done" to base.copy(screen = Screen.DONE, sort = sort(148)), "songsdone" to base.copy(screen = Screen.DONE, sort = SortUi(look("Music"), "Songs are sorted", 347, 347, listOf("Amapiano", "Afrobeats", "Highlife", "Hip-hop", "Amapiano").map { songs(it, 40).copy(open = true) }, false)), "stopped" to base.copy(screen = Screen.STOPPED), "nospace" to base.copy(screen = Screen.STOPPED, sort = SortUi(sources[2].look, "WhatsApp is copied", 37, 23, groups, true, full = true)),
         "inbox" to base.copy(screen = Screen.INBOX, picked = emptySet()), "inboxticked" to base.copy(screen = Screen.INBOX, picked = base.inbox.take(2).map { it.path }.toSet()), "inboxcard" to base.copy(screen = Screen.INBOX, single = true), "filed" to base.copy(screen = Screen.INBOX, inbox = emptyList(), filed = 5), "rules" to base.copy(screen = Screen.RULES), "history" to base.copy(screen = Screen.HISTORY), "session" to base.copy(screen = Screen.SESSION),
         "genres" to base.copy(screen = Screen.GENRES), "artists" to base.copy(screen = Screen.ARTISTS), "memes" to base.copy(screen = Screen.MEMES), "maybe" to base.copy(screen = Screen.MEMES, maybeTab = true),
         "search" to base.copy(screen = Screen.SEARCH), "dupes" to base.copy(screen = Screen.DUPES), "large" to base.copy(screen = Screen.LARGE), "settings" to base.copy(screen = Screen.SETTINGS), "auto" to base.copy(screen = Screen.AUTO), "trash" to base.copy(screen = Screen.TRASH),
-        "welcome" to base.copy(screen = Screen.WELCOME), "access" to base.copy(screen = Screen.ACCESS), "pick" to base.copy(screen = Screen.PICK), "noaccess" to base.copy(access = false), "clear" to base.copy(inbox = emptyList(), sources = sources.map { it.copy(count = 0, sub = "All sorted", picked = it.id != "whatsapp") }),
-        "homevideo" to base.copy(sources = listOf(SourceUi("x:VidMate/Video", folderLook("VidMate/Video").copy(icon = Ic.FOLDER, id = "x:VidMate/Video"), 2, "2 to sort", where = "VidMate")) + sources.drop(1).map { it.copy(count = 0) }),
-        "homemixed" to base.copy(sources = sources.map { it.copy(count = if (it.id == "downloads") 5 else 0, picked = it.id != "whatsapp") }), "homelooking" to base.copy(busy = true, inbox = emptyList(), sources = sources.map { it.copy(count = 0, sub = "Looking…", picked = true) }),
-        "toast" to base.copy(toast = Toast("8 copies removed", true, 1)),
+        "welcome" to base.copy(screen = Screen.WELCOME), "access" to base.copy(screen = Screen.ACCESS), "pick" to base.copy(screen = Screen.PICK), "noaccess" to base.copy(screen = Screen.SORT, access = false), "clear" to base.copy(screen = Screen.SORT, inbox = emptyList(), sources = sources.map { it.copy(count = 0, sub = "All sorted", picked = it.id != "whatsapp") }),
+        "homevideo" to base.copy(screen = Screen.SORT, sources = listOf(SourceUi("x:VidMate/Video", folderLook("VidMate/Video").copy(icon = Ic.FOLDER, id = "x:VidMate/Video"), 2, "2 to sort", where = "VidMate")) + sources.drop(1).map { it.copy(count = 0) }),
+        "homemixed" to base.copy(screen = Screen.SORT, sources = sources.map { it.copy(count = if (it.id == "downloads") 5 else 0, picked = it.id != "whatsapp") }), "homelooking" to base.copy(screen = Screen.SORT, busy = true, inbox = emptyList(), sources = sources.map { it.copy(count = 0, sub = "Looking…", picked = true) }),
+        "toast" to base.copy(screen = Screen.SORT, toast = Toast("8 copies removed", true, 1)),
         "suggest" to base.copy(screen = Screen.INBOX, sheet = Sheet.Suggest("invoice", "Receipts")), "newrule" to base.copy(screen = Screen.EDIT, edit = rule), "editrule" to base.copy(screen = Screen.EDIT, edit = rule.copy(index = 1, to = look("PDFs"))),
         "ruleending" to base.copy(screen = Screen.EDIT, edit = rule.copy(by = By.EXT, exts = setOf("docx", "xyz"), matches = pdfs.take(2))), "rulename" to base.copy(screen = Screen.EDIT, edit = rule.copy(by = By.NAME, word = "", matches = emptyList())), "rulesongs" to base.copy(screen = Screen.EDIT, edit = rule.copy(index = 3, fixed = "Songs, by the artist’s genre", toGenre = true, to = null)),
         "movefiles" to base.copy(screen = Screen.EDIT, edit = move), "movestart" to base.copy(screen = Screen.EDIT, edit = DraftUi(once = true, by = By.ALL)),
@@ -94,5 +99,37 @@ object Sample {
         "compare" to base.copy(screen = Screen.DUPES, sheet = Sheet.Compare(0)), "comparename" to base.copy(screen = Screen.DUPES, sheet = Sheet.Compare(1)), "compareedit" to base.copy(screen = Screen.DUPES, sheet = Sheet.Compare(6)),
         "confirm" to base.copy(screen = Screen.DUPES, sheet = Sheet.Confirm("Remove 8 and tidy 4 names?", "They stay in Trash for 30 days. Undo brings back the old names too.", "Remove and tidy")),
         "clash" to base.copy(screen = Screen.PREVIEW, sheet = Sheet.Clash(listOf("Timeline.xlsx" to "Timeline (2).xlsx", "Q4 outline.docx" to "Q4 outline (2).docx"), "Work")), "name" to base.copy(screen = Screen.SEARCH, sheet = Sheet.Name("New folder", "Create folder", "School")),
+    ) }
+
+    // ---- the file browser
+
+    private const val R = "/s"
+    private val today = now - 3_600_000
+    private fun dir(n: String, items: Int, at: String = "$R/Download") = Entry("$at/$n", true, 0, now - 9 * DAY, items)
+    private fun file(n: String, mb: Double, at: Long = now - 9 * DAY, dir: String = "$R/Download") = Entry("$dir/$n", false, (mb * 1_000_000).toLong(), at)
+    private val download = listOf(
+        dir(".thumbnails", 64), dir("Invoices", 14), file(".nomedia", 0.0), file("Holiday photos.zip", 86.0, today), file("IMG_2041.jpg", 3.4, today), file("Lagos nights.mp3", 7.8, now - DAY),
+        file("Match highlights.mp4", 248.0, today), file("Tenancy agreement.pdf", 1.1), file("Tidy.apk", 9.6, today), file("Wedding.mkv", 1200.0), file("Shopping list.txt", .001),
+    )
+    private fun pane(id: Int, path: String, rows: List<Entry>?, vararg names: String) = Pane(id, path, names.last(), Place.FOLDER, names.mapIndexed { i, n -> n to if (i == names.lastIndex) path else "$R/$i" }, rows)
+    private val panes = listOf(
+        pane(1, "$R/Download", download, "Phone", "Download"),
+        pane(2, "$R/VidMate/Video", listOf(file("Wedding.mkv", 1200.0, dir = "$R/VidMate/Video")), "Phone", "VidMate", "Video"),
+        pane(3, "$R/Documents", listOf(dir("School", 12, "$R/Documents")), "Phone", "Documents"),
+    )
+    val files = BrowseUi(root = R, panes = panes, at = 0, now = now, home = Home(download.filter { !it.folder && !it.hidden }, 6, listOf("$R/Download", "$R/DCIM"), listOf(Volume("Phone", R, 128_000_000_000, 41_800_000_000, false), Volume("SD card", "/card", 64_000_000_000, 52_400_000_000, true)), 1_200_000_000))
+    private fun front(f: (Pane) -> Pane) = files.copy(panes = listOf(f(panes[0])) + panes.drop(1))
+    private val three = setOf("$R/Download/IMG_2041.jpg", "$R/Download/Match highlights.mp4", "$R/Download/Wedding.mkv")
+    private val clip = Clip(Op.COPY, three.toList(), "Download", "3 files")
+
+    val browsing: Map<String, BrowseUi> = mapOf(
+        "files" to files, "filesdetails" to front { it.copy(view = ViewMode.DETAILS) }, "filesgrid" to front { it.copy(view = ViewMode.GRID) }, "fileslarge" to front { it.copy(view = ViewMode.LARGE) },
+        "filesselect" to files.copy(selected = three), "filesclip" to files.copy(at = 1, clip = clip), "filesclipsame" to files.copy(clip = clip),
+        "filesmoving" to files.copy(at = 1, moving = Moving(Op.COPY, "3 files", "Video", "$R/VidMate/Video", 900_000_000, 1_500_000_000, 12, 48_000_000, false, 0)),
+        "filestoast" to files.copy(at = 1, toast = Toast("3 files copied to Video", true, 1), arrived = setOf("$R/VidMate/Video/Wedding.mkv")),
+        "filesclosed" to front { it.copy(rows = emptyList(), closed = true) }, "filesempty" to front { it.copy(rows = emptyList()) }, "tabs" to files.copy(overview = true),
+        "viewsheet" to files.copy(sheet = Menu.View), "createsheet" to files.copy(sheet = Menu.Create), "newfolder" to files.copy(sheet = Menu.Name(Naming.FOLDER, "New folder")),
+        "itemsheet" to files.copy(sheet = Menu.Item(download[9], false)),
+        "clashsheet" to files.copy(at = 1, sheet = Menu.Clash(Request(Op.COPY, three.toList(), "$R/VidMate/Video"), "Video already has Wedding.mkv", "1.2 GB here, 1.2 GB coming in", OnClash.KEEP_BOTH, "Wedding (2).mkv")),
     )
 }

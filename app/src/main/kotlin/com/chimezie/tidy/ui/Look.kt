@@ -38,13 +38,42 @@ import com.chimezie.tidy.R
 
 @Immutable
 data class Palette(
-    val dark: Boolean, val bg: Color, val ink: Color, val mute: Color, val line: Color, val fill: Color,
+    val dark: Boolean, val bg: Color, val ink: Color, val mute: Color, val line: Color, val fill: Color, val strip: Color,
     val glass: Color, val edge: Color, val shadow: Color, val off: Color, val scrim: Color,
+    /** The chosen colour, what is written on it, and the softer one that plain folders are drawn in. */
+    val accent: Color, val onAccent: Color, val tint: Color, val danger: Color,
+    /** How much of a kind's colour goes into the plate behind a glass file. */
+    val plate: Float,
 )
 
-val Light = Palette(false, Color.White, Color(0xFF0C0C10), Color(0xFF5A5A63), Color(0xFFE4E4E9), Color(0xFFF3F3F5), Color(0xB3FFFFFF), Color(0xCCFFFFFF), Color(0x29141428), Color(0xFFA3A3A9), Color(0x24000000))
-val Dark = Palette(true, Color.Black, Color.White, Color(0xFFC4C4CE), Color(0xFF34343B), Color(0xFF1B1B20), Color(0xBD26262D), Color(0x2EFFFFFF), Color(0x99000000), Color(0xFF6B6B73), Color(0x3D000000))
-val Blue = Color(0xFF2F5BFF)
+/** A colour theme: its accent on white, its accent on black, and its folders. */
+enum class Accent(val label: String, val light: Color, val night: Color, val tint: Color) {
+    OCEAN("Ocean", Color(0xFF2F5BFF), Color(0xFF8FB0FF), Color(0xFF4C7DFF)), FOREST("Forest", Color(0xFF1A7A52), Color(0xFF7FD6AC), Color(0xFF2FA57F)),
+    SUNSET("Sunset", Color(0xFFB9430F), Color(0xFFFFAB82), Color(0xFFF5793B)), PLUM("Plum", Color(0xFF7A3FD0), Color(0xFFC3A1FF), Color(0xFF8A5CF0)),
+    ROSE("Rose", Color(0xFFC4265F), Color(0xFFFF9DBD), Color(0xFFEE4F85)), SAND("Sand", Color(0xFF7C5F18), Color(0xFFE2C57F), Color(0xFFCF9F34)),
+    MONO("Mono", Color(0xFF3C3C43), Color(0xFFD6D6DC), Color(0xFF7C7C86)),
+    /** Takes its colours from the phone's wallpaper, on Android 12 and later. */
+    WALLPAPER("Wallpaper", Color(0xFF3F6F77), Color(0xFF9FCFD6), Color(0xFF5E8F96));
+
+    companion object { fun of(label: String) = entries.firstOrNull { it.label == label } ?: OCEAN }
+}
+
+private val LightBase = Palette(
+    false, Color.White, Color(0xFF0C0C10), Color(0xFF5F5F68), Color(0xFFE6E6EA), Color(0xFFF4F4F6), Color(0xFFE9E9EE), Color(0xB8FFFFFF), Color(0xD9FFFFFF), Color(0x29141428), Color(0xFFA3A3A9), Color(0x6B000000),
+    Accent.OCEAN.light, Color.White, Accent.OCEAN.tint, Color(0xFFB3261E), .46f,
+)
+private val DarkBase = Palette(
+    true, Color.Black, Color(0xFFFAFAFA), Color(0xFFABABB4), Color(0xFF2B2B30), Color(0xFF121214), Color(0xFF1D1D22), Color(0xC2222227), Color(0x26FFFFFF), Color(0x99000000), Color(0xFF6B6B73), Color(0x6B000000),
+    Accent.OCEAN.night, Color(0xFF0B0B10), Accent.OCEAN.tint, Color(0xFFFF8F80), .30f,
+)
+
+fun palette(dark: Boolean, grey: Boolean, accent: Color, tint: Color): Palette {
+    val base = if (!dark) LightBase else if (grey) DarkBase.copy(bg = Color(0xFF17171A), fill = Color(0xFF222226), line = Color(0xFF38383E), strip = Color(0xFF2B2B31)) else DarkBase
+    return base.copy(accent = accent, tint = tint)
+}
+
+val Light = LightBase
+val Dark = DarkBase
 
 val Colors = staticCompositionLocalOf { Light }
 val c: Palette @Composable get() = Colors.current
@@ -110,6 +139,13 @@ enum class Ic(val d: String) {
     BACK("M15 5l-7 7 7 7"), NEXT("M9 5l7 7-7 7"), CHECK("M5 12.5l4.5 4.5L19 7.5"), PLUS("M12 5v14M5 12h14"), CLOSE("M7 7l10 10M17 7L7 17"),
     SORT("M4 6h11M4 12h7M4 18h4M18 6v12m0 0-3-3m3 3 3-3"),
     LOCK("M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"), UNDO("M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"), REDO("M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"),
+    HOME("M4 11l8-6.5 8 6.5v8a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"), WAND("M5 19L15.5 8.5M13.5 6.5l4 4M18 3v3M16.5 4.5h3M7 5v3M5.5 6.5h3M19 14v3M17.5 15.5h3"),
+    NEWF("M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.5v5M9.5 13h5"),
+    ROWS("M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"), LINES("M4 6h16M4 10h16M4 14h16M4 18h16"), GRID("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"), BIG("M4 4h16v7H4zM4 14h16v6H4z"),
+    PHONE("M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 17.5h2"), SD("M9 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6zM10 7v3M13 7v3"),
+    MAP("M4 4h9v16H4zM13 4h7v9h-7zM13 13h7v7h-7z"), MORE("M5.5 12h.1M12 12h.1M18.5 12h.1"), INFO("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6v.1"),
+    STAR("M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z"), PAINT("M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10zM7.5 12h.1M10 8h.1M15 8h.1"),
+    ZIP("M6 3h12v18H6zM12 3v2M12 7v2M12 11v2M10.5 15h3v3.5h-3z"), APK("M5 17a7 7 0 0 1 14 0zM8 10.5L6.5 8M16 10.5L17.5 8M9.5 14h.1M14.5 14h.1"), TEXT("M5 6h14M12 6v13M9 19h6"),
     TRASH("M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"), CLOCK("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2"),
     MUSIC("M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"),
     PICTURE("M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17"), BELL("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"),

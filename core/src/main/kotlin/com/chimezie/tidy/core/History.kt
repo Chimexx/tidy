@@ -110,7 +110,7 @@ class Trash(private val dir: File, private val mover: Mover) {
         return try { mover.move(f, dir, name) } catch (e: IOException) { note(File(dir, name)).delete(); throw e }
     }
 
-    fun list(): List<Trashed> = dir.listFiles().orEmpty().filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(NOTE) }.mapNotNull { f ->
+    fun list(): List<Trashed> = dir.listFiles().orEmpty().filter { !it.name.startsWith(".") && !it.name.endsWith(NOTE) }.mapNotNull { f ->
         runCatching { Line.parse(note(f).readText()).let { Trashed(f, it[0], it[1].toLong()) } }.getOrNull()
     }.sortedByDescending { it.at }
 
@@ -118,7 +118,7 @@ class Trash(private val dir: File, private val mover: Mover) {
 
     fun restore(inTrash: File, toDir: File, name: String): File = mover.move(inTrash, toDir, name).also { note(inTrash).delete() }
 
-    fun delete(t: Trashed) { if (t.file.delete()) note(t.file).delete() }
+    fun delete(t: Trashed) { if (t.file.deleteRecursively()) note(t.file).delete() }
     fun empty() = list().forEach(::delete)
     fun purge(now: Long) = list().filter { now - it.at >= DAYS * History.DAY }.forEach(::delete)
 
@@ -143,6 +143,8 @@ class Sorter(private val mover: Mover, private val trash: Trash, val history: Hi
         for (job in jobs) {
             if (stop()) { end = End.STOPPED; break }
             try {
+                // Sorting is for files. A folder that has taken a file's name since the plan was made stays put.
+                if (job.from.isDirectory) throw IOException("${job.from.name} is a folder now")
                 val to = if (job.copy) mover.copy(job.from, job.dir, job.name) else mover.move(job.from, job.dir, job.name)
                 history.add(id, if (job.copy) Act.COPY else Act.MOVE, job.from, to)
                 if (!job.copy) touched += job.from
@@ -170,7 +172,7 @@ class Sorter(private val mover: Mover, private val trash: Trash, val history: Hi
     /** Renames in place. Skipped, not numbered, when the new name is taken. */
     fun rename(f: File, name: String, title: String = "File renamed", source: String = f.parentFile?.name.orEmpty(), into: Long? = null): File? {
         val to = File(f.parentFile, name)
-        if (!f.isFile || to.path == f.path || (to.exists() && !to.path.equals(f.path, ignoreCase = true))) return null
+        if (!f.exists() || to.path == f.path || (to.exists() && !to.path.equals(f.path, ignoreCase = true))) return null
         if (!f.renameTo(to)) return null
         history.add(into ?: history.start(title, source, false, clock()), Act.RENAME, f, to)
         return to
@@ -190,7 +192,7 @@ class Sorter(private val mover: Mover, private val trash: Trash, val history: Hi
                     Act.MOVE, Act.RENAME -> mover.move(to, home, File(e.from).name)
                     Act.TRASH -> trash.restore(to, home, File(e.from).name)
                     // The original never left. The copy goes to Trash in case it has been changed since.
-                    Act.COPY -> { if (to.isFile) trash.put(to, clock()); File(e.from) }
+                    Act.COPY -> { if (to.exists()) trash.put(to, clock()); File(e.from) }
                 }
                 history.mark(session, i, true, back.path, e.to)
                 touched += to; touched += back

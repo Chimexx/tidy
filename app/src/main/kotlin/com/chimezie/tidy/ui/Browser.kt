@@ -1,0 +1,380 @@
+package com.chimezie.tidy.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.chimezie.tidy.browse.BrowseDo
+import com.chimezie.tidy.browse.BrowseUi
+import com.chimezie.tidy.browse.Labels
+import com.chimezie.tidy.browse.Moving
+import com.chimezie.tidy.browse.Pane
+import com.chimezie.tidy.browse.Place
+import com.chimezie.tidy.browse.ViewMode
+import com.chimezie.tidy.core.Sizes
+import com.chimezie.tidy.core.browse.Entry
+import com.chimezie.tidy.core.browse.Op
+
+/** Row heights and the like grow with the chosen text size. */
+val Zoom = androidx.compose.runtime.staticCompositionLocalOf { 1f }
+
+/** The files screen: tabs along the top, one folder to a tab, and whatever is being done to the files. */
+@Composable
+fun Files(ui: BrowseUi, on: BrowseDo, app: Do, toast: Toast?) {
+    if (ui.overview) { Overview(ui, on); return }
+    val b = rememberBackdrop()
+    val selecting = ui.selected.isNotEmpty()
+    val busy = ui.moving != null || toast != null
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().behindGlass(b).background(c.bg)) {
+            TabStrip(ui, on)
+            if (selecting) SelectionHead(ui, on)
+            Panes(ui, on, Modifier.weight(1f))
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.End) {
+            AnimatedVisibility(!selecting && ui.clip == null && !busy && ui.pane?.place != Place.KIND, Modifier.padding(end = 16.dp), scaleIn(spring(.6f, 500f)) + fadeIn(), scaleOut() + fadeOut()) {
+                Box(Modifier.size(54.dp).softShadow(20.dp, c.shadow).semantics { contentDescription = "New folder or file" }.tap(sink = .9f) { on.sheet(com.chimezie.tidy.browse.Sheet.Create) }.background(c.accent, RoundedCornerShape(20.dp)), Alignment.Center) { Icon(Ic.NEWF, 24.dp, c.onAccent) }
+            }
+            ui.moving?.let { MovingCard(b, it, on, Modifier.padding(horizontal = 16.dp)) }
+            toast?.let { t -> ToastBar(b, t, { if (ui.toast != null) on.undo() else app.undoToast() }, Modifier.padding(horizontal = 16.dp)) }
+            when {
+                selecting -> Actions(b, ui, on)
+                ui.clip != null -> Clipboard(b, ui, on)
+                else -> NavBar(b, Screen.BROWSE, app)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabStrip(ui: BrowseUi, on: BrowseDo) {
+    val strip = rememberLazyListState()
+    LaunchedEffect(ui.at, ui.panes.size) { if (ui.at in ui.panes.indices) strip.animateScrollToItem(maxOf(0, ui.at - 1)) }
+    val page = c.bg
+    Row(Modifier.fillMaxWidth().background(c.strip).statusBarsPadding().padding(start = 2.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
+        LazyRow(Modifier.weight(1f, fill = false), strip, PaddingValues(horizontal = 6.dp), verticalAlignment = Alignment.Bottom) {
+            itemsIndexed(ui.panes, key = { _, p -> p.id }) { i, p ->
+                val here = i == ui.at
+                Row(
+                    Modifier.animateItem().widthIn(max = 168.dp).height(44.dp).drawBehind {
+                        if (here) {
+                            val r = 14.dp.toPx(); val f = 10.dp.toPx()
+                            drawPath(Path().apply {
+                                moveTo(-f, size.height); quadraticTo(0f, size.height, 0f, size.height - f); lineTo(0f, r); quadraticTo(0f, 0f, r, 0f)
+                                lineTo(size.width - r, 0f); quadraticTo(size.width, 0f, size.width, r); lineTo(size.width, size.height - f); quadraticTo(size.width, size.height, size.width + f, size.height); close()
+                            }, page)
+                        }
+                    }.semantics { stateDescription = if (here) "Selected" else "Not selected"; contentDescription = "Tab ${p.title}" }.tap(role = Role.Tab, sink = 1f) { on.showTab(i) }.padding(start = 12.dp),
+                    Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
+                ) {
+                    TabMark(p, ui.moving)
+                    T(p.title, Modifier.weight(1f, fill = false), 14.sp, if (here) 600 else 400, if (here) c.ink else c.mute)
+                    if (here) Box(Modifier.size(32.dp, 44.dp).semantics { contentDescription = "Close tab" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp, c.mute) }
+                    else {
+                        Spacer(Modifier.width(4.dp))
+                        Box(Modifier.size(1.dp, 16.dp).background(c.mute.copy(alpha = if (i == ui.at - 1) 0f else .45f)))
+                    }
+                }
+            }
+        }
+        Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "New tab" }.tap(sink = .85f, onClick = on::newTab), Alignment.Center) { Icon(Ic.PLUS, 20.dp) }
+        Spacer(Modifier.weight(.0001f))
+        Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "Show all tabs" }.tap(sink = .85f) { on.overview(true) }, Alignment.Center) {
+            Box(Modifier.size(21.dp).border(1.7.dp, c.ink, RoundedCornerShape(6.dp)), Alignment.Center) { T("${ui.panes.size}", size = 11.sp, weight = 700, tight = true) }
+        }
+    }
+}
+
+/** A tab's small picture, ringed with progress while files are arriving in it. */
+@Composable
+private fun TabMark(p: Pane, moving: Moving?) {
+    val ring = moving?.takeIf { it.intoPath == p.path }?.part
+    val track = c.mute.copy(alpha = .3f); val fill = c.accent
+    Box(Modifier.size(20.dp).drawBehind {
+        if (ring != null) {
+            val s = Stroke(2.dp.toPx())
+            drawArc(track, 0f, 360f, false, style = s); drawArc(fill, -90f, 360f * ring, false, style = s)
+        }
+    }, Alignment.Center) {
+        val em = if (ring != null) 1.1.dp else 1.8.dp
+        when (p.place) {
+            Place.FOLDER -> FolderArt(c.tint, em, papers = false)
+            Place.PHONE -> Icon(Ic.PHONE, if (ring != null) 12.dp else 17.dp)
+            Place.CARD -> Icon(Ic.SD, if (ring != null) 12.dp else 17.dp)
+            Place.KIND -> Icon(Ic.GRID, if (ring != null) 11.dp else 16.dp)
+        }
+    }
+}
+
+@Composable
+private fun SelectionHead(ui: BrowseUi, on: BrowseDo) {
+    val picked = ui.picked
+    val bytes = picked.filter { !it.folder }.sumOf { it.size }
+    Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(start = 6.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).semantics { contentDescription = "Stop selecting" }.tap(sink = .85f, onClick = on::clearSelection), Alignment.Center) { Icon(Ic.CLOSE, 22.dp) }
+        Column(Modifier.weight(1f).padding(start = 6.dp)) {
+            T("${picked.size} selected", size = 19.sp, weight = 600)
+            T(if (bytes > 0) "${Sizes.text(bytes)} in ${ui.pane?.title}" else "In ${ui.pane?.title}", size = 12.5.sp, color = c.mute)
+        }
+        Box(Modifier.height(46.dp).tap(onClick = on::selectAll).padding(horizontal = 14.dp), Alignment.Center) { T("All", weight = 500, color = c.accent) }
+    }
+}
+
+@Composable
+private fun Panes(ui: BrowseUi, on: BrowseDo, modifier: Modifier) {
+    val count = ui.panes.size
+    val pager = rememberPagerState(ui.at) { count }
+    val now by rememberUpdatedState(ui.at)
+    val dragged = remember { mutableStateOf(false) }
+    LaunchedEffect(pager) { pager.interactionSource.interactions.collect { if (it is DragInteraction.Start) dragged.value = true } }
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { if (dragged.value) { dragged.value = false; if (it != now) on.showTab(it) } } }
+    // Only neighbours slide. Jumping further would flash every tab in between.
+    LaunchedEffect(ui.at, count) {
+        if (ui.at in 0 until count && pager.currentPage != ui.at) if (kotlin.math.abs(pager.currentPage - ui.at) == 1) pager.animateScrollToPage(ui.at) else pager.scrollToPage(ui.at)
+    }
+    HorizontalPager(pager, modifier.fillMaxWidth(), userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
+        ui.panes.getOrNull(i)?.let { PaneView(it, ui, on) }
+    }
+}
+
+@Composable
+private fun PaneView(p: Pane, ui: BrowseUi, on: BrowseDo) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                val shown = p.crumbs.takeLast(3)
+                shown.forEachIndexed { i, (name, path) ->
+                    val last = i == shown.lastIndex
+                    Box(Modifier.weight(1f, fill = false).height(38.dp).tap(enabled = !last) { on.openHere(path) }, Alignment.CenterStart) { T(name, size = 13.sp, weight = if (last) 600 else 400, color = if (last) c.ink else c.mute) }
+                    if (!last) Icon(Ic.NEXT, 12.dp, c.mute, modifier = Modifier.padding(horizontal = 3.dp))
+                }
+            }
+            Box(Modifier.size(40.dp, 44.dp).semantics { contentDescription = "View and sorting" }.tap(sink = .85f) { on.sheet(com.chimezie.tidy.browse.Sheet.View) }, Alignment.Center) { Icon(Ic.RULES, 21.dp, c.accent) }
+        }
+        val rows = p.rows
+        val bottom = PaddingValues(bottom = if (ui.clip != null) 190.dp else 160.dp)
+        when {
+            rows == null -> Note("Looking…", "")
+            p.closed -> Note("Android keeps this folder closed", "Apps can’t show what’s inside it.")
+            rows.isEmpty() -> Note("Nothing here", if (p.place == Place.KIND) "" else if (ui.clip != null) "Put your files here." else "This folder is empty.")
+            p.view == ViewMode.GRID || p.view == ViewMode.LARGE -> {
+                val large = p.view == ViewMode.LARGE
+                LazyVerticalGrid(
+                    GridCells.Fixed(if (large) 2 else 3), Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, bottom.calculateBottomPadding()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) { items(rows, key = { it.path }) { Tile(it, large, ui, on) } }
+            }
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
+                items(rows, key = { it.path }) { EntryRow(it, p.view == ViewMode.DETAILS, ui, on) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Note(title: String, sub: String) = Column(Modifier.fillMaxWidth().padding(32.dp, 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    T(title, weight = 600, align = TextAlign.Center, lines = 2)
+    if (sub.isNotEmpty()) T(sub, Modifier.padding(top = 4.dp), 14.sp, color = c.mute, align = TextAlign.Center, lines = 3)
+}
+
+internal fun dayText(then: Long, now: Long): String {
+    val z = java.time.ZoneId.systemDefault()
+    val a = java.time.Instant.ofEpochMilli(then).atZone(z).toLocalDate(); val b = java.time.Instant.ofEpochMilli(now).atZone(z).toLocalDate()
+    return when (java.time.temporal.ChronoUnit.DAYS.between(a, b)) {
+        0L -> "Today"; 1L -> "Yesterday"
+        else -> a.format(java.time.format.DateTimeFormatter.ofPattern(if (a.year == b.year) "d MMM" else "d MMM yyyy", java.util.Locale.UK))
+    }
+}
+
+private fun sub(e: Entry, now: Long) = if (e.folder) e.items?.let { if (it == 0) "Empty" else Labels.count(it, "item") } ?: "Closed by Android" else "${dayText(e.modified, now)}, ${Sizes.text(e.size)}"
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.pick(e: Entry, ui: BrowseUi, on: BrowseDo): Modifier =
+    semantics { if (ui.selected.isNotEmpty()) stateDescription = if (e.path in ui.selected) "Selected" else "Not selected" }.combinedClickable(onLongClickLabel = "Select", onLongClick = { on.hold(e) }) { on.tap(e) }
+
+@Composable
+private fun tint(e: Entry, ui: BrowseUi): Color {
+    val color by animateColorAsState(if (e.path in ui.selected) c.accent.copy(alpha = .13f) else if (e.path in ui.arrived) c.accent.copy(alpha = .09f) else c.accent.copy(alpha = 0f), label = "row")
+    return color
+}
+
+@Composable
+private fun Tick(on: Boolean, modifier: Modifier = Modifier) {
+    val fill = if (on) c.accent else c.bg.copy(alpha = .6f)
+    Box(modifier.size(24.dp).background(fill, RoundedCornerShape(9.dp)).border(1.7.dp, if (on) c.accent else c.mute, RoundedCornerShape(9.dp)), Alignment.Center) {
+        if (on) Icon(Ic.CHECK, 15.dp, c.onAccent, 3f)
+    }
+}
+
+@Composable
+private fun EntryRow(e: Entry, details: Boolean, ui: BrowseUi, on: BrowseDo) {
+    val line = c.line; val art: Dp = if (details) 27.dp else 40.dp
+    Row(Modifier.fillMaxWidth().background(tint(e, ui)).pick(e, ui, on).heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Box(Modifier.width(40.dp), Alignment.Center) { EntryArt(e, art) }
+        Row(Modifier.weight(1f).drawBehind { drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.heightIn(min = (if (details) 45.dp else 62.dp) * Zoom.current).alpha(if (e.hidden) .62f else 1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                T(e.name, size = if (details) 15.sp else 17.sp)
+                if (!details) T((if (e.path in ui.arrived) "Just added, " else "") + sub(e, ui.now), size = 14.sp, color = c.mute)
+            }
+            if (details) T(if (e.folder) e.items?.toString() ?: "" else Sizes.text(e.size), size = 13.sp, color = c.mute, mono = true)
+        }
+        if (ui.selected.isNotEmpty()) Tick(e.path in ui.selected)
+    }
+}
+
+@Composable
+private fun Tile(e: Entry, large: Boolean, ui: BrowseUi, on: BrowseDo) {
+    val picked = e.path in ui.selected
+    val s by animateFloatAsState(if (picked) .94f else 1f, spring(.6f, 600f), label = "tile")
+    Box(Modifier.graphicsLayer { scaleX = s; scaleY = s }.background(tint(e, ui), RoundedCornerShape(18.dp)).pick(e, ui, on).padding(vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().alpha(if (e.hidden) .62f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val art = if (large) 140.dp else 80.dp
+            Box(Modifier.height(art), Alignment.Center) { EntryArt(e, art) }
+            T(e.name, Modifier.padding(6.dp, 8.dp, 6.dp, 0.dp), 13.sp, align = TextAlign.Center)
+        }
+        if (ui.selected.isNotEmpty()) Tick(picked, Modifier.align(Alignment.TopEnd).padding(end = 6.dp))
+    }
+}
+
+@Composable
+private fun Actions(b: Backdrop, ui: BrowseUi, on: BrowseDo) =
+    Row(Modifier.navigationBarsPadding().padding(12.dp, 0.dp, 12.dp, 14.dp).fillMaxWidth().height(64.dp).glass(b, 24.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        for ((ic, label, go) in listOf(Triple(Ic.COPY, "Copy", { on.pickUp(Op.COPY) }), Triple(Ic.MOVE, "Move", { on.pickUp(Op.MOVE) }), Triple(Ic.SHARE, "Share", on::share), Triple(Ic.TRASH, "Delete", on::trash), Triple(Ic.MORE, "More", on::more)))
+            Column(Modifier.weight(1f).height(60.dp).tap(sink = .9f) { go() }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Icon(ic, 22.dp); T(label, size = 12.sp, weight = 500) }
+    }
+
+@Composable
+private fun Clipboard(b: Backdrop, ui: BrowseUi, on: BrowseDo) {
+    val clip = ui.clip ?: return
+    val here = ui.pane
+    val elsewhere = here != null && here.place != Place.KIND && clip.paths.any { it.substringBeforeLast('/') != here.path }
+    Column(Modifier.navigationBarsPadding().padding(12.dp, 0.dp, 12.dp, 14.dp).fillMaxWidth().glass(b, 26.dp).padding(16.dp, 15.dp, 16.dp, 14.dp)) {
+        @Composable fun line(label: String, text: String, weight: Int) = Row(Modifier.padding(bottom = 3.dp)) { T(label, Modifier.widthIn(min = 48.dp).padding(end = 12.dp), 14.5.sp, color = c.mute); T(text, Modifier.weight(1f), 14.5.sp, weight) }
+        line("From", clip.from, 400)
+        line("To", if (elsewhere) here!!.crumbs.takeLast(2).joinToString(" › ") { it.first } else "Swipe or tap another tab", 600)
+        Row(Modifier.padding(top = 9.dp), Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.height(46.dp).tap(onClick = on::dropClip).background(c.ink.copy(alpha = .1f), RoundedCornerShape(16.dp)).padding(horizontal = 18.dp), Alignment.Center) { T("Cancel", size = 15.5.sp, weight = 500) }
+            Box(Modifier.weight(1f).height(46.dp).tap(onClick = on::paste).background(c.accent, RoundedCornerShape(16.dp)), Alignment.Center) { T("${if (clip.op == Op.COPY) "Copy" else "Move"} ${clip.paths.size} here", size = 15.5.sp, weight = 600, color = c.onAccent) }
+        }
+    }
+}
+
+@Composable
+private fun MovingCard(b: Backdrop, m: Moving, on: BrowseDo, modifier: Modifier) = Column(modifier.fillMaxWidth().glass(b, 22.dp).padding(18.dp, 12.dp, 8.dp, 14.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            T("${if (m.op == Op.COPY) "Copying" else "Moving"} ${m.label} to ${m.into}", size = 15.sp, weight = 500)
+            T(if (m.paused) "Paused at ${(m.part * 100).toInt()}%" else listOfNotNull("${(m.part * 100).toInt()}%", m.secondsLeft?.let(Labels::time)).joinToString(", "), size = 13.sp, color = c.mute)
+        }
+        if (m.paused) Box(Modifier.height(44.dp).tap(onClick = on::resumeMoving).padding(horizontal = 8.dp), Alignment.Center) { T("Resume", size = 14.sp, weight = 600, color = c.accent) }
+        Box(Modifier.height(44.dp).tap(onClick = on::cancelMoving).padding(horizontal = 10.dp), Alignment.Center) { T("Cancel", size = 14.sp, weight = 600, color = c.accent) }
+    }
+    val part by animateFloatAsState(m.part, label = "progress")
+    val track = c.ink.copy(alpha = .12f); val fill = c.accent
+    Box(Modifier.padding(top = 8.dp, end = 10.dp).fillMaxWidth().height(5.dp).drawBehind {
+        val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+        drawRoundRect(track, cornerRadius = r); drawRoundRect(fill, size = Size(size.width * part, size.height), cornerRadius = r)
+    })
+}
+
+/** Every open tab as a card. */
+@Composable
+private fun Overview(ui: BrowseUi, on: BrowseDo) {
+    LazyVerticalGrid(
+        GridCells.Fixed(2), Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding(),
+        contentPadding = PaddingValues(14.dp, 4.dp, 14.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+            Row(Modifier.padding(start = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(Labels.count(ui.panes.size, "tab"), Modifier.weight(1f), 19.sp, 600)
+                Box(Modifier.height(44.dp).tap(onClick = on::newTab).padding(horizontal = 10.dp), Alignment.Center) { T("New tab", size = 15.5.sp, weight = 500, color = c.accent) }
+                Box(Modifier.height(44.dp).tap { on.overview(false) }.padding(horizontal = 10.dp), Alignment.Center) { T("Done", size = 15.5.sp, weight = 600, color = c.accent) }
+            }
+        }
+        items(ui.panes.size, key = { ui.panes[it].id }) { i ->
+            val p = ui.panes[i]; val here = i == ui.at
+            Box(Modifier.height(226.dp).semantics { contentDescription = "Tab ${p.title}" }.tap(sink = .98f) { on.showTab(i) }.background(c.fill, RoundedCornerShape(22.dp)).then(if (here) Modifier.border(2.dp, c.accent, RoundedCornerShape(22.dp)) else Modifier).padding(12.dp)) {
+                Column {
+                    Row(Modifier.padding(end = 28.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { TabMark(p, ui.moving); T(p.title, size = 13.5.sp, weight = 700) }
+                    T(p.crumbs.dropLast(1).joinToString(" › ") { it.first }.ifEmpty { " " }, Modifier.padding(top = 2.dp, bottom = 4.dp), 12.sp, color = c.mute)
+                    for (e in p.rows.orEmpty().take(5)) Row(Modifier.height(31.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Box(Modifier.width(22.dp), Alignment.Center) { EntryArt(e, 21.dp) }
+                        T(e.name, size = 12.5.sp)
+                    }
+                }
+                Box(Modifier.align(Alignment.TopEnd).size(30.dp).semantics { contentDescription = "Close ${p.title}" }.tap(sink = .85f) { on.closeTab(i) }, Alignment.Center) { Icon(Ic.CLOSE, 14.dp, c.mute) }
+            }
+        }
+        item(key = "new") {
+            val line = c.mute
+            Box(Modifier.height(226.dp).semantics { contentDescription = "New tab" }.tap(sink = .98f, onClick = on::newTab).border(1.5.dp, line.copy(alpha = .5f), RoundedCornerShape(22.dp)), Alignment.Center) { Icon(Ic.PLUS, 28.dp, line) }
+        }
+    }
+}

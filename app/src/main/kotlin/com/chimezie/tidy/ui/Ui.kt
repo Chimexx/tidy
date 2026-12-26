@@ -9,9 +9,12 @@ import com.chimezie.tidy.core.Kind
 import com.chimezie.tidy.core.Rule
 import com.chimezie.tidy.core.Session
 import com.chimezie.tidy.core.Trashed
+import com.chimezie.tidy.core.browse.OnClash
 
-enum class Screen { WELCOME, ACCESS, PICK, HOME, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION, EDIT, FOLDERS, FILES, MERGE, WHATSAPP, TYPES, FOUND, EMPTY }
+enum class Screen { WELCOME, ACCESS, PICK, HOME, BROWSE, SORT, LOOK, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION, EDIT, FOLDERS, FILES, MERGE, WHATSAPP, TYPES, FOUND, EMPTY }
 enum class Theme { SYSTEM, LIGHT, DARK }
+/** [scale] is applied on top of the phone's own text size. */
+enum class TextSize(val label: String, val scale: Float) { COMPACT("Compact", .92f), STANDARD("Standard", 1f), LARGE("Large", 1.12f) }
 enum class When(val short: String) { ARRIVE("On arrival"), NIGHT("Nightly"), OFF("Off") }
 enum class Switch { WHATSAPP, ONLINE, TIDY, SUMMARY, HAPTICS }
 
@@ -97,6 +100,8 @@ data class Ui(
     val whenAuto: When = When.ARRIVE, val switches: Set<Switch> = emptySet(),
     val trash: List<Trashed> = emptyList(),
     val setup: Boolean = false, val root: String = "",
+    val accent: String = "Ocean", val darkGrey: Boolean = false, val textSize: TextSize = TextSize.STANDARD,
+    val untidy: Int? = null, val showHidden: Boolean = false, val reopen: Boolean = false, val onClash: OnClash = OnClash.KEEP_BOTH,
     val now: Long = 0L,
 )
 
@@ -197,6 +202,15 @@ interface Do {
     fun removeLarge() {}
     fun confirm() {}
     fun theme(t: Theme) {}
+    fun accent(name: String) {}
+    fun darkGrey(on: Boolean) {}
+    fun textSize(s: TextSize) {}
+    fun showHiddenByDefault() {}
+    fun reopenTabs() {}
+    fun clashDefault() {}
+    fun tidyNames() {}
+    /** Runs the rules on one folder. */
+    fun sortFolder(path: String) {}
     fun switch(s: Switch) {}
     fun auto(w: When) {}
     fun autoSource(id: String) {}

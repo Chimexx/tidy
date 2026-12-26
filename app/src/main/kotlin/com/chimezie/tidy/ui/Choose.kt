@@ -107,7 +107,7 @@ private fun RowScope.End(label: String, l: Look?, none: String, go: () -> Unit) 
 
 /** A smaller choice under the main ones, blue so the two rows read apart. */
 @Composable
-private fun Pick(text: String, on: Boolean, go: () -> Unit) = Box(Modifier.height(40.dp).semantics { contentDescription = text }.tap(onClick = go).background(if (on) Blue else c.fill, RoundedCornerShape(14.dp)), Alignment.Center) { T(text, Modifier.padding(horizontal = 13.dp), 15.sp, 600, if (on) androidx.compose.ui.graphics.Color.White else c.ink) }
+private fun Pick(text: String, on: Boolean, go: () -> Unit) = Box(Modifier.height(40.dp).semantics { contentDescription = text }.tap(onClick = go).background(if (on) c.accent else c.fill, RoundedCornerShape(14.dp)), Alignment.Center) { T(text, Modifier.padding(horizontal = 13.dp), 15.sp, 600, if (on) androidx.compose.ui.graphics.Color.White else c.ink) }
 
 @Composable
 private fun Filter(text: String, hint: String, change: (String) -> Unit) = Row(Modifier.padding(vertical = 8.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

@@ -42,7 +42,7 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
     private fun draw(kind: String, strict: Boolean = true) {
         val ui = Sample.screens.getValue(name).copy(theme = if (dark) Theme.DARK else Theme.LIGHT)
         // The sorting screen never comes to rest, so it is held at one moment.
-        rule.setContent { TidyApp(ui, object : Do {}, Sample::look, freeze = .3f) }
+        rule.setContent { TidyApp(ui, object : Do {}, Sample::look, freeze = .3f, browse = Sample.browsing[name] ?: Sample.files) }
         rule.waitForIdle()
         val cut = ArrayList<String>(); val wrapped = ArrayList<String>()
         rule.onAllNodes(SemanticsMatcher("text") { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) != null }, useUnmergedTree = true).fetchSemanticsNodes().forEach { n ->

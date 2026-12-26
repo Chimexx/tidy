@@ -1,0 +1,118 @@
+package com.chimezie.tidy
+
+import android.app.Application
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import com.chimezie.tidy.browse.BrowseModel
+import com.chimezie.tidy.browse.Category
+import com.chimezie.tidy.browse.Naming
+import com.chimezie.tidy.browse.Sheet
+import com.chimezie.tidy.browse.Transfers
+import com.chimezie.tidy.browse.Volume
+import com.chimezie.tidy.browse.ViewMode
+import com.chimezie.tidy.core.browse.OnClash
+import com.chimezie.tidy.core.browse.Op
+import com.chimezie.tidy.data.Engine
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+/** The browser working on real files in a temporary folder. */
+@RunWith(RobolectricTestRunner::class)
+class BrowseFlowTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private lateinit var root: File
+    private lateinit var e: Engine
+    private lateinit var m: BrowseModel
+
+    @Before fun setUp() {
+        root = tmp.newFolder("phone")
+        e = Engine(ApplicationProvider.getApplicationContext<Application>(), root, { true })
+        put("Download/a.pdf"); put("Download/b.jpg"); put("Download/.secret"); put("VidMate/Video/clip.mp4")
+    }
+
+    private fun put(path: String, text: String = path) = File(root, path).apply { parentFile!!.mkdirs(); writeText(text) }
+    private fun has(path: String) = File(root, path).exists()
+    private val ui get() = m.ui.value
+    private fun names() = ui.pane!!.rows.orEmpty().map { it.name }
+    private fun row(n: String) = ui.pane!!.rows!!.first { it.name == n }
+
+    private fun until(what: String, ok: () -> Boolean) {
+        val end = System.currentTimeMillis() + 15_000
+        while (!ok()) { shadowOf(Looper.getMainLooper()).idle(); if (System.currentTimeMillis() > end) fail("never: $what. rows=${ui.pane?.rows?.map { it.name }} toast=${ui.toast?.text} sheet=${ui.sheet}"); Thread.sleep(10) }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun start() {
+        m = BrowseModel(e, Transfers(e.transfer, run = { it.run() }), { listOf(Volume("Phone", root.path, 0, 0, false)) }, Dispatchers.Unconfined)
+        until("listed") { ui.pane?.rows != null }
+    }
+
+    private fun open(path: String) { m.openHere("${root.path}/$path"); until("opened $path") { ui.pane!!.path.endsWith(path) && ui.pane!!.rows != null } }
+
+    @Test fun browsesAndGoesBackUpToTheTop() {
+        start(); assertEquals(listOf("Download", "VidMate"), names())
+        open("Download"); assertEquals(listOf("Phone", "Download"), ui.pane!!.crumbs.map { it.first })
+        assertFalse(".secret" in names()); m.showHidden(); until("hidden") { ".secret" in names() }
+        assertTrue(m.back()); until("up") { names() == listOf("Download", "VidMate") }
+        assertFalse(m.back())
+    }
+
+    @Test fun copiesIntoAnotherTabAndUndoes() {
+        start(); open("Download"); m.hold(row("a.pdf")); m.tap(row("b.jpg")); assertEquals(2, ui.selected.size)
+        m.pickUp(Op.COPY); assertEquals("Download", ui.clip!!.from)
+        m.openTab("${root.path}/VidMate/Video"); until("tab") { ui.panes.size == 2 && ui.pane!!.rows != null }
+        m.paste(); until("copied") { has("VidMate/Video/a.pdf") && has("VidMate/Video/b.jpg") && "a.pdf" in names() && ui.toast?.text == "2 files copied to Video" }
+        assertNull(ui.clip); assertTrue(has("Download/a.pdf")); assertEquals("2 files copied", e.history.all().single().title)
+        m.undo(); until("undone") { !has("VidMate/Video/a.pdf") && "a.pdf" !in names() }
+    }
+
+    @Test fun aTakenNameAsksFirst() {
+        put("VidMate/Video/a.pdf", "old")
+        start(); open("Download"); m.copyOne(row("a.pdf"), Op.MOVE); open("VidMate/Video")
+        m.paste(); until("asked") { ui.sheet is Sheet.Clash }
+        assertEquals("Video already has a.pdf", (ui.sheet as Sheet.Clash).title); assertEquals("a (2).pdf", (ui.sheet as Sheet.Clash).newName)
+        m.clashChoice(OnClash.KEEP_BOTH); m.clashGo(); until("moved") { has("VidMate/Video/a (2).pdf") && !has("Download/a.pdf") }
+        assertEquals("old", File(root, "VidMate/Video/a.pdf").readText())
+    }
+
+    @Test fun whatsAppFilesAreCopiedNotMoved() {
+        put("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/w.jpg")
+        start(); open("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images")
+        m.copyOne(row("w.jpg"), Op.MOVE); open("Download"); m.paste()
+        until("copied") { has("Download/w.jpg") }
+        assertTrue(has("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/w.jpg"))
+    }
+
+    @Test fun makesRenamesHidesAndDeletes() {
+        start(); open("Download")
+        m.naming(Naming.FOLDER); m.typed("Receipts"); m.submitName(); until("made") { "Receipts" in names() }
+        m.naming(Naming.FOLDER); m.typed("Receipts"); m.submitName(); until("refused") { (ui.sheet as? Sheet.Name)?.problem == "Receipts is already here" }
+        m.sheet(null)
+        m.rename(row("a.pdf")); m.typed("lease.pdf"); m.submitName(); until("renamed") { "lease.pdf" in names() }
+        m.undo(); until("name back") { "a.pdf" in names() }
+        m.hide(row("a.pdf")); until("hidden") { has("Download/.a.pdf") && "a.pdf" !in names() }
+        m.trashOne(row("b.jpg")); until("trashed") { "b.jpg" !in names() && e.trash.list().size == 1 }
+        m.undo(); until("back") { has("Download/b.jpg") }
+    }
+
+    @Test fun keepsAndroidsOwnFoldersWhereTheyAre() {
+        start(); m.trashOne(row("Download"))
+        until("refused") { ui.toast?.text == "Android needs Download where it is" }
+        assertTrue(has("Download/a.pdf"))
+    }
+
+    @Test fun remembersTheViewOfEachFolderAndListsByKind() {
+        start(); open("Download"); m.view(ViewMode.GRID); until("grid") { ui.pane!!.view == ViewMode.GRID }
+        open("VidMate"); assertEquals(ViewMode.LIST, ui.pane!!.view)
+        open("Download"); assertEquals(ViewMode.GRID, ui.pane!!.view)
+        m.openHere(Category.VIDEOS.path); until("videos") { names() == listOf("clip.mp4") }
+    }
+}

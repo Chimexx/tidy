@@ -138,5 +138,5 @@ class MovingTest {
         } finally { dir.deleteRecursively() }
     }
 
-    @Test(expected = IOException::class) fun aFolderCannotBeMovedAsAFile() { Mover().move(dl, pdfs) }
+    @Test(expected = IOException::class) fun aFolderCannotBeMovedIntoItself() { Mover().move(dl, File(dl, "inside")) }
 }

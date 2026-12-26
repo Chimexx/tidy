@@ -11,8 +11,8 @@ android {
         applicationId = "com.chimezie.tidy"
         minSdk = 30
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "2.0"
     }
     signingConfigs {
         // A personal, non-secret key kept in the repo so that every build installs over the last one.

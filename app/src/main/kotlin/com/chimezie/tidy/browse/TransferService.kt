@@ -1,0 +1,142 @@
+package com.chimezie.tidy.browse
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.os.PowerManager
+import com.chimezie.tidy.MainActivity
+import com.chimezie.tidy.R
+import com.chimezie.tidy.core.browse.End
+import com.chimezie.tidy.core.browse.Op
+import com.chimezie.tidy.data.Engine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Keeps the app alive while files move, and shows how far it has got. */
+class TransferService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var watching: Job? = null
+    private var awake: PowerManager.WakeLock? = null
+    private val queue by lazy { Queue.get(this) }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            PAUSE -> queue.pause()
+            RESUME -> queue.resume()
+            CANCEL -> queue.cancel()
+        }
+        Notices.channels(this)
+        startForeground(Notices.MOVING, Notices.moving(this, queue.moving.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        if (awake == null) awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tidy:transfer").apply { setReferenceCounted(false) }
+        watching?.cancel()
+        watching = scope.launch {
+            val manager = getSystemService(NotificationManager::class.java)
+            while (true) {
+                val m = queue.moving.value ?: break
+                // A paused copy doesn't need the processor.
+                if (m.paused) awake?.let { if (it.isHeld) it.release() } else awake?.acquire(60_000)
+                manager.notify(Notices.MOVING, Notices.moving(this@TransferService, m))
+                delay(500)
+            }
+            end()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun end() {
+        awake?.let { if (it.isHeld) it.release() }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    /** Android 15 allows this kind of work a few hours a day. The queue waits until Tidy is opened again. */
+    override fun onTimeout(startId: Int, fgsType: Int) { queue.pause(); watching?.cancel(); end() }
+
+    override fun onDestroy() { scope.cancel(); awake?.let { if (it.isHeld) it.release() }; super.onDestroy() }
+
+    companion object {
+        const val PAUSE = "com.chimezie.tidy.PAUSE"
+        const val RESUME = "com.chimezie.tidy.RESUME"
+        const val CANCEL = "com.chimezie.tidy.CANCEL"
+    }
+}
+
+/** The one queue the app has. */
+object Queue {
+    @Volatile private var one: Transfers? = null
+
+    fun get(context: Context): Transfers = one ?: synchronized(this) {
+        one ?: run {
+            val c = context.applicationContext
+            val e = Engine.get(c)
+            Transfers(
+                e.transfer,
+                // Android refuses this from the background. The copy still runs while the app is alive.
+                started = { runCatching { c.startForegroundService(Intent(c, TransferService::class.java)) } },
+                finished = { f -> e.announce(f.outcome.touched); Notices.finished(c, f) },
+            ).also { one = it }
+        }
+    }
+}
+
+object Notices {
+    const val MOVING = 41
+    private const val DONE = 42
+    private const val CHANNEL = "copying"
+    /** The extra that asks the app to open a folder. */
+    const val OPEN = "open"
+
+    fun channels(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Copying and moving", NotificationManager.IMPORTANCE_LOW))
+
+    private fun open(c: Context, path: String?, code: Int): PendingIntent = PendingIntent.getActivity(
+        c, code, Intent(c, MainActivity::class.java).putExtra(OPEN, path).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun action(c: Context, label: String, what: String) = Notification.Action.Builder(
+        null, label, PendingIntent.getService(c, what.hashCode(), Intent(c, TransferService::class.java).setAction(what), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+    ).build()
+
+    fun moving(c: Context, m: Moving?): Notification {
+        val b = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_status).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(c, m?.intoPath, MOVING))
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        if (m == null) return b.setContentTitle("Finishing").build()
+        return b.setContentTitle(Labels.headline(m)).setContentText(Labels.progress(m)).setProgress(1000, (m.part * 1000).toInt(), m.total == 0L)
+            .addAction(if (m.paused) action(c, "Resume", TransferService.RESUME) else action(c, "Pause", TransferService.PAUSE))
+            .addAction(action(c, "Cancel", TransferService.CANCEL)).build()
+    }
+
+    /** What to say once it's over. Null when the person stopped it themselves. */
+    fun summary(f: Finished): Pair<String, String>? {
+        val o = f.outcome
+        val verb = if (f.request.op == Op.COPY) "copied" else "moved"
+        return when {
+            o.end == End.FULL -> "Not enough space" to "${f.label} didn’t fit in ${f.into}"
+            o.end == End.STOPPED -> null
+            o.failed.isNotEmpty() -> "${Labels.count(o.failed.size, "item")} couldn’t be $verb" to o.failed.take(3).joinToString(", ")
+            o.made.isEmpty() -> null
+            else -> "${f.label.replaceFirstChar { it.uppercase() }} $verb" to "In ${f.into}"
+        }
+    }
+
+    fun finished(c: Context, f: Finished) {
+        val (title, text) = summary(f) ?: return
+        channels(c)
+        val n = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_status).setContentTitle(title).setContentText(text).setAutoCancel(true).setContentIntent(open(c, f.request.into, DONE)).build()
+        // Posting is refused quietly if the person has turned notifications off.
+        runCatching { c.getSystemService(NotificationManager::class.java).notify(DONE, n) }
+    }
+}

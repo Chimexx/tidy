@@ -22,6 +22,7 @@ import com.chimezie.tidy.core.Skip
 import com.chimezie.tidy.core.Sorter
 import com.chimezie.tidy.core.Source
 import com.chimezie.tidy.core.Trash
+import com.chimezie.tidy.core.browse.Transfer
 import com.chimezie.tidy.ui.Look
 import com.chimezie.tidy.ui.Switch
 import java.io.File
@@ -41,6 +42,7 @@ class Engine(
     private val mover = Mover()
     val trash = Trash(File(root, ".TidyTrash"), mover)
     val sorter = Sorter(mover, trash, history)
+    val transfer = Transfer(mover, trash, history)
     val media = Media(dir)
     val artists = ArtistMemory(File(dir, "artists"))
     val lock = ReentrantLock(true)

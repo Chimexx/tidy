@@ -3,6 +3,7 @@ package com.chimezie.tidy
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -24,7 +25,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.chimezie.tidy.browse.BrowseAsk
+import com.chimezie.tidy.browse.BrowseModel
+import com.chimezie.tidy.browse.Drives
+import com.chimezie.tidy.browse.Notices
+import com.chimezie.tidy.browse.Queue
 import com.chimezie.tidy.data.Engine
+import com.chimezie.tidy.ui.Screen
 import com.chimezie.tidy.ui.Theme
 import com.chimezie.tidy.ui.TidyApp
 import java.io.File
@@ -37,6 +44,12 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T = TidyModel(Engine.get(applicationContext)) as T
         }
     }
+    private val files: BrowseModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = BrowseModel(Engine.get(applicationContext), Queue.get(applicationContext), Drives(applicationContext)::all) as T
+        }
+    }
     private var saving = ""
     private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) model.saved(runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(saving.toByteArray()) } }.isSuccess)
@@ -45,12 +58,15 @@ class MainActivity : ComponentActivity() {
         // A rules file is small, so nothing past 2 MB is worth reading.
         if (uri != null) model.loaded(runCatching { contentResolver.openInputStream(uri)!!.use { val b = ByteArray(2_000_000); var n = 0; while (n < b.size) { val k = it.read(b, n, b.size - n); if (k < 0) break; n += k }; b.decodeToString(0, n) } }.getOrNull())
     }
-    private val notify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.notifyAllowed(it) }
+    private val notify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (model.ui.value.screen != Screen.BROWSE) model.notifyAllowed(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         lifecycleScope.launch { model.ask.collect(::answer) }
+        lifecycleScope.launch { files.ask.collect(::answer) }
+        // Turning the phone brings the same intent back, which was already dealt with.
+        if (savedInstanceState == null) arrive(intent)
         setContent {
             val ui by model.ui.collectAsStateWithLifecycle()
             val dark = when (ui.theme) { Theme.SYSTEM -> isSystemInDarkTheme(); Theme.LIGHT -> false; Theme.DARK -> true }
@@ -60,11 +76,41 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
                 if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
             }
-            TidyApp(ui, model, model::look)
+            val browse by files.ui.collectAsStateWithLifecycle()
+            // A setting changed elsewhere, such as hidden files, shows at once.
+            LaunchedEffect(ui.screen, ui.showHidden) { if (ui.screen == Screen.HOME || ui.screen == Screen.BROWSE) files.refresh() }
+            TidyApp(ui, model, model::look, browse = browse, files = files)
         }
     }
 
-    override fun onResume() { super.onResume(); model.resumed() }
+    override fun onResume() { super.onResume(); model.resumed(); files.refresh() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); arrive(intent) }
+
+    /** A tap on the copy notification opens the folder the files went to. */
+    private fun arrive(intent: Intent) {
+        val path = intent.getStringExtra(Notices.OPEN) ?: return
+        if (!File(path).isDirectory || !model.ui.value.setup) return
+        files.openHere(path); model.go(Screen.BROWSE)
+    }
+
+    private fun answer(a: BrowseAsk) {
+        when (a) {
+            is BrowseAsk.View -> send(a.path) { uri, type -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, type) }
+            is BrowseAsk.Share -> share(a.paths)
+            BrowseAsk.Notify -> if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun share(paths: List<String>) {
+        if (paths.size == 1) return answer(Ask.Share(paths[0]))
+        val uris = ArrayList(paths.mapNotNull { runCatching { FileProvider.getUriForFile(this, "$packageName.files", File(it)) }.getOrNull() })
+        if (uris.isEmpty()) return
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The chooser only passes on permission for what is named in the clip.
+        intent.clipData = android.content.ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
+        open(Intent.createChooser(intent, null))
+    }
 
     private fun answer(a: Ask) {
         when (a) {

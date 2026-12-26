@@ -4,6 +4,8 @@ import android.content.Context
 import com.chimezie.tidy.core.Line
 import com.chimezie.tidy.core.Rule
 import com.chimezie.tidy.core.RuleEngine
+import com.chimezie.tidy.core.browse.OnClash
+import com.chimezie.tidy.ui.TextSize
 import com.chimezie.tidy.ui.Switch
 import com.chimezie.tidy.ui.Theme
 import com.chimezie.tidy.ui.When
@@ -40,6 +42,26 @@ class Store(context: Context) {
     var notMemes: Set<String> get() = strings("notmemes", emptySet()); set(v) = put("notmemes", v)
     var lastSummary: Long get() = p.getLong("summary", 0); set(v) = p.edit().putLong("summary", v).apply()
     var movedSince: Int get() = p.getInt("moved", 0); set(v) = p.edit().putInt("moved", v).apply()
+
+    // ---- looks
+
+    var accent: String get() = p.getString("accent", null) ?: "Ocean"; set(v) = put("accent", v)
+    var darkGrey: Boolean get() = p.getBoolean("darkgrey", false); set(v) = p.edit().putBoolean("darkgrey", v).apply()
+    var textSize: TextSize get() = TextSize.entries.firstOrNull { it.name == p.getString("textsize", null) } ?: TextSize.STANDARD; set(v) = put("textsize", v.name)
+
+    // ---- the file browser
+
+    var hidden: Boolean get() = p.getBoolean("hidden", false); set(v) = p.edit().putBoolean("hidden", v).apply()
+    var reopen: Boolean get() = p.getBoolean("reopen", false); set(v) = p.edit().putBoolean("reopen", v).apply()
+    var onClash: OnClash get() = OnClash.entries.firstOrNull { it.name == p.getString("clash", null) } ?: OnClash.KEEP_BOTH; set(v) = put("clash", v.name)
+    var tabs: String? get() = p.getString("tabs", null); set(v) = p.edit().putString("tabs", v).apply()
+    var favourites: List<String>?
+        get() = if (p.contains("favourites")) lines("favourites") else null
+        set(v) = put("favourites", v.orEmpty().joinToString("\n"))
+    /** How each folder was last looked at: its path to "VIEW,SORT". */
+    var views: Map<String, String>
+        get() = lines("views").map(Line::parse).filter { it.size == 2 }.associate { it[0] to it[1] }
+        set(v) = put("views", v.entries.toList().takeLast(300).joinToString("\n") { Line.of(it.key, it.value) })
 
     init {
         // The first version sorted WhatsApp by default. It is now left alone until the person sets it up.

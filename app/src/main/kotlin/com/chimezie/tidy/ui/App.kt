@@ -2,6 +2,11 @@ package com.chimezie.tidy.ui
 
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import android.os.Build
+import com.chimezie.tidy.browse.BrowseDo
+import com.chimezie.tidy.browse.BrowseUi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -75,12 +80,26 @@ import com.chimezie.tidy.core.Sizes
 import com.chimezie.tidy.core.Why
 
 @Composable
-fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
+fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, browse: BrowseUi = BrowseUi(), files: BrowseDo = object : BrowseDo {}) {
     val dark = when (ui.theme) { Theme.SYSTEM -> isSystemInDarkTheme(); Theme.LIGHT -> false; Theme.DARK -> true }
-    // The screens were drawn 390 wide. A narrower phone shows them slightly smaller, so nothing wraps or gets cut that didn't in the design.
-    val real = LocalDensity.current; val fit = (LocalConfiguration.current.screenWidthDp / 390f).coerceIn(.88f, 1f)
-    CompositionLocalProvider(Colors provides if (dark) Dark else Light, LocalDensity provides Density(real.density * fit, real.fontScale), Root provides ui.root) {
-        BackHandler(ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) { if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else on.back() }
+    val context = LocalContext.current
+    var accent = Accent.of(ui.accent)
+    var shade = if (dark) accent.night else accent.light; var tint = accent.tint
+    if (accent == Accent.WALLPAPER && Build.VERSION.SDK_INT >= 31) {
+        shade = Color(context.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600))
+        tint = Color(context.getColor(android.R.color.system_accent1_400))
+    }
+    // The first screens were drawn 390 wide and the newer ones 360. A narrower phone shows either a little smaller, so nothing wraps or gets cut that didn't in the design.
+    val real = LocalDensity.current; val width = LocalConfiguration.current.screenWidthDp
+    val fit = (width / if (ui.screen in newer) 360f else 390f).coerceIn(.88f, 1f)
+    CompositionLocalProvider(
+        Colors provides palette(dark, ui.darkGrey, shade, tint), LocalDensity provides Density(real.density * fit, real.fontScale * ui.textSize.scale),
+        Root provides ui.root, Zoom provides ui.textSize.scale,
+    ) {
+        val browsing = ui.screen == Screen.BROWSE
+        BackHandler(ui.peek != null || ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) {
+            if (ui.peek != null) on.peek(null) else if (ui.sheet != null) on.closeSheet() else if (!browsing || !files.back()) on.back()
+        }
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {
             Box(Modifier.fillMaxSize().behindGlass(b)) {
@@ -88,7 +107,9 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
                     val here = ui.copy(screen = s)
                     when (s) {
                         Screen.WELCOME -> Welcome(on); Screen.ACCESS -> Access(on); Screen.PICK -> Pick(here, on)
-                        Screen.HOME -> Home(here, on); Screen.INBOX -> Inbox(here, on); Screen.RULES -> Rules(here, on, look); Screen.HISTORY -> HistoryTab(here, on, look)
+                        Screen.HOME -> HomePage(here, browse, on, files); Screen.BROWSE -> Files(browse, files, on, browse.toast ?: here.toast)
+                        Screen.SORT -> TidyPage(here, on); Screen.LOOK -> LookPage(here, on)
+                        Screen.INBOX -> Inbox(here, on); Screen.RULES -> Rules(here, on, look); Screen.HISTORY -> HistoryPage(here, on)
                         Screen.PREVIEW -> Preview(here, on); Screen.SORTING -> Sorting(here, on, freeze); Screen.DONE -> Done(here, on); Screen.STOPPED -> Stopped(here, on)
                         Screen.GENRES -> GenresPage(here, on); Screen.ARTISTS -> ArtistsPage(here, on); Screen.MEMES -> MemesPage(here, on)
                         Screen.SEARCH -> SearchPage(here, on); Screen.DUPES -> DupesPage(here, on); Screen.LARGE -> LargePage(here, on)
@@ -97,20 +118,24 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
                     }
                 }
             }
-            // Unsorted shows its own messages at the top, where they don't cover the folders.
-            if (ui.screen != Screen.INBOX) ui.toast?.let { t ->
-                val low = if (ui.screen in setOf(Screen.HOME, Screen.RULES, Screen.HISTORY)) 94.dp else 24.dp
-                Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp, 0.dp, 20.dp, low).fillMaxWidth().heightIn(min = 56.dp).glass(b, 28.dp).padding(start = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T(t.text, Modifier.weight(1f).padding(end = 12.dp), weight = 500, lines = 2)
-                    if (t.undo) Box(Modifier.height(56.dp).tap(onClick = on::undoToast).padding(horizontal = 22.dp), Alignment.Center) { T("Undo", weight = 700) }
-                }
+            // Unsorted shows its own messages at the top, where they don't cover the folders, and Files places its own.
+            val message = if (ui.screen == Screen.INBOX || browsing) null else ui.toast ?: browse.toast
+            message?.let { t ->
+                val low = if (ui.screen in setOf(Screen.HOME, Screen.SORT, Screen.RULES, Screen.HISTORY)) 84.dp else 24.dp
+                ToastBar(b, t, { if (ui.toast != null) on.undoToast() else files.undo() }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, low))
             }
-            AnimatedVisibility(ui.sheet != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) { Box(Modifier.fillMaxSize().background(c.scrim).semantics { contentDescription = "Close" }.clickable(remember { MutableInteractionSource() }, null, onClick = on::closeSheet)) }
+            val menu = if (browsing) browse.sheet else null
+            val up = ui.sheet != null || menu != null
+            fun close() = if (ui.sheet != null) on.closeSheet() else files.sheet(null)
+            AnimatedVisibility(up, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) { Box(Modifier.fillMaxSize().background(c.scrim).semantics { contentDescription = "Close" }.clickable(remember { MutableInteractionSource() }, null) { close() }) }
             // The last sheet stays drawn while it slides away.
-            val last = remember { arrayOfNulls<Sheet>(1) }; if (ui.sheet != null) last[0] = ui.sheet
-            AnimatedVisibility(ui.sheet != null, Modifier.align(Alignment.BottomCenter), slideInVertically(spring(.82f, 420f)) { it }, slideOutVertically(tween(200)) { it }) {
+            val last = remember { arrayOfNulls<Any>(1) }; if (up) last[0] = ui.sheet ?: menu
+            AnimatedVisibility(up, Modifier.align(Alignment.BottomCenter), slideInVertically(spring(.82f, 420f)) { it }, slideOutVertically(tween(200)) { it }) {
                 last[0]?.let { s ->
-                    Column(Modifier.imePadding().navigationBarsPadding().padding(10.dp).fillMaxWidth().glass(b, 34.dp, under = c.scrim).clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(20.dp, 26.dp, 20.dp, 18.dp)) { SheetBody(s, ui, on, look) }
+                    val inset = if (s is Sheet) Modifier.padding(20.dp, 26.dp, 20.dp, 18.dp) else Modifier.padding(top = 20.dp, bottom = 12.dp)
+                    Column(Modifier.imePadding().navigationBarsPadding().padding(8.dp).fillMaxWidth().glass(b, 30.dp, under = c.scrim).clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).then(inset)) {
+                        if (s is Sheet) SheetBody(s, ui, on, look) else BrowseSheet(s as com.chimezie.tidy.browse.Sheet, browse, files, on)
+                    }
                 }
             }
             val held = remember { arrayOfNulls<com.chimezie.tidy.core.FileItem>(1) }; if (ui.peek != null) held[0] = ui.peek
@@ -118,6 +143,8 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
         }
     }
 }
+
+private val newer = setOf(Screen.HOME, Screen.BROWSE, Screen.SORT, Screen.HISTORY, Screen.SETTINGS, Screen.LOOK)
 
 @Composable private fun H(text: String) = T(text, size = 24.sp, weight = 700, tight = true, lines = 2)
 @Composable private fun P(text: String) = T(text, Modifier.padding(top = 8.dp, bottom = 18.dp), lines = 4)
@@ -142,7 +169,7 @@ private fun ColumnScope.SheetBody(s: Sheet, ui: Ui, on: Do, look: (String) -> Lo
         is Sheet.MergeInto -> {
             H("Which folder stays?"); P("The rest move into it. Emptied folders are removed.")
             val all = s.folders.map { Triple(it.look, "${it.place}, ${files(it.all)}", "/" + it.path) } + if (s.folders.none { "/" + it.path == s.into }) listOf(Triple(look(s.into), "Picked by you", s.into)) else emptyList()
-            for ((l, sub, id) in all) { val o = id == s.into; Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.mergeInto(id) }, 11.dp) { Folder(l.color, 5.dp, l.papers); Words(l.name, sub); Box(Modifier.size(26.dp).border(if (o) 8.dp else 2.dp, if (o) Blue else c.mute, CircleShape)) } }
+            for ((l, sub, id) in all) { val o = id == s.into; Row3(Modifier.semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.mergeInto(id) }, 11.dp) { Folder(l.color, 5.dp, l.papers); Words(l.name, sub); Box(Modifier.size(26.dp).border(if (o) 8.dp else 2.dp, if (o) c.accent else c.mute, CircleShape)) } }
             Row(Modifier.height(60.dp).tap { on.mergeInto(null) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Ic.PLUS); T("Another folder", weight = 600) }
             Gap(6.dp); Main(if (s.files == 0) "Merge" else "Merge ${files(s.files)}", onClick = on::mergeNow); Plain("Cancel", onClick = on::closeSheet)
         }
@@ -189,7 +216,7 @@ private fun Compare(i: Int, d: DupeUi, ui: Ui, on: Do, soft: androidx.compose.ui
     for (row in g.versions.indices.chunked(if (n == 4) 2 else 3)) Row(Modifier.padding(bottom = 10.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         for (v in row) {
             val on1 = d.keep == null || d.keep == v; val f = g.versions[v]
-            Column(Modifier.weight(1f).semantics { stateDescription = if (on1) "Keep" else "Remove" }.tap { on.keep(i, v) }.alpha(if (on1) 1f else .62f).background(soft, RoundedCornerShape(22.dp)).then(if (on1) Modifier.border(3.dp, Blue, RoundedCornerShape(22.dp)) else Modifier).padding(8.dp, 8.dp, 8.dp, 12.dp)) {
+            Column(Modifier.weight(1f).semantics { stateDescription = if (on1) "Keep" else "Remove" }.tap { on.keep(i, v) }.alpha(if (on1) 1f else .62f).background(soft, RoundedCornerShape(22.dp)).then(if (on1) Modifier.border(3.dp, c.accent, RoundedCornerShape(22.dp)) else Modifier).padding(8.dp, 8.dp, 8.dp, 12.dp)) {
                 Thumb(f.item, Modifier.fillMaxWidth().height(104.dp), 15.dp, if (row.size > 2) 15.dp else 19.dp)
                 Column(Modifier.padding(4.dp, 10.dp, 0.dp, 0.dp)) { T(if (on1) "Keep" else "Remove", weight = 700); if (f.quality != Sizes.text(f.item.size)) T(f.quality, size = 14.sp); T(Sizes.text(f.item.size), size = 14.sp); T(where(f.item.folder), size = 14.sp, lines = 2) }
             }

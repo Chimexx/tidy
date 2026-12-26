@@ -107,14 +107,15 @@ fun Check(on: Boolean, label: String, onClick: () -> Unit) = Box(Modifier.size(4
 
 @Composable
 fun Toggle(on: Boolean, label: String, onClick: () -> Unit) = Box(Modifier.size(52.dp, 44.dp).semantics { contentDescription = label; stateDescription = if (on) "On" else "Off" }.tap(role = Role.Switch, sink = .95f, onClick = onClick), Alignment.CenterStart) {
-    val bg by animateColorAsState(if (on) Blue else c.off, label = "toggle")
+    val bg by animateColorAsState(if (on) c.accent else c.off, label = "toggle")
+    val knob = if (on) c.onAccent else Color.White
     val x by animateFloatAsState(if (on) 1f else 0f, spring(.6f, 500f), label = "knob")
-    Box(Modifier.size(52.dp, 32.dp).background(bg, CircleShape)) { Box(Modifier.offset(4.dp + 20.dp * x, 4.dp).size(24.dp).background(Color.White, CircleShape)) }
+    Box(Modifier.size(52.dp, 32.dp).background(bg, CircleShape)) { Box(Modifier.offset(4.dp + 20.dp * x, 4.dp).size(24.dp).background(knob, CircleShape)) }
 }
 
 @Composable
 fun Main(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    Box(modifier.fillMaxWidth().height(58.dp).tap(enabled, onClick = onClick).alpha(if (enabled) 1f else .4f).background(c.ink, RoundedCornerShape(24.dp)), Alignment.Center) { T(text, size = 17.sp, weight = 600, color = c.bg) }
+    Box(modifier.fillMaxWidth().height(58.dp).tap(enabled, onClick = onClick).alpha(if (enabled) 1f else .4f).background(c.accent, RoundedCornerShape(18.dp)), Alignment.Center) { T(text, size = 17.sp, weight = 600, color = c.onAccent) }
 
 @Composable
 fun Soft(text: String, modifier: Modifier = Modifier, height: Dp = 54.dp, onClick: () -> Unit) =
@@ -176,7 +177,7 @@ fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifie
     var v by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     LaunchedEffect(text.isEmpty()) { if (text.isEmpty()) v = TextFieldValue() }
     BasicTextField(
-        v, { v = it; onChange(it.text) }, modifier.semantics { contentDescription = hint }, singleLine = true, cursorBrush = SolidColor(Blue),
+        v, { v = it; onChange(it.text) }, modifier.semantics { contentDescription = hint }, singleLine = true, cursorBrush = SolidColor(c.accent),
         textStyle = TextStyle(color = c.ink, fontFamily = Onest, fontWeight = FontWeight.Medium, fontSize = 17.sp),
         keyboardOptions = KeyboardOptions(imeAction = if (done != null) ImeAction.Done else ImeAction.Search), keyboardActions = KeyboardActions(onDone = { done?.invoke() }),
         decorationBox = { inner -> Box(Modifier.fillMaxWidth(), Alignment.CenterStart) { if (v.text.isEmpty() && hint.isNotEmpty()) T(hint, size = 17.sp, weight = 500, color = c.mute); inner() } },
