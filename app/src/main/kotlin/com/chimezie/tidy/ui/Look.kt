@@ -126,7 +126,7 @@ fun Name(text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, we
         onTextLayout = {
             if (it.hasVisualOverflow && shown == text) {
                 val fits = it.getLineEnd(0, visibleEnd = true); val tail = minOf(10, fits / 2)
-                if (fits > 8) shown = text.take(fits - tail - 2).trimEnd(' ', '.', '-', '_') + "…" + text.takeLast(tail).trimStart()
+                if (fits > 8) shown = text.take(fits - tail - 2).trimEnd(' ', '.', '-', '_') + "…" + text.takeLast(tail).trimStart(' ', '.')
             }
         },
     )

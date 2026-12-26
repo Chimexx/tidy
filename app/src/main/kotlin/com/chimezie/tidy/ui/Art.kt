@@ -110,8 +110,8 @@ fun FolderArt(color: Color, em: Dp, modifier: Modifier = Modifier, icon: Ic? = n
                 return@Canvas
             }
             IconStyle.SOFT -> {
-                round(color.copy(alpha = if (dark) .24f else .16f), .8f * u, 0f, 8.4f * u, 8.4f * u, 2.4f * u)
-                val ink = if (dark) lerp(color, Color.White, .3f) else color
+                round(color.copy(alpha = if (dark) .36f else .18f), .8f * u, 0f, 8.4f * u, 8.4f * u, 2.4f * u)
+                val ink = if (dark) lerp(color, Color.White, .4f) else color
                 translate(2.55f * u, 2.1f * u) { drawPath(shell(.49f * u, 0f), ink) }
                 if (mark != null) glyph(mark, 4.1f * u, 3.55f * u, 1.8f * u, 3f, if (dark) Color(0xFF17171A) else Color.White)
                 return@Canvas
@@ -165,8 +165,8 @@ fun GlassArt(color: Color, icon: Ic, em: Dp, modifier: Modifier = Modifier, styl
                 return@Canvas
             }
             IconStyle.SOFT -> {
-                round(color.copy(alpha = if (dark) .24f else .16f), .7f * u, .7f * u, 8.6f * u, 8.6f * u, 2.5f * u)
-                if (mark != null) glyph(mark, 2.5f * u, 2.5f * u, 5f * u, 2.1f, if (dark) lerp(color, Color.White, .35f) else color)
+                round(color.copy(alpha = if (dark) .36f else .18f), .7f * u, .7f * u, 8.6f * u, 8.6f * u, 2.5f * u)
+                if (mark != null) glyph(mark, 2.5f * u, 2.5f * u, 5f * u, 2.1f, if (dark) lerp(color, Color.White, .55f) else color)
                 return@Canvas
             }
         }

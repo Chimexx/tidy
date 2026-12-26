@@ -197,7 +197,7 @@ private fun InboxList(ui: Ui, on: Do, roomy: Boolean) {
                         val o = f.path in ui.picked
                         Row3(Modifier.animateItem().semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap(sink = .99f) { on.tick(listOf(f), !o) }, 10.dp) {
                             Box(Modifier.semantics { contentDescription = "Look inside ${f.name}" }.tap { on.peek(f) }) {
-                                Thumb(f, Modifier.size(56.dp, 64.dp), 12.dp, 10.dp)
+                                Thumb(f, Modifier.size(48.dp), 10.dp, 8.dp)
                                 if (f.kind == Kind.MUSIC || f.kind == Kind.IMAGE) Box(Modifier.align(Alignment.Center).size(30.dp).background(Color(0xD90C0C10), CircleShape), Alignment.Center) { Icon(if (f.kind == Kind.MUSIC) Ic.PLAY else Ic.EYE, 16.dp, Color.White) }
                             }
                             Column(Modifier.weight(1f)) { T(shownName(f), weight = 600, lines = 2); Sub("${Sizes.text(f.size)}, in ${where(f.folder)}", lines = 2) }

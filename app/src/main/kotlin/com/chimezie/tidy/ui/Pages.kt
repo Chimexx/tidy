@@ -219,7 +219,7 @@ private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width
 private fun Drive(v: Volume, last: Boolean, go: () -> Unit) {
     val known = v.total > 0
     Item(
-        if (v.removable) v.name else "Internal storage", if (known) "" else "Can’t be read", line = !last, go = go,
+        v.name, if (known) "" else "Can’t be read", line = !last, go = go,
         art = { GlassArt(if (v.removable) Color(0xFF7C7C86) else c.tint, if (v.removable) Ic.SD else Ic.PHONE, 3.7.dp) },
     ) { if (known) Used((v.total - v.free).coerceAtLeast(0), v.total) }
 }
