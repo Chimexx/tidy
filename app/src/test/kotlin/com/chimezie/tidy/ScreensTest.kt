@@ -1,26 +1,28 @@
 package com.chimezie.tidy
 
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import com.chimezie.tidy.ui.Do
 import com.chimezie.tidy.ui.Theme
 import com.chimezie.tidy.ui.TidyApp
 import java.io.File
 import java.io.FileOutputStream
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Draws every screen in both themes, checks that no short text wraps, and saves a picture of each. */
@@ -41,7 +43,12 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
             out.firstOrNull()?.let { if (it.isLineEllipsized(it.lineCount - 1)) cut += text }
         }
         val long = cut.filter { '.' !in it }
-        val shot = rule.onRoot().captureToImage().asAndroidBitmap()
+        val w = rule.activity.window
+        val shot = Bitmap.createBitmap(w.decorView.width, w.decorView.height, Bitmap.Config.ARGB_8888)
+        var copied = -1
+        rule.runOnUiThread { PixelCopy.request(w, shot, { copied = it }, Handler(Looper.getMainLooper())) }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("picture taken", PixelCopy.SUCCESS, copied)
         val f = File("build/screens/$name-${if (dark) "dark" else "light"}.png"); f.parentFile!!.mkdirs()
         FileOutputStream(f).use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("cut short on $name: $long", long.isEmpty())

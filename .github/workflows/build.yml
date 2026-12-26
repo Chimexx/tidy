@@ -20,8 +20,10 @@ jobs:
       - name: App and screen tests
         run: ./gradlew :app:testDebugUnitTest
       - name: Lint
-        run: ./gradlew :app:lintDebug
+        if: always()
+        run: ./gradlew :app:lintDebug || { grep -B1 -A6 'severity="\(Error\|Fatal\)"' app/build/reports/lint-results-debug.xml; exit 1; }
       - name: APK
+        if: always()
         run: |
           ./gradlew :app:assembleRelease
           mkdir -p out && cp app/build/outputs/apk/release/app-release.apk out/Tidy.apk
@@ -29,4 +31,5 @@ jobs:
         if: always()
         with: { name: screens, path: app/build/screens, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: Tidy, path: out/Tidy.apk }
