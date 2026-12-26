@@ -181,8 +181,8 @@ private fun Recent(e: Entry, now: Long, files: BrowseDo) = Column(Modifier.width
         if (picture != null) androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         else EntryArt(e, 48.dp)
     }
-    T(e.name, Modifier.padding(top = 7.dp), 12.5.sp, 500)
-    T(dayText(e.modified, now), size = 12.sp, color = c.mute)
+    T(dayText(e.modified, now), Modifier.padding(top = 7.dp), 12.5.sp, 500)
+    T(e.name, size = 12.sp, color = c.mute)
 }
 
 @Composable
@@ -283,20 +283,20 @@ private fun Past(s: Session, last: Boolean, on: Do) {
 // ---- colour and text
 
 @Composable
-fun LookPage(ui: Ui, on: Do) = Page("Settings", on::back, "Colour and text", null) {
+fun LookPage(ui: Ui, on: Do) = Plain("Colour and text", on::back) {
     val accent = Accent.of(ui.accent)
     item("preview") {
-        Row(Modifier.padding(top = 4.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(16.dp, 20.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+        Row(Modifier.padding(16.dp, 4.dp, 16.dp, 0.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(16.dp, 20.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
             FolderArt(c.tint, 8.4.dp)
             Column {
                 T("Holiday photos", size = 17.sp); T("214 items", size = 14.sp, color = c.mute)
                 Box(Modifier.padding(top = 8.dp).background(c.accent, CircleShape).padding(14.dp, 6.dp)) { T(accent.label, size = 13.sp, weight = 600, color = c.onAccent) }
             }
         }
-        T("Colour", Modifier.padding(top = 26.dp, bottom = 8.dp), 19.sp, 600)
+        T("Colour", Modifier.padding(start = 22.dp, top = 26.dp, bottom = 8.dp), 19.sp, 600)
     }
     items(Accent.entries.filter { it != Accent.WALLPAPER || android.os.Build.VERSION.SDK_INT >= 31 }.chunked(4), { it.first().name }) { row ->
-        Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
             for (a in row) {
                 val o = a == accent
                 Column(Modifier.weight(1f).heightIn(min = 82.dp).semantics { stateDescription = if (o) "Selected" else "Not selected" }.tap { on.accent(a.label) }.background(c.fill, RoundedCornerShape(18.dp)).border(2.dp, if (o) c.accent else Color.Transparent, RoundedCornerShape(18.dp)), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -308,20 +308,67 @@ fun LookPage(ui: Ui, on: Do) = Page("Settings", on::back, "Colour and text", nul
         }
     }
     item("more") {
-        @Composable fun head(t: String) = T(t, Modifier.padding(top = 22.dp, bottom = 8.dp), 19.sp, 600)
+        @Composable fun head(t: String) = T(t, Modifier.padding(start = 22.dp, top = 22.dp, bottom = 8.dp), 19.sp, 600)
         Column(Modifier.fillMaxWidth()) {
-            head("Light or dark"); Segments(listOf(Theme.SYSTEM to "System", Theme.LIGHT to "Light", Theme.DARK to "Dark"), ui.theme, Modifier.wide(16.dp), on::theme)
-            head("Dark background"); Segments(listOf(false to "Black", true to "Dark grey"), ui.darkGrey, Modifier.wide(16.dp), on::darkGrey)
-            head("Text size"); Segments(TextSize.entries.map { it to it.label }, ui.textSize, Modifier.wide(16.dp), on::textSize)
+            head("Light or dark"); Segments(listOf(Theme.SYSTEM to "System", Theme.LIGHT to "Light", Theme.DARK to "Dark"), ui.theme, Modifier.padding(horizontal = 16.dp), on::theme)
+            head("Dark background"); Segments(listOf(false to "Black", true to "Dark grey"), ui.darkGrey, Modifier.padding(horizontal = 16.dp), on::darkGrey)
+            head("Text size"); Segments(TextSize.entries.map { it to it.label }, ui.textSize, Modifier.padding(horizontal = 16.dp), on::textSize)
         }
     }
 }
 
-/** Lets something reach [by] further on each side than the page's margin. */
-private fun Modifier.wide(by: Dp) = layout { m, box ->
-    val extra = by.roundToPx() * 2
-    val p = m.measure(box.copy(minWidth = box.maxWidth + extra, maxWidth = box.maxWidth + extra))
-    layout(box.maxWidth, p.height) { p.place(-extra / 2, 0) }
+val OnClash.label get() = when (this) { OnClash.KEEP_BOTH -> "Keep both"; OnClash.SKIP -> "Skip"; OnClash.REPLACE -> "Replace" }
+
+/** A page reached from a gear or a row: a way back, its name, and plain rows. */
+@Composable
+private fun Plain(title: String, back: () -> Unit, body: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).semantics { contentDescription = "Back" }.tap(onClick = back), Alignment.Center) { Icon(Ic.BACK, 22.dp) }
+        T(title, Modifier.weight(1f).padding(start = 4.dp), 19.sp, 600)
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp), content = body)
 }
 
-val OnClash.label get() = when (this) { OnClash.KEEP_BOTH -> "Keep both"; OnClash.SKIP -> "Skip"; OnClash.REPLACE -> "Replace" }
+@Composable
+fun SettingsPage(ui: Ui, on: Do) = Plain("Settings", on::back) {
+    @Composable fun art(color: Color, icon: Ic) = GlassArt(color, icon, 4.dp)
+    @Composable fun nav(color: Color, icon: Ic, name: String, value: String, line: Boolean = true, go: () -> Unit) =
+        Item(name, value, line, go = go, art = { art(color, icon) }) { Icon(Ic.NEXT, 16.dp, c.mute) }
+    @Composable fun flip(color: Color, icon: Ic, name: String, sub: String, checked: Boolean, line: Boolean = true, change: () -> Unit) =
+        Item(name, sub, line, go = change, art = { art(color, icon) }) { Toggle(checked, name, change) }
+    @Composable fun switch(color: Color, icon: Ic, name: String, sub: String, s: Switch, line: Boolean = true) =
+        flip(color, icon, name, sub, s in ui.switches, line) { on.switch(s) }
+    val grey = Color(0xFF7C7C86); val indigo = Color(0xFF5B6CF0); val green = Color(0xFF2FA57F)
+    item("look") {
+        Section("Look", 12.dp)
+        nav(c.tint, Ic.PAINT, "Colour and text", "${ui.accent}, ${ui.textSize.label.lowercase()} text", line = false) { on.go(Screen.LOOK) }
+    }
+    item("files") {
+        Section("Files")
+        flip(grey, Ic.EYE, "Show hidden files", "Names that start with a dot", ui.showHidden, change = on::showHiddenByDefault)
+        nav(indigo, Ic.COPY, "When a name is taken", ui.onClash.label, go = on::clashDefault)
+        flip(grey, Ic.HISTORY, "Reopen my tabs", "Instead of Home", ui.reopen, line = false, change = on::reopenTabs)
+    }
+    item("sorting") {
+        Section("Sorting")
+        nav(c.tint, Ic.FOLDER, "Folders to sort", "${ui.sources.count { it.picked && it.id != "whatsapp" }}") { on.go(Screen.PICK) }
+        nav(indigo, Ic.CLOCK, "Automatic sorting", ui.whenAuto.short) { on.go(Screen.AUTO) }
+        nav(green, Ic.CHAT, "WhatsApp", if (ui.chats.none { it.on }) "Left alone" else if (Switch.WHATSAPP in ui.switches) "Copying" else "Moving", line = false) { on.go(Screen.WHATSAPP) }
+    }
+    item("music") {
+        Section("Music")
+        nav(Color(0xFFD2497E), Ic.MUSIC, "Genre folders", "${ui.genres.count { it.home }}") { on.go(Screen.GENRES) }
+        switch(indigo, Ic.SEARCH, "Look up artists online", "Once for each new artist", Switch.ONLINE, line = false)
+    }
+    item("clean") {
+        Section("Clean-up")
+        switch(green, Ic.COPY, "Tidy names", "Drops (1) and Copy", Switch.TIDY)
+        nav(Color(0xFFD2553F), Ic.TRASH, "Trash", if (ui.trash.isEmpty()) "Empty" else files(ui.trash.size), line = false) { on.go(Screen.TRASH) }
+    }
+    item("alerts") {
+        Section("Alerts")
+        switch(Color(0xFFE29A2F), Ic.BELL, "Daily summary", "Only if something moved", Switch.SUMMARY)
+        switch(grey, Ic.TAP, "Haptics", "A light tap when files land", Switch.HAPTICS, line = false)
+        Sub("Tidy 2.0, made by Chimezie", Modifier.padding(22.dp, 26.dp))
+    }
+}

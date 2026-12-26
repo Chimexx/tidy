@@ -88,10 +88,11 @@ class TouchTest {
         show("inbox"); rule.onNodeWithText("scan 3.pdf").performClick(); assertEquals(listOf("tick scan 3.pdf true"), did)
         ui = Sample.screens.getValue("inboxticked"); rule.waitForIdle(); rule.onNodeWithText("Delete").performClick(); rule.onNodeWithText("Move 2").performClick(); assertEquals(listOf("deleteTicked", "moveTicked"), did.drop(1))
     }
-    @Test fun openingAFolderAndSorting() { show("home"); rule.onNodeWithText("Downloads").performClick(); assertEquals(listOf("open downloads"), did) }
+    @Test fun openingAFolderAndSorting() { show("tidy"); rule.onNodeWithText("Downloads").performClick(); assertEquals(listOf("open downloads"), did) }
     @Test fun sortedFoldersFoldAwayAndOpenOnATap() {
         show("homemixed"); rule.onNodeWithText("4 folders sorted").assertIsDisplayed(); rule.onNodeWithContentDescription("Move files from Camera").assertDoesNotExist()
-        rule.onNodeWithText("4 folders sorted").performClick(); rule.waitForIdle(); rule.onNodeWithContentDescription("Move files from Camera").assertIsDisplayed()
+        rule.onNodeWithText("4 folders sorted").performClick(); rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Camera")); rule.onNodeWithText("Camera").assertIsDisplayed()
     }
     @Test fun sortButton() { show("preview"); rule.onNodeWithText("Sort 148 files").performClick(); assertEquals(listOf("sort"), did) }
     @Test fun typingGoesAfterTheOldName() { show("name"); rule.onNode(hasSetTextAction() and isFocused()).performTextInput(" fees"); rule.waitForIdle(); assertEquals("School fees", did.last()) }

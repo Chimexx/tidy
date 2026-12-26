@@ -252,7 +252,7 @@ internal fun dayText(then: Long, now: Long): String {
     }
 }
 
-private fun sub(e: Entry, now: Long) = if (e.folder) e.items?.let { if (it == 0) "Empty" else Labels.count(it, "item") } ?: "Closed by Android" else "${dayText(e.modified, now)}, ${Sizes.text(e.size)}"
+private fun sub(e: Entry, now: Long) = if (e.folder) e.items?.let { if (it == 0) "Empty" else Labels.count(it, "item") } ?: "Closed by Android" else "${Sizes.text(e.size)}, ${dayText(e.modified, now)}"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

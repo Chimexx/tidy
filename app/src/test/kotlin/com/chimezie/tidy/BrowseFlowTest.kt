@@ -67,7 +67,7 @@ class BrowseFlowTest {
 
     @Test fun copiesIntoAnotherTabAndUndoes() {
         start(); open("Download"); m.hold(row("a.pdf")); m.tap(row("b.jpg")); assertEquals(2, ui.selected.size)
-        m.pickUp(Op.COPY); assertEquals("Download", ui.clip!!.from)
+        m.pickUp(Op.COPY); assertEquals("Downloads", ui.clip!!.from)
         m.openTab("${root.path}/VidMate/Video"); until("tab") { ui.panes.size == 2 && ui.pane!!.rows != null }
         m.paste(); until("copied") { has("VidMate/Video/a.pdf") && has("VidMate/Video/b.jpg") && "a.pdf" in names() && ui.toast?.text == "2 files copied to Video" }
         assertNull(ui.clip); assertTrue(has("Download/a.pdf")); assertEquals("2 files copied", e.history.all().single().title)

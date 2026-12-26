@@ -517,29 +517,6 @@ val Kind.tone get() = when (this) { Kind.VIDEO -> Color(0xFF7A4DFF); Kind.IMAGE 
 // ---------- Settings
 
 @Composable
-fun SettingsPage(ui: Ui, on: Do) = Page("", on::back, "Settings", null) {
-    @Composable fun section(t: String, body: @Composable () -> Unit) { T(t, Modifier.padding(4.dp, 26.dp, 4.dp, 10.dp), weight = 600); body() }
-    @Composable fun rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-    @Composable fun nav(ic: Ic, name: String, value: String, go: () -> Unit) = Row(Modifier.fillMaxWidth().tap(onClick = go).heightIn(min = 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(ic, 24.dp); T(name, Modifier.weight(1f), weight = 500); Sub(value); Icon(Ic.NEXT, 18.dp, c.mute) }
-    @Composable fun flip(ic: Ic, name: String, sub: String, s: Switch) = Row(Modifier.fillMaxWidth().tap(sink = 1f) { on.switch(s) }.heightIn(min = 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(ic, 24.dp); Words(name, sub, weight = 500); Toggle(s in ui.switches, name) { on.switch(s) } }
-    item {
-        section("Look") { Card { nav(Ic.PAINT, "Colour and text", "${ui.accent}, ${ui.textSize.label.lowercase()} text") { on.go(Screen.LOOK) } } }
-        section("Files") {
-            Card {
-                Row(Modifier.fillMaxWidth().tap(sink = 1f, onClick = on::showHiddenByDefault).heightIn(min = 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(Ic.EYE, 24.dp); Words("Show hidden files", "Names that start with a dot", weight = 500); Toggle(ui.showHidden, "Show hidden files", on::showHiddenByDefault) }
-                rule(); nav(Ic.COPY, "When a name is taken", ui.onClash.label, on::clashDefault)
-                rule(); Row(Modifier.fillMaxWidth().tap(sink = 1f, onClick = on::reopenTabs).heightIn(min = 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(Ic.HISTORY, 24.dp); Words("Reopen my tabs", "Instead of Home", weight = 500); Toggle(ui.reopen, "Reopen my tabs", on::reopenTabs) }
-            }
-        }
-        section("Sorting") { Card { nav(Ic.FOLDER, "Folders to sort", "${ui.sources.count { it.picked && it.id != "whatsapp" }}") { on.go(Screen.PICK) }; rule(); nav(Ic.CLOCK, "Automatic sorting", ui.whenAuto.short) { on.go(Screen.AUTO) }; rule(); nav(Ic.CHAT, "WhatsApp", if (ui.chats.none { it.on }) "Left alone" else if (Switch.WHATSAPP in ui.switches) "Copying" else "Moving") { on.go(Screen.WHATSAPP) } } }
-        section("Music") { Card { nav(Ic.MUSIC, "Genre folders", "${ui.genres.count { it.home }}") { on.go(Screen.GENRES) }; rule(); flip(Ic.SEARCH, "Look up artists online", "Once for each new artist", Switch.ONLINE) } }
-        section("Clean-up") { Card { flip(Ic.COPY, "Tidy names", "Drops (1) and Copy", Switch.TIDY); rule(); nav(Ic.TRASH, "Trash", if (ui.trash.isEmpty()) "Empty" else files(ui.trash.size)) { on.go(Screen.TRASH) } } }
-        section("Alerts") { Card { flip(Ic.BELL, "Daily summary", "Only if something moved", Switch.SUMMARY); rule(); flip(Ic.TAP, "Haptics", "A light tap when files land", Switch.HAPTICS) } }
-        Sub("Tidy 2.0, made by Chimezie", Modifier.padding(4.dp, 26.dp))
-    }
-}
-
-@Composable
 fun AutoPage(ui: Ui, on: Do) = Page("Settings", on::back, "Automatic sorting", "Files with no rule wait in Unsorted.") {
     items(listOf(Triple(When.ARRIVE, "As files arrive", "A minute after each download"), Triple(When.NIGHT, "Every night", "At 02:00, while you sleep"), Triple(When.OFF, "Only when I tap Sort", "Nothing moves by itself"))) { (w, a, b) ->
         val o = ui.whenAuto == w; val ring by animateFloatAsState(if (o) 8f else 2f, spring(.6f, 500f), label = "ring")
