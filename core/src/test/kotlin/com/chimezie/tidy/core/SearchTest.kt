@@ -45,7 +45,7 @@ class SearchTest {
         assertEquals("Blade Runner 2099 S01E01", Shown.of("Blade.Runner.2099.S01E01.(THENKIRI.COM).mkv"))
         assertEquals("Clayface 2026 720p", Shown.of("Clayface.(THENKIRI.COM).2026.WEB-DL.720p.x264.mkv"))
         assertEquals("Song", Shown.of("Song [naijasite.ng].mp3"))
-        for (plain in listOf("IMG_2041.jpg", "report.v1.2.pdf", "Holiday photos.zip", "Mr. Bean (1997).mp4", "(THENKIRI.COM).mkv")) assertNull(plain, Shown.of(plain))
+        for (plain in listOf(".nomedia", ".hidden.(A.COM).txt", "-notes-.txt", "two  spaces.txt", "IMG_2041.jpg", "report.v1.2.pdf", "Holiday photos.zip", "Mr. Bean (1997).mp4", "(THENKIRI.COM).mkv")) assertNull(plain, Shown.of(plain))
     }
 
     @Test fun neverShowsTwoFilesAlike() {

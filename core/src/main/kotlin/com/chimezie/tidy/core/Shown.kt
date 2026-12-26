@@ -15,12 +15,15 @@ object Shown {
 
     /** The name to show for [name], or null when it is fine as it is. */
     fun of(name: String): String? {
+        // The dot is what says a file is hidden.
+        if (name.startsWith(".")) return null
         val stem = Names.split(name).first
         var s = stem.replace(tag, " ").replace(lead, "")
         if (Kind.of(name) == Kind.VIDEO && (s.count { it == '.' || it == '_' } >= 2 && ' ' !in stem || episode.containsMatchIn(s))) {
             // A dot between two digits may be a date or a title such as 12.12.12.
             s = s.replace(noise, " ").replace('_', ' ').replace(Regex("""(?<!\d)\.|\.(?!\d)"""), " ")
         }
+        if (s == stem) return null
         s = s.replace(Regex("""\(\s*\)|\[\s*]"""), " ").replace(Regex("""\s{2,}"""), " ").trim(' ', '-', '.', '_')
         return s.takeIf { it.isNotBlank() && it != stem }
     }

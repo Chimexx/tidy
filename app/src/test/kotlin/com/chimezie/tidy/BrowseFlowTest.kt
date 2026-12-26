@@ -11,7 +11,11 @@ import com.chimezie.tidy.browse.BrowseModel
 import com.chimezie.tidy.browse.Naming
 import com.chimezie.tidy.browse.Category
 import com.chimezie.tidy.browse.Sheet
+import com.chimezie.tidy.browse.Task
 import com.chimezie.tidy.browse.Transfers
+import com.chimezie.tidy.core.browse.End
+import com.chimezie.tidy.core.browse.Outcome
+import com.chimezie.tidy.core.browse.Request
 import com.chimezie.tidy.browse.Volume
 import com.chimezie.tidy.browse.ViewMode
 import com.chimezie.tidy.core.browse.OnClash
@@ -98,6 +102,16 @@ class BrowseFlowTest {
         m.closeViewer(); assertTrue(ui.lent.isEmpty())
         val own = put("Download/own.txt"); m.receive(Arrivals(listOf(Arrival("own.txt", own) { own.inputStream() }), true))
         until("own") { ui.viewer is Viewer.Text }; assertNull((ui.viewer as Viewer.Text).readOnly)
+    }
+
+    @Test fun onlyALongDeleteIsShown() {
+        start(); val line = Transfers(e.transfer); val request = Request(Op.MOVE, listOf("${root.path}/Download/a.pdf"), "${root.path}/Download")
+        fun delete(millis: Long) = Task("Deleting", "deleted", { 10 }, deleting = true) { w -> repeat(10) { Thread.sleep(millis / 10); w.wrote(1) }; Outcome(1, emptyList(), emptyList(), End.DONE, emptyList()) }
+        val seen = java.util.Collections.synchronizedList(ArrayList<com.chimezie.tidy.browse.Moving>())
+        fun watch(ms: Long) { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { line.moving.value?.let(seen::add); Thread.sleep(5) } }
+        line.add(request, OnClash.KEEP_BOTH, "a.pdf", "Trash", delete(50)); watch(1_000); assertTrue(seen.isEmpty())
+        line.add(request, OnClash.KEEP_BOTH, "a.pdf", "Trash", delete(1_500)); watch(2_200)
+        assertTrue(seen.isNotEmpty() && seen.all { it.deleting }); assertNull(line.moving.value)
     }
 
     @Test fun remembersWhereTheTabsGo() {
