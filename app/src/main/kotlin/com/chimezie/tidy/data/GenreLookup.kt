@@ -1,0 +1,68 @@
+package com.chimezie.tidy.data
+
+import com.chimezie.tidy.core.Artists
+import com.chimezie.tidy.core.Genres
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONObject
+
+/** Asks Apple's catalogue first, then MusicBrainz. Sends the artist's name and one song title, nothing else. */
+class GenreLookup(private val get: (String) -> String = ::http, private val pause: (Long) -> Unit = Thread::sleep, private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private var appleAt: Long? = null
+    private var brainzAt: Long? = null
+
+    /** The genre, or null when neither knows the artist. Throws when offline or told to slow down, so it is tried again later. */
+    fun find(artist: String, title: String?): String? = apple(artist, title) ?: brainz(artist)
+
+    private fun wait(last: Long?, gap: Long) { if (last != null) (gap - (clock() - last)).let { if (it > 0) pause(it) } }
+
+    private fun apple(artist: String, title: String?): String? {
+        val want = Artists.key(artist)
+        val song = title?.takeIf { it.isNotBlank() }?.let { "https://itunes.apple.com/search?media=music&entity=song&limit=10&country=NG&term=${enc("$artist $it")}" }
+        val name = "https://itunes.apple.com/search?media=music&entity=musicArtist&limit=5&country=NG&term=${enc(artist)}"
+        for (url in listOfNotNull(song, name)) {
+            wait(appleAt, 3_200)
+            val body = try { get(url) } catch (_: Refused) { return null } finally { appleAt = clock() }
+            val a = JSONObject(body).optJSONArray("results") ?: continue
+            val tags = (0 until a.length()).map(a::getJSONObject).filter { o ->
+                val who = o.optString("artistName")
+                Artists.key(who) == want || Artists.lead(who, "")?.let(Artists::key) == want
+            }.map { it.optString("primaryGenreName") to 1 }
+            Genres.pick(tags)?.let { return it }
+        }
+        return null
+    }
+
+    private fun brainz(artist: String): String? {
+        wait(brainzAt, 1_100)
+        val body = try { get("https://musicbrainz.org/ws/2/artist?fmt=json&limit=5&query=${enc("artist:\"${artist.replace("\"", "")}\"")}") } catch (_: Refused) { return null } finally { brainzAt = clock() }
+        val a = JSONObject(body).optJSONArray("artists") ?: return null
+        for (o in (0 until a.length()).map(a::getJSONObject)) {
+            if (o.optInt("score") < 90 || Artists.key(o.optString("name")) != Artists.key(artist)) continue
+            val t = o.optJSONArray("tags") ?: continue
+            Genres.pick((0 until t.length()).map(t::getJSONObject).map { it.optString("name") to it.optInt("count") })?.let { return it }
+        }
+        return null
+    }
+
+    class Refused(code: Int) : IOException("HTTP $code")
+
+    companion object {
+        private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+        fun http(url: String): String {
+            val c = URL(url).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 10_000; c.readTimeout = 10_000
+                c.setRequestProperty("User-Agent", "Tidy/1.0 (Android file sorter)")
+                val code = c.responseCode
+                // Being told to slow down means try later. Anything else means this service can't help.
+                if (code == 403 || code == 429 || code == 503) throw IOException("busy")
+                if (code != 200) throw Refused(code)
+                return c.inputStream.bufferedReader().use { it.readText() }
+            } finally { c.disconnect() }
+        }
+    }
+}

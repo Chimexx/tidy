@@ -1,0 +1,162 @@
+package com.chimezie.tidy.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Shrinks slightly while held, in place of a ripple. */
+fun Modifier.tap(enabled: Boolean = true, role: Role = Role.Button, label: String? = null, sink: Float = .97f, onClick: () -> Unit) = composed {
+    val src = remember { MutableInteractionSource() }
+    val down by src.collectIsPressedAsState()
+    val s by animateFloatAsState(if (down) sink else 1f, spring(.6f, 700f), label = "tap")
+    graphicsLayer { scaleX = s; scaleY = s }.clickable(src, null, enabled, label, role, onClick)
+}
+
+@Composable fun Gap(h: Dp) = Spacer(Modifier.height(h))
+
+@Composable
+fun Row3(modifier: Modifier = Modifier, pad: Dp = 13.dp, gap: Dp = 14.dp, line: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val color = c.line
+    Row(
+        modifier.fillMaxWidth().then(if (line) Modifier.drawBehind { drawRect(color, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) } else Modifier).padding(vertical = pad),
+        Arrangement.spacedBy(gap), Alignment.CenterVertically, content,
+    )
+}
+
+@Composable
+fun RowScope.Words(title: String, sub: String, modifier: Modifier = Modifier, weight: Int = 600, size: Float = 16f, extra: String? = null) =
+    Column(modifier.weight(1f)) {
+        T(title, size = size.sp, weight = weight)
+        if (sub.isNotEmpty()) Sub(sub)
+        if (extra != null) T(extra, size = 15.sp, weight = 500)
+    }
+
+@Composable
+fun Check(on: Boolean, label: String, onClick: () -> Unit) = Box(Modifier.size(44.dp).semantics { contentDescription = label; stateDescription = if (on) "Selected" else "Not selected" }.tap(role = Role.Checkbox, sink = .85f, onClick = onClick), Alignment.Center) {
+    val p = c
+    val fill by animateColorAsState(if (on) p.ink else p.ink.copy(alpha = 0f), label = "check")
+    Box(Modifier.size(26.dp).background(fill, RoundedCornerShape(9.dp)).border(2.dp, if (on) p.ink else p.mute, RoundedCornerShape(9.dp)), Alignment.Center) {
+        if (on) Icon(Ic.CHECK, 16.dp, p.bg, 3.2f)
+    }
+}
+
+@Composable
+fun Toggle(on: Boolean, label: String, onClick: () -> Unit) = Box(Modifier.size(52.dp, 44.dp).semantics { contentDescription = label; stateDescription = if (on) "On" else "Off" }.tap(role = Role.Switch, sink = .95f, onClick = onClick), Alignment.CenterStart) {
+    val bg by animateColorAsState(if (on) Blue else c.off, label = "toggle")
+    val x by animateFloatAsState(if (on) 1f else 0f, spring(.6f, 500f), label = "knob")
+    Box(Modifier.size(52.dp, 32.dp).background(bg, CircleShape)) { Box(Modifier.offset(4.dp + 20.dp * x, 4.dp).size(24.dp).background(Color.White, CircleShape)) }
+}
+
+@Composable
+fun Main(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
+    Box(modifier.fillMaxWidth().height(58.dp).tap(enabled, onClick = onClick).alpha(if (enabled) 1f else .4f).background(c.ink, RoundedCornerShape(24.dp)), Alignment.Center) { T(text, size = 17.sp, weight = 600, color = c.bg) }
+
+@Composable
+fun Soft(text: String, modifier: Modifier = Modifier, height: Dp = 54.dp, onClick: () -> Unit) =
+    Box(modifier.height(height).tap(onClick = onClick).background(c.fill, RoundedCornerShape(24.dp)), Alignment.Center) { T(text, Modifier.padding(horizontal = 18.dp), weight = 600) }
+
+@Composable
+fun Plain(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Box(modifier.fillMaxWidth().height(50.dp).tap(onClick = onClick), Alignment.Center) { T(text, weight = 600) }
+
+@Composable
+fun Pill(text: String, on: Boolean = false, idle: Color = c.fill, pad: Dp = 16.dp, height: Dp = 44.dp, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (on) c.ink else idle, label = "pill")
+    Box(Modifier.height(height).semantics { if (on) stateDescription = "Selected" }.tap(onClick = onClick).background(bg, CircleShape), Alignment.Center) { T(text, Modifier.padding(horizontal = pad), 15.sp, 600, if (on) c.bg else c.ink) }
+}
+
+@Composable
+fun Round(ic: Ic, label: String, size: Dp = 48.dp, icon: Dp = 22.dp, bg: Color = c.fill, onClick: () -> Unit) =
+    Box(Modifier.size(size).semantics { contentDescription = label }.tap(sink = .9f, onClick = onClick).background(bg, CircleShape), Alignment.Center) { Icon(ic, icon) }
+
+@Composable fun Head(text: String, top: Dp = 26.dp) = T(text, Modifier.padding(top = top, bottom = 4.dp), 19.sp, 600)
+
+/** A scrolling page under a glass top bar, with an optional glass action at the bottom. */
+@Composable
+fun Page(
+    bar: String?, back: () -> Unit, title: String, sub: String?, action: String? = null, enabled: Boolean = true, onAction: () -> Unit = {},
+    right: (@Composable () -> Unit)? = null, body: LazyListScope.() -> Unit,
+) {
+    val b = rememberBackdrop()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().behindGlass(b).background(c.bg).statusBarsPadding(), rememberLazyListState(),
+            PaddingValues(20.dp, 86.dp, 20.dp, if (action != null) 150.dp else 60.dp),
+        ) {
+            item(key = "title") {
+                Title(title)
+                if (sub != null) T(sub, Modifier.padding(top = 6.dp, bottom = 10.dp), color = c.mute) else Gap(8.dp)
+            }
+            body()
+        }
+        if (bar != null) TopGlass(b, bar, back, right)
+        if (action != null) BottomGlass(b) { Main(action, enabled = enabled, onClick = onAction) }
+    }
+}
+
+@Composable
+fun BoxScope.TopGlass(b: Backdrop, title: String, back: () -> Unit, right: (@Composable () -> Unit)? = null) =
+    Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp, 12.dp).fillMaxWidth().height(56.dp).glass(b, 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(56.dp).semantics { contentDescription = "Back" }.tap(sink = .9f, onClick = back), Alignment.Center) { Icon(Ic.BACK, 24.dp) }
+        T(title, Modifier.weight(1f), weight = 600)
+        right?.invoke()
+    }
+
+@Composable
+fun BoxScope.BottomGlass(b: Backdrop, content: @Composable BoxScope.() -> Unit) =
+    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp, 0.dp, 12.dp, 14.dp).fillMaxWidth().glass(b, 32.dp).padding(10.dp), content = content)
+
+@Composable
+fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().background(c.fill, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp), content = content)

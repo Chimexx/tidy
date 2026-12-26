@@ -1,0 +1,32 @@
+name: Build
+on:
+  push:
+  workflow_dispatch:
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Engine tests
+        run: ./gradlew :core:test --stacktrace
+      - name: Compile
+        run: ./gradlew :app:compileDebugKotlin
+      - name: App and screen tests
+        run: ./gradlew :app:testDebugUnitTest
+      - name: Lint
+        run: ./gradlew :app:lintDebug
+      - name: APK
+        run: |
+          ./gradlew :app:assembleRelease
+          mkdir -p out && cp app/build/outputs/apk/release/app-release.apk out/Tidy.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: app/build/screens, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: Tidy, path: out/Tidy.apk }
