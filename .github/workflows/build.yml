@@ -18,7 +18,7 @@ jobs:
         run: ./gradlew :core:test --stacktrace
       - name: Compile
         run: ./gradlew :app:compileDebugUnitTestKotlin --continue
-      # The tests need one large file from Maven Central. It is fetched once and kept, not downloaded on every build.
+      # The tests need one large file. It is fetched once from Google’s mirror of Maven Central and kept, not downloaded on every build.
       - name: Kept test files
         id: kept
         uses: actions/cache/restore@v4
@@ -28,7 +28,7 @@ jobs:
         run: |
           V=14-robolectric-10818077-i7; D=~/.m2/repository/org/robolectric/android-all-instrumented/$V; F=android-all-instrumented-$V.jar
           mkdir -p $D && cd $D
-          for x in $F $F.sha512; do curl -fsSL --retry 8 --retry-delay 60 --retry-max-time 900 -o $x https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$V/$x; done
+          for x in $F $F.sha512; do curl -fsSL --retry 3 --retry-delay 20 -o $x https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/$V/$x; done
           echo "$(cut -c1-128 $F.sha512)  $F" | sha512sum -c
       - name: Keep test files
         if: steps.kept.outputs.cache-hit != 'true'
