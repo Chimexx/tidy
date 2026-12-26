@@ -213,9 +213,9 @@ private fun TabStrip(ui: BrowseUi, on: BrowseDo, pager: PagerState, modifier: Mo
                             val lit = (1f - kotlin.math.abs(i - (pager.currentPage + pager.currentPageOffsetFraction))).coerceIn(0f, 1f)
                             // Both the light and the dividers are strongest by the files and gone at the outer edge.
                             fun out(color: Color) = Brush.verticalGradient(if (below) listOf(color, color.copy(alpha = 0f)) else listOf(color.copy(alpha = 0f), color))
-                            drawRect(out(hue.copy(alpha = .2f + .3f * lit)))
-                            val t = (2.5f + 1.5f * lit).dp.toPx()
-                            drawRect(hue, Offset(0f, if (below) 0f else h - t), Size(w, t))
+                            drawRect(out(hue.copy(alpha = .1f + .24f * lit)))
+                            val t = (2f + 1f * lit).dp.toPx()
+                            drawRect(hue.copy(alpha = .55f + .45f * lit), Offset(0f, if (below) 0f else h - t), Size(w, t))
                             drawRect(out(line), Offset(w - 1.dp.toPx(), 0f), Size(1.dp.toPx(), h))
                         }
                         .combinedClickable(role = Role.Tab, onLongClickLabel = "Tab menu", onLongClick = { menus.open = tabMenu(p, i, ui, on) }) { if (here) menus.open = tabMenu(p, i, ui, on) else on.showTab(i) }
@@ -236,9 +236,12 @@ private val BrowseUi.cards get() = if (small) 0 else listOfNotNull(moving, delet
 
 private val TabHeight = 50.dp
 
-/** A tab takes one of these when it opens and keeps it. Seven steps along each time, so neighbours never look alike. */
+/**
+ * Muted shades: blue, clay, sage, rose, sand, lavender, mist, brick, olive, mauve, teal and slate.
+ * A tab takes one when it opens and keeps it. Seven steps along each time, so neighbours never look alike.
+ */
 private val TabHues = listOf(
-    0xFF3B82F6, 0xFFF97316, 0xFF10B981, 0xFFEC4899, 0xFFEAB308, 0xFF8B5CF6, 0xFF06B6D4, 0xFFEF4444, 0xFF84CC16, 0xFFD946EF, 0xFF14B8A6, 0xFFF43F5E,
+    0xFF7FA3D1, 0xFFD0A07E, 0xFF86B59B, 0xFFC98FA8, 0xFFCDB97F, 0xFFA295CF, 0xFF7FB4BD, 0xFFCB8F89, 0xFFA3B583, 0xFFB78FC0, 0xFF76ADA3, 0xFF95A3B8,
 ).map { Color(it) }
 
 /** A tab's small picture, ringed with progress while files are arriving in it. */
