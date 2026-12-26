@@ -1,5 +1,8 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -74,7 +77,9 @@ import com.chimezie.tidy.core.Why
 @Composable
 fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null) {
     val dark = when (ui.theme) { Theme.SYSTEM -> isSystemInDarkTheme(); Theme.LIGHT -> false; Theme.DARK -> true }
-    CompositionLocalProvider(Colors provides if (dark) Dark else Light) {
+    // The screens were drawn 390 wide. A narrower phone shows them slightly smaller, so nothing wraps or gets cut that didn't in the design.
+    val real = LocalDensity.current; val fit = (LocalConfiguration.current.screenWidthDp / 390f).coerceIn(.88f, 1f)
+    CompositionLocalProvider(Colors provides if (dark) Dark else Light, LocalDensity provides Density(real.density * fit, real.fontScale)) {
         BackHandler(ui.sheet != null || ui.screen !in setOf(Screen.HOME, Screen.WELCOME)) { if (ui.sheet != null) on.closeSheet() else on.back() }
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {

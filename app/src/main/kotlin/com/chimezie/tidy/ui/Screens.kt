@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -218,14 +219,14 @@ fun Inbox(ui: Ui, on: Do) = Tabbed(ui, on) { m ->
 private fun DragCard(f: FileItem, h: Dp, bins: Int, step: Float, fall: Float, near: Float, hot: (Int) -> Unit, on: Do) {
     val x = remember { Animatable(0f) }; val y = remember { Animatable(0f) }; val out = remember { Animatable(0f) }
     val scope = rememberCoroutineScope(); val act by rememberUpdatedState(on)
-    var over = -1
-    fun bin() = if (y.value > near) ((x.value / step) + (bins - 1) / 2f).let { Math.round(it) }.coerceIn(0, bins - 1) else -1
+    val wide = with(LocalDensity.current) { 236.dp.toPx() }; val tall = with(LocalDensity.current) { h.toPx() }
     Column(
-        Modifier.size(236.dp, h).graphicsLayer {
-            translationX = x.value; translationY = y.value; rotationZ = x.value / 40f + 12f * out.value
-            scaleX = 1f - .86f * out.value; scaleY = scaleX; alpha = 1f - .8f * out.value
-        }.pointerInput(bins, step) {
+        // Touch is read where the card started, so tilting it never bends the drag. The folder under the finger is the one that gets the file.
+        Modifier.size(236.dp, h).pointerInput(bins, step, tall) {
+            var at = Offset.Zero; var finger = Offset.Zero; var over = -1
+            fun bin() = if (bins > 0 && (finger.y > tall || at.y > near)) ((finger.x - wide / 2) / step + (bins - 1) / 2f).roundToInt().coerceIn(0, bins - 1) else -1
             detectDragGestures(
+                onDragStart = { finger = it; at = Offset(x.value, y.value); over = -1 },
                 onDragEnd = {
                     val b = bin(); hot(-1)
                     scope.launch {
@@ -234,7 +235,14 @@ private fun DragCard(f: FileItem, h: Dp, bins: Int, step: Float, fall: Float, ne
                     }
                 },
                 onDragCancel = { hot(-1); scope.launch { launch { x.animateTo(0f) }; y.animateTo(0f) } },
-            ) { ch, d -> ch.consume(); scope.launch { x.snapTo(x.value + d.x); y.snapTo(y.value + d.y); bin().let { if (it != over) { over = it; hot(it) } } } }
+            ) { ch, d ->
+                ch.consume(); at += d; finger = ch.position
+                val to = at; scope.launch { x.snapTo(to.x); y.snapTo(to.y) }
+                bin().let { if (it != over) { over = it; hot(it) } }
+            }
+        }.graphicsLayer {
+            translationX = x.value; translationY = y.value; rotationZ = x.value / 40f + 12f * out.value
+            scaleX = 1f - .86f * out.value; scaleY = scaleX; alpha = 1f - .8f * out.value
         }.softShadow(28.dp, c.shadow).background(if (c.dark) Color(0xFF26262D) else Color.White, RoundedCornerShape(28.dp)).border(1.dp, c.line, RoundedCornerShape(28.dp)).padding(14.dp),
     ) {
         Thumb(f, Modifier.weight(1f).fillMaxWidth(), 16.dp, 34.dp)

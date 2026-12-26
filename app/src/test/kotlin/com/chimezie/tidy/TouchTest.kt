@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -55,6 +56,6 @@ class TouchTest {
     @Test fun tappingAFolderFilesTooForAnyoneWhoCannotDrag() { show("inbox"); rule.onNodeWithContentDescription("Move to Images").performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000); assertEquals(listOf("file 2"), did) }
     @Test fun openingAFolderAndSorting() { show("home"); rule.onNodeWithText("Downloads").performClick(); assertEquals(listOf("open downloads"), did) }
     @Test fun sortButton() { show("preview"); rule.onNodeWithText("Sort 148 files").performClick(); assertEquals(listOf("sort"), did) }
-    @Test fun typingGoesAfterTheOldName() { show("name"); rule.onNode(hasSetTextAction()).performTextInput(" fees"); rule.waitForIdle(); assertEquals("School fees", did.last()) }
+    @Test fun typingGoesAfterTheOldName() { show("name"); rule.onNode(hasSetTextAction() and isFocused()).performTextInput(" fees"); rule.waitForIdle(); assertEquals("School fees", did.last()) }
     @Test fun tappingOutsideASheetClosesIt() { show("confirm"); rule.onNodeWithContentDescription("Close").performTouchInput { down(Offset(40f, 40f)); up() }; assertEquals(listOf("close"), did) }
 }

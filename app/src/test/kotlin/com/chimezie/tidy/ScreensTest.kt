@@ -36,7 +36,10 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
     /** A Galaxy S21 is narrower than the design, so everything is checked at its width too. */
     @Test @Config(qualifiers = "w360dp-h800dp-xhdpi") fun drawsNarrow() { if (!dark) draw("narrow") }
 
-    private fun draw(kind: String) {
+    /** With the phone's text size turned up, screens still draw; words may take another line but the picture is kept to look at. */
+    @Test @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f) fun drawsLargeText() { if (!dark) draw("large", strict = false) }
+
+    private fun draw(kind: String, strict: Boolean = true) {
         val ui = Sample.screens.getValue(name).copy(theme = if (dark) Theme.DARK else Theme.LIGHT)
         // The sorting screen never comes to rest, so it is held at one moment.
         rule.setContent { TidyApp(ui, object : Do {}, Sample::look, freeze = .3f) }
@@ -58,7 +61,7 @@ class ScreensTest(private val name: String, private val dark: Boolean) {
         val f = File("build/screens/$name-$kind.png"); f.parentFile!!.mkdirs()
         FileOutputStream(f).use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         if (wrapped.isNotEmpty()) File("build/screens/wrapped.txt").appendText(wrapped.joinToString("\n", postfix = "\n"))
-        assertTrue("cut short on $name: $long", long.isEmpty())
+        if (strict) assertTrue("cut short on $name: $long", long.isEmpty())
     }
 
     companion object {

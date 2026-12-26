@@ -1,5 +1,6 @@
 package com.chimezie.tidy.ui
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -58,7 +59,8 @@ fun T(
     text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, weight: Int = 400, color: Color = c.ink,
     lines: Int = 1, align: TextAlign = TextAlign.Start, tight: Boolean = false, mono: Boolean = false,
 ) = BasicText(
-    text, modifier, maxLines = lines, overflow = TextOverflow.Ellipsis,
+    // Someone who has turned their phone's text size up gets another line rather than cut words.
+    text, modifier, maxLines = if (LocalDensity.current.fontScale > 1.05f) lines + 1 else lines, overflow = TextOverflow.Ellipsis,
     style = TextStyle(
         color = color, fontFamily = Onest, fontWeight = FontWeight(weight), fontSize = size, textAlign = align,
         lineHeight = if (tight) 1.12.em else 1.35.em, letterSpacing = if (tight) (-0.025).em else 0.em,
