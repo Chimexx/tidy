@@ -28,7 +28,8 @@ data class FileItem(val path: String, val size: Long, val modified: Long) {
     val ext: String get() = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
 
     companion object {
-        fun of(file: File) = FileItem(file.path, file.length(), file.lastModified())
+        fun of(file: File): FileItem = runCatching { java.nio.file.Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java) }.getOrNull()
+            ?.let { FileItem(file.path, it.size(), it.lastModifiedTime().toMillis()) } ?: FileItem(file.path, file.length(), file.lastModified())
     }
 }
 

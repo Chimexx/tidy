@@ -23,6 +23,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.core.content.FileProvider
 import android.widget.Toast
 import com.chimezie.tidy.core.browse.Mime
@@ -88,7 +89,12 @@ class MainActivity : ComponentActivity() {
             }
             val browse by files.ui.collectAsStateWithLifecycle()
             // A setting changed elsewhere, such as hidden files, shows at once.
-            LaunchedEffect(ui.screen, ui.showHidden) { if (ui.screen == Screen.HOME || ui.screen == Screen.BROWSE) files.refresh() }
+            val opened = remember { booleanArrayOf(false) }
+            LaunchedEffect(ui.screen, ui.showHidden) {
+                // Coming to the front has just done this.
+                if (!opened[0]) { opened[0] = true; return@LaunchedEffect }
+                if (ui.screen == Screen.HOME || ui.screen == Screen.BROWSE) files.refresh()
+            }
             TidyApp(ui, model, model::look, browse = browse, files = files)
         }
     }
@@ -98,7 +104,8 @@ class MainActivity : ComponentActivity() {
         override fun onStateChanged(volume: StorageVolume) { files.refresh() }
     }
     override fun onStart() { super.onStart(); getSystemService(StorageManager::class.java)?.registerStorageVolumeCallback(mainExecutor, cards) }
-    override fun onStop() { getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cards); super.onStop() }
+    // While Tidy is away, any app can change anything.
+    override fun onStop() { Engine.get(applicationContext).forget(); getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cards); super.onStop() }
 
     override fun onResume() { super.onResume(); model.resumed(); files.refresh() }
 

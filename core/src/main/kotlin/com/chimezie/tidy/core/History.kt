@@ -45,17 +45,40 @@ object Line {
  * can still be undone. Lines: S id title source auto | E id act from to | U id index | R id index | X id
  */
 class History(private val file: File) {
+    @Volatile private var read = false
+    /** Read from disk the first time it's needed, never while the app is opening. */
     private val sessions = LinkedHashMap<Long, Session>()
+        get() {
+            if (!read) synchronized(this) { if (!read) { load(field); read = true } }
+            return field
+        }
 
-    init {
-        if (file.exists()) file.forEachLine { runCatching { replay(Line.parse(it)) } }
+    /** Whether asking for the sessions now would be instant. */
+    val ready: Boolean get() = read
+
+    private fun load(into: MutableMap<Long, Session>) {
+        if (!file.exists()) return
+        // Entries are gathered in lists that grow, since copying a long session for every line takes seconds.
+        val entries = HashMap<Long, ArrayList<Entry>>()
+        file.forEachLine { line -> runCatching {
+            val f = Line.parse(line); val id = f[1].toLong()
+            when (f[0]) {
+                "S" -> { into[id] = Session(id, f[2], f[3], f[4].toBoolean(), emptyList()); entries[id] = ArrayList() }
+                "E" -> entries[id]?.add(Entry(Act.valueOf(f[2]), f[3], f[4]))
+                "U", "R" -> entries[id]?.let { l -> f[2].toInt().let { i -> l[i] = marked(l[i], f) } }
+                "X" -> { into.remove(id); entries.remove(id) }
+            }
+        } }
+        for ((id, l) in entries) into[id]?.let { into[id] = it.copy(entries = l) }
     }
+
+    private fun marked(e: Entry, f: List<String>) = e.copy(undone = f[0] == "U", from = f.getOrElse(3) { e.from }, to = f.getOrElse(4) { e.to })
 
     private fun replay(f: List<String>) {
         when (f[0]) {
             "S" -> f[1].toLong().let { sessions[it] = Session(it, f[2], f[3], f[4].toBoolean(), emptyList()) }
             "E" -> change(f[1].toLong()) { it.copy(entries = it.entries + Entry(Act.valueOf(f[2]), f[3], f[4])) }
-            "U", "R" -> change(f[1].toLong()) { s -> s.copy(entries = s.entries.mapIndexed { i, e -> if (i == f[2].toInt()) e.copy(undone = f[0] == "U", from = f.getOrElse(3) { e.from }, to = f.getOrElse(4) { e.to }) else e }) }
+            "U", "R" -> change(f[1].toLong()) { s -> s.copy(entries = s.entries.mapIndexed { i, e -> if (i == f[2].toInt()) marked(e, f) else e }) }
             "X" -> sessions.remove(f[1].toLong())
         }
     }
@@ -63,6 +86,7 @@ class History(private val file: File) {
     private fun change(id: Long, f: (Session) -> Session) { sessions[id]?.let { sessions[id] = f(it) } }
 
     @Synchronized private fun log(vararg v: Any) {
+        sessions.size // Whatever was there before is read first, or this line would count twice.
         val line = Line.of(*v)
         file.parentFile?.mkdirs()
         file.appendText(line + "\n")

@@ -62,7 +62,8 @@ for apk in sys.argv[1:]:
     print(f"\n{apk}", flush=True)
     adb("uninstall", APP); print(adb("install", apk).strip()); sh(f"appops set {APP} MANAGE_EXTERNAL_STORAGE allow")
     start(); tap("Get started")
-    find("Which folders get messy\\?|Open settings")
+    # Access is already given, which Tidy notices when it comes back to the front.
+    find("Open settings"); sh("input keyevent HOME"); time.sleep(1); start()
     tap("Look through \\d+ folders?"); find("Categories"); time.sleep(40)
     timed("come back", start, 5, away)
     hx, hy = find("Files"); sh(f"input tap {hx} {hy}"); time.sleep(3)

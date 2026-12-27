@@ -117,7 +117,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                     val here = if (s == ui.screen) ui else ui.copy(screen = s)
                     when (s) {
                         Screen.WELCOME -> Welcome(on); Screen.ACCESS -> Access(on); Screen.PICK -> Pick(here, on)
-                        Screen.HOME -> HomePage(here, browse, on, files); Screen.BROWSE -> Files(browse, files, on, browse.toast ?: here.toast)
+                        Screen.HOME -> HomePage(here.access, browse.home, browse.root, browse.now, on, files); Screen.BROWSE -> Files(browse, files, on, browse.toast ?: here.toast)
                         Screen.SORT -> TidyPage(here, on); Screen.LOOK -> LookPage(here, on)
                         Screen.INBOX -> Inbox(here, on); Screen.RULES -> Rules(here, on, look); Screen.HISTORY -> HistoryPage(here, on)
                         Screen.PREVIEW -> Preview(here, on); Screen.SORTING -> Sorting(here, on, freeze); Screen.DONE -> Done(here, on); Screen.STOPPED -> Stopped(here, on)

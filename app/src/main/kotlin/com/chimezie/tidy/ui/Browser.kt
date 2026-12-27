@@ -58,8 +58,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -97,6 +99,7 @@ import com.chimezie.tidy.browse.ViewMode
 import com.chimezie.tidy.core.Sizes
 import com.chimezie.tidy.core.browse.Entry
 import com.chimezie.tidy.core.browse.Op
+import kotlinx.coroutines.delay
 
 /** Row heights and the like grow with the chosen text size. */
 val Zoom = androidx.compose.runtime.staticCompositionLocalOf { 1f }
@@ -292,8 +295,10 @@ private fun Panes(ui: BrowseUi, on: BrowseDo, pager: PagerState, modifier: Modif
     }
     // A short flick is enough, and the page lands quickly.
     val fling = PagerDefaults.flingBehavior(pager, snapAnimationSpec = spring(Spring.DampingRatioNoBouncy, 900f), snapPositionalThreshold = .25f)
-    // Nearby tabs are kept ready, so nothing has to be built in the middle of a swipe.
-    HorizontalPager(pager, modifier.fillMaxWidth(), beyondViewportPageCount = 2, flingBehavior = fling, userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
+    // Nearby tabs are kept ready, so nothing has to be built in the middle of a swipe. They wait their turn, so that opening the page only builds the one in front.
+    var ready by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { delay(450); ready = 1; delay(150); ready = 2 }
+    HorizontalPager(pager, modifier.fillMaxWidth(), beyondViewportPageCount = ready, flingBehavior = fling, userScrollEnabled = ui.selected.isEmpty(), key = { ui.panes.getOrNull(it)?.id ?: -it }) { i ->
         ui.panes.getOrNull(i)?.let { Box(Modifier.fillMaxSize().graphicsLayer {}) { PaneView(it, ui, on) } }
     }
 }
