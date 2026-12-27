@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches-ignore: [builds, early, try-phone, phone-shots]
+    branches-ignore: [lag, builds, early, try-phone, phone-shots]
   workflow_dispatch:
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
