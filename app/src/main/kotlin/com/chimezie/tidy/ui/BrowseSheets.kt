@@ -89,7 +89,7 @@ fun ColumnScope.BrowseSheet(s: Menu, ui: BrowseUi, on: BrowseDo, app: Do) {
         is Menu.Name -> {
             SheetHead(when (s.kind) { Naming.FOLDER -> "New folder"; Naming.FILE -> "New text file"; Naming.RENAME -> "Rename" }, "In ${s.target?.let { folderOf(it, ui.root) } ?: where}")
             val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            Field(s.text, on::typed, Modifier.padding(16.dp, 6.dp).fillMaxWidth().focusRequester(focus).background(c.ink.copy(alpha = .08f), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp), done = on::submitName)
+            Field(s.text, on::typed, Modifier.padding(16.dp, 6.dp).fillMaxWidth().focusRequester(focus).background(c.ink.copy(alpha = .08f), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp), suggested = s.kind != Naming.RENAME, done = on::submitName)
             s.problem?.let { T(it, Modifier.padding(20.dp, 2.dp), 14.sp, color = c.danger, lines = 3) }
             Main(if (s.kind == Naming.RENAME) "Rename" else "Create", Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), s.text.isNotBlank(), on::submitName)
         }

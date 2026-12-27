@@ -185,12 +185,13 @@ fun Page(
 
 /**
  * A one-line text field that keeps the cursor where the person left it, and starts it after what's already there.
+ * With [suggested], the text is only an idea, so its name starts marked and typing replaces it.
  * [modifier] sizes the whole field, all of which can be tapped. [hint] shows while it's empty and names it for screen readers.
  */
 @Composable
-fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", search: (() -> Unit)? = null, done: (() -> Unit)? = null) {
+fun Field(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", search: (() -> Unit)? = null, suggested: Boolean = false, done: (() -> Unit)? = null) {
     val keys = LocalSoftwareKeyboardController.current
-    var v by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    var v by remember { mutableStateOf(TextFieldValue(text, if (suggested) TextRange(0, text.substringBeforeLast('.').length) else TextRange(text.length))) }
     LaunchedEffect(text.isEmpty()) { if (text.isEmpty()) v = TextFieldValue() }
     BasicTextField(
         v, { v = it; onChange(it.text) }, modifier.semantics { contentDescription = hint }, singleLine = true, cursorBrush = SolidColor(c.accent),
