@@ -69,5 +69,5 @@ for apk in sys.argv[1:]:
     hx, hy = find("Files"); sh(f"input tap {hx} {hy}"); time.sleep(3)
     x, y = find("Home"); there = lambda: (sh(f"input tap {hx} {hy}"), time.sleep(5)); back = lambda: (sh(f"input tap {x} {y}"), time.sleep(5))
     timed("Home button", lambda: sh(f"input tap {x} {y}") and None, 5, lambda: (back(), there()))
-    timed("Files button", lambda: sh(f"input tap {hx} {hy}") and None, 5, back)
+    timed("Files button", lambda: sh(f"input tap {hx} {hy}") and None, 5, lambda: (there(), back()))
     timed("cold open", start, 4, lambda: (sh(f"am force-stop {APP}"), sh("input keyevent HOME"), time.sleep(2)), 8)
