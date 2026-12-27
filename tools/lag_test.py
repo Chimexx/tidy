@@ -51,10 +51,13 @@ def timed(name, do, rounds, before=lambda: None, settle=4):
         sh(f"dumpsys gfxinfo {APP} reset"); shown = do(); time.sleep(settle)
         b = cpu(); f = frames() or [0]
         rows.append((shown or 0, max(f), sum(1 for x in f if x > 50), b[0] - a[0], b[1] - a[1]))
-    mid = [sorted(c)[len(c) // 2] for c in zip(*rows)]
+    mid = [sorted(c)[len(c) // 2] for c in zip(*[r for r in rows if r[0] or "button" in name])]
     print(f"  {name:<12} opens in {mid[0]:>5} ms | longest freeze {mid[1]:>6.0f} ms | frames over 50 ms {mid[2]:>3} | drawing thread {mid[3]:>5} ms | whole app {mid[4]:>6} ms   {[r[:2] for r in rows]}", flush=True)
 
-def start(): return int(re.search(r"TotalTime: (\d+)", sh(f"am start -W -n {APP}/.MainActivity")).group(1))
+def start():
+    out = sh(f"am start -W -n {APP}/.MainActivity"); took = re.search(r"TotalTime: (\d+)", out)
+    if not took: print("  no time given:", " ".join(out.split()), flush=True)
+    return int(took.group(1)) if took else 0
 def away(): sh("input keyevent HOME"); sh("am start -W -a android.settings.SETTINGS"); time.sleep(2)
 
 seed(); adb("root"); time.sleep(3); adb("wait-for-device")
@@ -69,5 +72,5 @@ for apk in sys.argv[1:]:
     hx, hy = find("Files"); sh(f"input tap {hx} {hy}"); time.sleep(3)
     x, y = find("Home"); there = lambda: (sh(f"input tap {hx} {hy}"), time.sleep(5)); back = lambda: (sh(f"input tap {x} {y}"), time.sleep(5))
     timed("Home button", lambda: sh(f"input tap {x} {y}") and None, 5, lambda: (back(), there()))
-    timed("Files button", lambda: sh(f"input tap {hx} {hy}") and None, 5, back)
+    timed("Files button", lambda: sh(f"input tap {hx} {hy}") and None, 5, lambda: (there(), back()))
     timed("cold open", start, 4, lambda: (sh(f"am force-stop {APP}"), sh("input keyevent HOME"), time.sleep(2)), 8)
