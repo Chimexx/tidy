@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chimezie.tidy.browse.BrowseDo
 import com.chimezie.tidy.browse.BrowseUi
+import com.chimezie.tidy.browse.Home
 import com.chimezie.tidy.browse.Category
 import com.chimezie.tidy.browse.Labels
 import com.chimezie.tidy.browse.Volume
@@ -134,15 +135,14 @@ internal fun <X> Segments(all: List<Pair<X, String>>, on: X, modifier: Modifier 
 // ---- Home
 
 @Composable
-fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
+fun HomePage(access: Boolean, home: Home, root: String, now: Long, on: Do, files: BrowseDo) = Top {
     fun open(path: String) { files.openHere(path); on.go(Screen.BROWSE) }
-    val home = browse.home
     item("title") {
         TopTitle("Tidy") {
             ButtonGroup(listOf(Action(Ic.SEARCH, "Search files") { on.go(Screen.SEARCH) }, Action(Ic.FOLDER, "Files") { on.go(Screen.BROWSE) }), { MenuList("Tidy", places(on, Screen.HOME)) })
         }
     }
-    if (!ui.access) item("access") {
+    if (!access) item("access") {
         Column(Modifier.padding(16.dp, 16.dp, 16.dp, 0.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(20.dp)).padding(18.dp, 16.dp)) {
             T("File access is off", weight = 600); T("Tidy can’t show or move files until it’s back on.", Modifier.padding(top = 2.dp, bottom = 12.dp), 14.sp, color = c.mute, lines = 3)
             Pill("Turn on access", true, pad = 20.dp) { on.access() }
@@ -152,7 +152,7 @@ fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
         item("new") {
             Section("Recent files", 18.dp)
             LazyRow(Modifier.padding(top = 6.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(home.recent, key = { it.path }) { Recent(it, browse.now, files) }
+                items(home.recent, key = { it.path }) { Recent(it, now, files) }
                 item("more") {
                     Column(Modifier.width(72.dp).semantics { contentDescription = "All recent files" }.tap { open(Category.RECENT.path) }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.height(80.dp), Alignment.Center) { Box(Modifier.size(52.dp).background(c.fill, CircleShape), Alignment.Center) { Icon(Ic.MORE, 26.dp, weight = 3.4f) } }
@@ -171,7 +171,7 @@ fun HomePage(ui: Ui, browse: BrowseUi, on: Do, files: BrowseDo) = Top {
                         // Downloads is a real folder, so its tile opens the folder itself.
                         val label = cat?.label ?: "Downloads"
                         val (ic, hue) = if (cat == null) Ic.DOWN to Color(0xFF22A994) else cat.kinds.first().let { it.mark to it.hue("") }
-                        Column(Modifier.weight(1f).height(92.dp * Zoom.current).tap { open(cat?.path ?: "${browse.root}/Download") }.background(c.fill, RoundedCornerShape(16.dp)), Arrangement.spacedBy(7.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                        Column(Modifier.weight(1f).height(92.dp * Zoom.current).tap { open(cat?.path ?: "${root}/Download") }.background(c.fill, RoundedCornerShape(16.dp)), Arrangement.spacedBy(7.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                             GlassArt(if (cat == Category.DOCUMENTS) Kind.DOC.hue("") else hue, ic, 3.9.dp)
                             T(label, size = 13.sp)
                         }

@@ -41,6 +41,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +61,9 @@ sealed interface BrowseAsk {
     data object Notify : BrowseAsk
 }
 
+/** As long as a page takes to slide in, in milliseconds. */
+private const val SETTLED = 400L
+
 /** The file browser: its tabs, what is picked, and everything done to files from there. */
 class BrowseModel(
     private val e: Engine, private val queue: Transfers, private val drives: () -> List<Volume>,
@@ -66,24 +73,31 @@ class BrowseModel(
 ) : ViewModel(), BrowseDo {
     private val root = e.root.path
     private var tabs = if (e.store.reopen) Tabs.read(e.store.tabs, root, ::there) else Tabs.of(root)
-    private val state = MutableStateFlow(BrowseUi(root = root, hidden = e.store.hidden, now = now()))
+    private val state = MutableStateFlow(BrowseUi(root = root, hidden = e.store.hidden, now = minute(), home = if (e.access) LastHome.read(e.store.home) else Home()))
     val ui: StateFlow<BrowseUi> = state.asStateFlow()
     private val asks = MutableSharedFlow<BrowseAsk>(extraBufferCapacity = 8)
     val ask = asks.asSharedFlow()
 
     private val it get() = state.value
     private fun set(f: (BrowseUi) -> BrowseUi) = state.update(f)
+    /** The time to the minute, which is all the rows show. A finer one would have every row drawn again for nothing. */
+    private fun minute() = now().let { it - Math.floorMod(it, 60_000L) + 59_999 }
 
-    private var loading: Job? = null; private var homing: Job? = null; private var toasting: Job? = null; private var fading: Job? = null; private var refreshing: Job? = null
+    /** The drives as last seen. Asking Android is slow enough to be felt, so the screen never waits for it. */
+    @Volatile private var volumes: List<Volume> = it.home.volumes.ifEmpty { ask() }
+    /** Folders whose files have changed. Only the newest matters, and it is read once things settle. */
+    private val changes = Channel<String>(Channel.CONFLATED)
+
+    private var loading: Job? = null; private var homing: Job? = null; private var toasting: Job? = null; private var fading: Job? = null
     private var undo: (() -> Unit)? = null
     private var watcher: FileObserver? = null
     private var watched: String? = null
     private var askedToNotify = false
-    private var kinds: Pair<Long, List<Entry>>? = null
 
     init {
         set { it.copy(rail = Rail.read(e.store.rail), tabsBottom = e.store.tabsBottom, clean = e.store.clean) }
         show()
+        viewModelScope.launch(io) { for (path in changes) { delay(400); reread(path) } }
         viewModelScope.launch { queue.moving.collect { m -> set { u -> u.copy(moving = m, small = u.small && (m != null || u.deleting != null)) } } }
         viewModelScope.launch { queue.done.collect(::finished) }
         if (bin !== queue) {
@@ -105,24 +119,30 @@ class BrowseModel(
 
     /** Call when the app comes to the front, or the hidden-files setting changes. */
     fun refresh() {
-        set { it.copy(hidden = e.store.hidden, now = now()) }
-        kinds = null
+        set { it.copy(hidden = e.store.hidden, now = minute()) }
         show()
         home()
     }
 
-    private fun volumes() = runCatching(drives).getOrDefault(emptyList()).ifEmpty { listOf(Volume("Phone", root, 0, 0, false)) }
+    private fun ask() = runCatching(drives).getOrDefault(emptyList()).ifEmpty { listOf(Volume("Phone", root, 0, 0, false)) }
 
-    private fun blank(id: Int, path: String, volumes: List<Volume>): Pane {
+    /** Asks for the drives again. When a card has come or gone, the tabs are drawn again to match. */
+    private suspend fun meetDrives() {
+        val was = volumes; val v = ask()
+        volumes = v
+        if (v.map { it.path to it.name } != was.map { it.path to it.name }) withContext(Dispatchers.Main.immediate) { draw() }
+    }
+
+    private fun blank(id: Int, path: String): Pane {
         val old = it.panes.firstOrNull { p -> p.id == id && p.path == path }
         val (view, sort) = how(path)
-        val crumbs = crumbs(path, volumes)
+        val crumbs = crumbs(path)
         val drive = volumes.firstOrNull { v -> v.path == path }
         val place = when { path.startsWith(KIND) -> Place.KIND; drive == null -> Place.FOLDER; drive.removable -> Place.CARD; else -> Place.PHONE }
         return Pane(id, path, crumbs.last().first, place, crumbs, old?.rows, old?.closed == true, view, sort)
     }
 
-    private fun crumbs(path: String, volumes: List<Volume>): List<Pair<String, String>> {
+    private fun crumbs(path: String): List<Pair<String, String>> {
         if (path.startsWith(KIND)) return listOf(Category.of(path).label to path)
         val drive = volumes.filter { path == it.path || path.startsWith(it.path + "/") }.maxByOrNull { it.path.length }
         val base = drive?.path ?: root
@@ -139,20 +159,28 @@ class BrowseModel(
         return view to sort
     }
 
-    /** Draws the tabs as they stand and reads their folders, the one in front first. */
-    private fun show() {
-        val v = volumes()
+    /** Draws the tabs as they stand, with whatever is already known of their folders. */
+    private fun draw() {
+        val v = volumes
         // A card that has been taken out leaves its tabs with nothing to show.
         val lost = tabs.list.indices.filter { i -> tabs.list[i].path.let { p -> p.startsWith("/storage/") && v.none { p == it.path || p.startsWith(it.path + "/") } } }
         if (lost.isNotEmpty()) { for (i in lost) tabs = tabs.go(root, i); e.store.tabs = tabs.save(); toast("The card was taken out") }
-        set { u -> u.copy(panes = tabs.list.map { t -> blank(t.id, t.path, v) }, at = tabs.at) }
-        watch(tabs.current.path)
+        set { u -> u.copy(panes = tabs.list.map { t -> blank(t.id, t.path) }, at = tabs.at) }
+    }
+
+    /** Draws the tabs, then reads their folders, the one in front first. Nothing here waits for the disk before the screen changes. */
+    private fun show() {
+        draw()
         loading?.cancel()
         loading = work {
+            meetDrives()
             val front = tabs.current
-            for (t in listOf(front) + tabs.list.filter { it != front }) read(t.id, t.path)
+            watch(front.path)
+            for (t in listOf(front) + tabs.list.filter { it != front }) { currentCoroutineContext().ensureActive(); read(t.id, t.path) }
         }
     }
+
+    private fun reread(path: String) { for (t in tabs.list) if (t.path == path) read(t.id, path) }
 
     private fun read(id: Int, path: String) {
         if (!e.access) return
@@ -166,12 +194,7 @@ class BrowseModel(
         }
     }
 
-    private fun everything(): List<Entry> {
-        kinds?.let { (at, list) -> if (now() - at < 5_000) return list }
-        val list = e.everything().map { Entry(it.path, false, it.size, it.modified) }
-        kinds = now() to list
-        return list
-    }
+    private fun everything(): List<Entry> = e.survey(Engine.RECENT).files.map { Entry(it.path, false, it.size, it.modified) }
 
     private fun ofKind(c: Category) = everything().filter { Kind.of(it.name) in c.kinds }
 
@@ -182,8 +205,7 @@ class BrowseModel(
         watcher = if (path.startsWith(KIND)) null else object : FileObserver(File(path), CREATE or DELETE or MOVED_FROM or MOVED_TO or CLOSE_WRITE) {
             override fun onEvent(event: Int, name: String?) {
                 if (name?.endsWith(com.chimezie.tidy.core.Mover.PART) == true) return
-                // Many files often change together, so wait for them to settle.
-                viewModelScope.launch { refreshing?.cancel(); refreshing = launch { delay(400); show() } }
+                changes.trySend(path)
             }
         }.also { runCatching { it.startWatching() } }
     }
@@ -194,13 +216,18 @@ class BrowseModel(
         homing?.cancel()
         if (!e.access) return
         homing = work {
-            val volumes = volumes()
+            meetDrives()
+            val volumes = volumes
             val favourites = favourites().filter { File(it).isDirectory }
             set { u -> u.copy(home = u.home.copy(favourites = favourites, volumes = volumes)) }
+            // With something already on show, the long look waits until the page has finished moving.
+            if (it.home.recent.isNotEmpty()) delay(SETTLED)
             val all = everything()
             val day = now() - 86_400_000L
             val trash = e.trash.list().sumOf { weigh(it.file) }
-            set { u -> u.copy(home = Home(all.sortedByDescending { it.modified }.take(10), all.count { it.modified > day }, favourites, volumes, trash), now = now()) }
+            val home = Home(all.sortedByDescending { it.modified }.take(10), all.count { it.modified > day }, favourites, volumes, trash)
+            set { u -> u.copy(home = home, now = minute()) }
+            e.store.home = LastHome.write(home)
         }
     }
 
@@ -299,7 +326,7 @@ class BrowseModel(
     }
 
     private fun where(folder: String): String {
-        val v = volumes().filter { folder == it.path || folder.startsWith(it.path + "/") }.maxByOrNull { it.path.length }
+        val v = volumes.filter { folder == it.path || folder.startsWith(it.path + "/") }.maxByOrNull { it.path.length }
         val rest = folder.removePrefix(v?.path ?: root).trim('/')
         return if (rest.isEmpty()) v?.name ?: "Phone" else trail(rest)
     }
@@ -350,8 +377,8 @@ class BrowseModel(
 
     private fun finished(f: Finished) {
         val o = f.outcome
+        e.forget()
         if (f.deleting) return deleted(f)
-        kinds = null
         val arrived = o.made.map { it.second.path }.toSet()
         set { it.copy(arrived = arrived) }
         fading?.cancel()
@@ -364,7 +391,6 @@ class BrowseModel(
 
     private fun deleted(f: Finished) {
         val o = f.outcome
-        kinds = null
         show(); home()
         val gone = Labels.count(o.made.size, "item")
         toast(when {
@@ -379,7 +405,6 @@ class BrowseModel(
         work {
             val r = locked { e.sorter.undo(session) }
             e.announce(r.touched)
-            kinds = null
             show(); home()
             toast(if (r.failed.isEmpty()) "Put back" else "${Labels.count(r.failed.size, "item")} couldn’t be put back")
         }
@@ -387,7 +412,7 @@ class BrowseModel(
 
     // ---- changing
 
-    private fun changed(touched: List<File>) { e.announce(touched); kinds = null; show(); home() }
+    private fun changed(touched: List<File>) { e.announce(touched); show(); home() }
 
     override fun trash() { trash(it.picked.map { it.path }) }
     override fun trashOne(e: Entry) = trash(listOf(e.path))
@@ -516,7 +541,7 @@ class BrowseModel(
 
     private fun clipboard() = e.context.getSystemService(ClipboardManager::class.java)
 
-    private fun pathIn(text: String) = Paths.resolve(text, volumes().sortedBy { it.removable }.map { it.path })
+    private fun pathIn(text: String) = Paths.resolve(text, volumes.sortedBy { it.removable }.map { it.path })
 
     override fun actions(e: Entry) = sheet(Sheet.Item(e, false, fromHome = true))
 
@@ -794,7 +819,6 @@ class BrowseModel(
     override fun showHidden() {
         e.store.hidden = !e.store.hidden
         set { it.copy(hidden = e.store.hidden, selected = emptySet()) }
-        kinds = null
         show()
     }
 

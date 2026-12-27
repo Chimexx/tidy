@@ -17,6 +17,21 @@ class Store(context: Context) {
     private fun put(key: String, v: String) = p.edit().putString(key, v).apply()
     private fun put(key: String, v: Set<String>) = p.edit().putStringSet(key, v.toSet()).apply()
     private fun strings(key: String, default: Set<String>): Set<String> = p.getStringSet(key, null)?.toSet() ?: default
+    /** A setting made of many lines. They are taken apart once and kept until the setting changes, since some are asked for thousands of times in a scan. */
+    private inner class Kept<T>(private val key: String, private val read: (List<String>?) -> T) {
+        @Volatile private var last: Pair<String?, T>? = null
+        fun get(): T {
+            val text = p.getString(key, null)
+            last?.let { (was, v) -> if (was == text) return v }
+            return read(text?.lines()?.filter { it.isNotEmpty() }).also { last = text to it }
+        }
+    }
+    private fun pairs(l: List<String>?): Map<String, String> = l.orEmpty().map(Line::parse).filter { it.size == 2 }.associate { it[0] to it[1] }
+    private val keptSources = Kept("sources") { it.orEmpty() }
+    private val keptDests = Kept("dests") { it.orEmpty() }
+    private val keptGenres = Kept("genres", ::pairs)
+    private val keptRules = Kept("rules") { it?.mapNotNull(RuleEngine::read) ?: RuleEngine.starter }
+    private val keptViews = Kept("views", ::pairs)
     private fun lines(key: String): List<String> = p.getString(key, null)?.lines()?.filter { it.isNotEmpty() }.orEmpty()
 
     var setUp: Boolean get() = p.getBoolean("setup", false); set(v) = p.edit().putBoolean("setup", v).apply()
@@ -28,13 +43,13 @@ class Store(context: Context) {
     var switches: Set<Switch>
         get() = strings("switches", setOf("WHATSAPP", "ONLINE", "TIDY", "HAPTICS")).mapNotNull { n -> Switch.entries.firstOrNull { it.name == n } }.toSet()
         set(v) = put("switches", v.map { it.name }.toSet())
-    var customSources: List<String> get() = lines("sources"); set(v) = put("sources", v.joinToString("\n"))
-    var customDests: List<String> get() = lines("dests"); set(v) = put("dests", v.joinToString("\n"))
+    var customSources: List<String> get() = keptSources.get(); set(v) = put("sources", v.joinToString("\n"))
+    var customDests: List<String> get() = keptDests.get(); set(v) = put("dests", v.joinToString("\n"))
     var genreFolders: Map<String, String>
-        get() = lines("genres").map(Line::parse).filter { it.size == 2 }.associate { it[0] to it[1] }
+        get() = keptGenres.get()
         set(v) = put("genres", v.map { Line.of(it.key, it.value) }.joinToString("\n"))
     var rules: List<Rule>
-        get() = p.getString("rules", null)?.lines()?.filter { it.isNotEmpty() }?.mapNotNull(RuleEngine::read) ?: RuleEngine.starter
+        get() = keptRules.get()
         set(v) = put("rules", v.joinToString("\n", transform = RuleEngine::write))
     /** Where files went lately, newest first. */
     var recent: List<String> get() = lines("recent"); set(v) = put("recent", v.take(8).joinToString("\n"))
@@ -64,12 +79,14 @@ class Store(context: Context) {
     var onClash: OnClash get() = OnClash.entries.firstOrNull { it.name == p.getString("clash", null) } ?: OnClash.KEEP_BOTH; set(v) = put("clash", v.name)
     var rail: String? get() = p.getString("rail", null); set(v) = p.edit().putString("rail", v).apply()
     var tabs: String? get() = p.getString("tabs", null); set(v) = p.edit().putString("tabs", v).apply()
+    /** What Home last showed, so it is there the moment the app opens. */
+    var home: String? get() = p.getString("home", null); set(v) = p.edit().putString("home", v).apply()
     var favourites: List<String>?
         get() = if (p.contains("favourites")) lines("favourites") else null
         set(v) = put("favourites", v.orEmpty().joinToString("\n"))
     /** How each folder was last looked at: its path to "VIEW,SORT". */
     var views: Map<String, String>
-        get() = lines("views").map(Line::parse).filter { it.size == 2 }.associate { it[0] to it[1] }
+        get() = keptViews.get()
         set(v) = put("views", v.entries.toList().takeLast(300).joinToString("\n") { Line.of(it.key, it.value) })
 
     init {

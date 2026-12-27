@@ -22,6 +22,8 @@ import com.chimezie.tidy.core.RuleEngine
 import com.chimezie.tidy.core.Skip
 import com.chimezie.tidy.core.Sorter
 import com.chimezie.tidy.core.Source
+import com.chimezie.tidy.core.Sums
+import com.chimezie.tidy.core.Survey
 import com.chimezie.tidy.core.Trash
 import com.chimezie.tidy.core.browse.Transfer
 import com.chimezie.tidy.ui.Look
@@ -46,8 +48,10 @@ class Engine(
     val trash = Trash(File(root, ".TidyTrash"), mover, cards)
     val sorter = Sorter(mover, trash, history)
     val transfer = Transfer(mover, trash, history)
-    val media = Media(dir)
-    val artists = ArtistMemory(File(dir, "artists"))
+    // These read long lists from disk, so they wait until something asks. Opening the app doesn't.
+    val media by lazy { Media(dir) }
+    val artists by lazy { ArtistMemory(File(dir, "artists")) }
+    val sums = Sums(File(dir, "sums.v1"))
     val lock = ReentrantLock(true)
     private val copiedFile = File(dir, "copied")
 
@@ -79,10 +83,20 @@ class Engine(
         return if (card == null || dest.startsWith("/") || dest in store.genreFolders) dirOf(dest) else File(card, pathOf(dest)).takeIf { cardOf("/${pathOf(dest)}") == null } ?: dirOf(dest)
     }
 
-    val sources: List<SourceDef> get() = builtInSources + store.customSources.map(::customSource)
+    @Volatile private var madeSources: Pair<List<String>, List<SourceDef>>? = null
+    val sources: List<SourceDef> get() {
+        val own = store.customSources
+        madeSources?.let { (of, l) -> if (of === own) return l }
+        return (builtInSources + own.map(::customSource)).also { madeSources = own to it }
+    }
     /** Folders the person already has that do the same job as one of Tidy's, by name. Tidy uses theirs rather than making another. */
     @Volatile private var theirs: Map<String, String> = emptyMap()
-    val dests: List<DestDef> get() = (builtInDests + store.customDests.map(::customDest)).map { d -> theirs[d.look.name]?.let { d.copy(path = it) } ?: d }
+    @Volatile private var madeDests: Triple<List<String>, Map<String, String>, List<DestDef>>? = null
+    val dests: List<DestDef> get() {
+        val own = store.customDests; val met = theirs
+        madeDests?.let { (a, b, l) -> if (a === own && b === met) return l }
+        return (builtInDests + own.map(::customDest)).map { d -> met[d.look.name]?.let { d.copy(path = it) } ?: d }.also { madeDests = Triple(own, met, it) }
+    }
 
     /** Looks over the phone for folders that already suit each kind of file and each genre. */
     fun meet(spots: List<SpotUi> = folders()) {
@@ -138,40 +152,55 @@ class Engine(
     private fun copiedBefore(): Set<String> = history.all().flatMap { it.entries }.filter { it.act == Act.COPY && !it.undone }.map { it.from }.toSet() + copiedLog()
     private fun copiedLog(): Set<String> = if (copiedFile.exists()) copiedFile.readLines().toSet() else emptySet()
 
-    /** Every file the person could see, leaving out other apps' folders except WhatsApp's. */
-    fun everything(stop: () -> Boolean = { false }): List<FileItem> {
-        val out = ArrayList<FileItem>()
-        fun walk(d: File, depth: Int) {
-            if (depth > 12 || stop()) return
-            for (f in d.listFiles().orEmpty()) {
-                if (f.name.startsWith(".")) continue
-                if (f.isDirectory) { if (!(depth == 0 && f.name == "Android")) walk(f, depth + 1) }
-                else if (f.isFile && !Skip.file(f.name)) out += FileItem.of(f)
-            }
+    private val walking = Any()
+    @Volatile private var walked: Pair<Long, Survey>? = null
+    @Volatile private var changedAt = Long.MIN_VALUE
+
+    /** Something on the phone has changed or may have, so the next look has to be a new one. */
+    fun forget() { changedAt = System.nanoTime() }
+
+    /**
+     * Looks over the whole phone. That takes a while, so everyone who asks at the same moment shares one look,
+     * and one made in the last [recent] milliseconds will do unless something has changed since.
+     */
+    fun survey(recent: Long = 0, stop: () -> Boolean = { false }): Survey {
+        val oldest = System.nanoTime() - recent * 1_000_000
+        synchronized(walking) {
+            walked?.let { (at, s) -> if (at - oldest >= 0 && (changedAt == Long.MIN_VALUE || at - changedAt > 0)) return s }
+            val at = System.nanoTime()
+            val seen = Survey.of(listOf(root) + mounted(), stop)
+            // WhatsApp is the one app whose own folder is looked in.
+            val chats = builtInSources.first { it.id == WHATSAPP }.dirs.filter { it.startsWith("Android/") }.flatMap { list(File(root, it)) }
+            return Survey(seen.files + chats, seen.folders).also { if (!stop()) walked = at to it }
         }
-        walk(root, 0)
-        mounted().forEach { walk(it, 0) }
-        for (p in builtInSources.first { it.id == "whatsapp" }.dirs) if (p.startsWith("Android/")) out += list(File(root, p))
-        return out
     }
 
+    /** Every file the person could see, leaving out other apps' folders except WhatsApp's. */
+    fun everything(stop: () -> Boolean = { false }): List<FileItem> = survey(0, stop).files
+
     /** Folders already on the phone that hold files or could take some, leaving out other apps' own. */
-    fun folders(): List<SpotUi> {
-        val out = ArrayList<SpotUi>()
-        fun walk(d: File, path: String, depth: Int): Int {
-            val at = out.size; var n = 0; var deep = 0
-            for (f in d.listFiles().orEmpty().sortedBy { it.name.lowercase() }) {
-                if (f.name.startsWith(".")) continue
-                if (f.isDirectory) { val p = if (path.isEmpty()) f.name else "$path/${f.name}"; if (p != "Android" && !p.endsWith("/Android") && !isWhatsApp(f.path + "/") && depth < 10) deep += walk(f, p, depth + 1) }
-                else if (f.isFile && !Skip.file(f.name)) n++
-            }
-            if (path.isNotEmpty()) out.add(at, SpotUi(spotLook(path), path, n, n + deep))
-            return n + deep
+    fun folders(from: Survey = survey()): List<SpotUi> {
+        val tops = listOf(root) + mounted()
+        /** The path Tidy knows a folder by, when it is one to offer. */
+        fun known(f: String): String? {
+            val top = tops.lastOrNull { f == it.path || f.startsWith(it.path + "/") } ?: return null
+            val inside = f.removePrefix(top.path).trim('/')
+            if (isWhatsApp("$f/") || inside.split('/').let { "Android" in it || it.size > 11 }) return null
+            return if (top == root) inside else f.drop(1)
         }
-        walk(root, "", 0)
-        for (card in mounted()) walk(card, card.path.drop(1), 0)
-        // The phone makes plenty of folders nobody uses, so empty ones go last.
-        return out.sortedBy { it.all == 0 }
+        val spots = LinkedHashMap<String, String>()
+        for (card in mounted()) spots[card.path] = card.path.drop(1)
+        for (f in from.folders) known(f)?.let { spots[f] = it }
+        val here = HashMap<String, Int>(); val deep = HashMap<String, Int>()
+        for ((folder, n) in from.files.groupingBy { it.folder }.eachCount()) if (folder in spots) {
+            here[folder] = n
+            var at = folder
+            while (at in spots) { deep.merge(at, n, Int::plus); at = at.substringBeforeLast('/', "") }
+        }
+        val onCard = { path: String -> path.startsWith("storage/") }
+        return spots.map { (f, path) -> SpotUi(spotLook(path), path, here[f] ?: 0, deep[f] ?: 0) }
+            // Each folder comes right before what's inside it. The phone makes plenty of folders nobody uses, so empty ones go last.
+            .map { it to it.path.lowercase().replace('/', '\u0001') }.sortedWith(compareBy({ it.first.all == 0 }, { onCard(it.first.path) }, { it.second })).map { it.first }
     }
 
     /** What's in one folder right now, including files that only just arrived. */
@@ -213,6 +242,7 @@ class Engine(
 
     /** Lets Gallery, music players and the rest see what changed. */
     fun announce(files: List<File>) {
+        forget()
         val paths = files.map { it.path }.filter { !it.contains("/.TidyTrash/") }.distinct()
         for (some in paths.chunked(500)) runCatching { MediaScannerConnection.scanFile(context, some.toTypedArray(), null, null) }
     }
@@ -269,8 +299,10 @@ class Engine(
 
     companion object {
         const val WHATSAPP = "whatsapp"
+        /** How long one look over the phone stays good while nothing changes, in milliseconds. */
+        const val RECENT = 30_000L
         @Volatile private var one: Engine? = null
-        private fun make(c: Context): Engine { val drives = Drives(c); return Engine(c, cards = { drives.all().filter { it.removable }.map { File(it.path) } }) }
+        private fun make(c: Context): Engine { val drives = Drives(c); return Engine(c, cards = drives::cards) }
 
         fun get(c: Context): Engine = one ?: synchronized(this) { one ?: make(c.applicationContext).also { one = it } }
         fun isLarge(f: FileItem, now: Long) = f.size >= 100_000_000L && now - f.modified > 182L * History.DAY && !f.path.contains("/Android/")

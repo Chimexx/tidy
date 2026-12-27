@@ -29,15 +29,19 @@ fun interface Place { fun rank(item: FileItem): Int }
 object Duplicates {
     // ---- identical files
 
-    fun identical(items: List<FileItem>, place: Place, read: (FileItem) -> File = { File(it.path) }, cancelled: () -> Boolean = { false }): List<Group> {
+    fun identical(items: List<FileItem>, place: Place, read: (FileItem) -> File = { File(it.path) }, sums: Sums? = null, cancelled: () -> Boolean = { false }): List<Group> {
+        fun sum(f: FileItem, limit: Long): String? {
+            val work = { runCatching { digest(read(f), limit, cancelled) }.getOrNull() }
+            return if (sums == null) work() else sums.of(f, if (limit == HEAD) "start" else "all", work)
+        }
         val out = ArrayList<Group>()
         val bySize = items.filter { it.size > 0 }.groupBy { it.size }.values.filter { it.size > 1 }
         for (same in bySize) {
             if (cancelled()) return out
-            val byHead = same.groupBy { runCatching { digest(read(it), HEAD) }.getOrNull() }
+            val byHead = same.groupBy { sum(it, HEAD) }
             for ((head, heads) in byHead) {
                 if (head == null || heads.size < 2) continue
-                val full = if (same[0].size <= HEAD) mapOf(head to heads) else heads.groupBy { runCatching { digest(read(it), Long.MAX_VALUE) }.getOrNull() }
+                val full = if (same[0].size <= HEAD) mapOf(head to heads) else heads.groupBy { sum(it, Long.MAX_VALUE) }
                 for ((sum, copies) in full) if (sum != null && copies.size > 1) out += exact(copies, place)
             }
         }
@@ -55,12 +59,13 @@ object Duplicates {
         return Group(sorted.map { Version(it, Sizes.text(it.size)) }, 0, why, true)
     }
 
-    private fun digest(f: File, limit: Long): String {
+    private fun digest(f: File, limit: Long, cancelled: () -> Boolean): String? {
         val md = MessageDigest.getInstance("SHA-256")
         FileInputStream(f).use { i ->
             val buf = ByteArray(1 shl 16)
             var left = limit
             while (left > 0) {
+                if (cancelled()) return null
                 val n = i.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
                 if (n < 0) break
                 md.update(buf, 0, n)

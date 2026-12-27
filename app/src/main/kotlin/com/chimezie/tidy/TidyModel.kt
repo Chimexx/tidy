@@ -37,6 +37,7 @@ import com.chimezie.tidy.core.Special
 import com.chimezie.tidy.core.Trashed
 import com.chimezie.tidy.data.AutoSort
 import com.chimezie.tidy.data.Backup
+import com.chimezie.tidy.data.Calm
 import com.chimezie.tidy.ui.EmptyUi
 import com.chimezie.tidy.ui.TypeUi
 import com.chimezie.tidy.data.Engine
@@ -71,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,6 +86,10 @@ import kotlinx.coroutines.withContext
 /** Things only an Activity can do. */
 /** More than anyone scrolls through. */
 private const val MOST_HITS = 300
+/** How long the screen gets to itself after the app comes back, in milliseconds. */
+private const val CALM = 600L
+/** A file newer than this may not have finished arriving, in milliseconds. */
+private const val ARRIVING = 60_000L
 
 sealed interface Ask {
     data object Access : Ask
@@ -96,7 +102,10 @@ sealed interface Ask {
     data class Share(val path: String) : Ask
 }
 
-class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dispatchers.IO, private val now: () -> Long = System::currentTimeMillis, private val showFor: Long = 1_300) : ViewModel(), Do {
+class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dispatchers.IO, private val now: () -> Long = System::currentTimeMillis, private val showFor: Long = 1_300,
+    /** For the long looks through pictures, songs and copies. */
+    private val calm: CoroutineDispatcher = if (io === Dispatchers.IO) Calm else io,
+) : ViewModel(), Do {
     private val state = MutableStateFlow(Ui(screen = if (!e.store.setUp) Screen.WELCOME else if (e.store.reopen) Screen.BROWSE else Screen.HOME))
     val ui: StateFlow<Ui> = state.asStateFlow()
     private val asks = MutableSharedFlow<Ask>(extraBufferCapacity = 8)
@@ -105,7 +114,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private val it get() = state.value
     private fun set(f: (Ui) -> Ui) = state.update(f)
     private fun ask(a: Ask) { asks.tryEmit(a) }
-    private fun background(block: suspend () -> Unit): Job = viewModelScope.launch(io) { try { block() } catch (x: CancellationException) { throw x } catch (x: Exception) { Log.w("Tidy", "background work failed", x); set { it.copy(busy = false) }; toast("Something changed while Tidy was looking. Try again.") } }
+    private fun background(on: CoroutineDispatcher = io, block: suspend () -> Unit): Job = viewModelScope.launch(on) { try { block() } catch (x: CancellationException) { throw x } catch (x: Exception) { Log.w("Tidy", "background work failed", x); set { it.copy(busy = false) }; toast("Something changed while Tidy was looking. Try again.") } }
 
     // ---- what the current sort is made of
     private data class Work(val origin: Screen, val title: String, val source: String, val look: Look, val jobs: List<Pair<Sorter.Job, String>>, val keepId: String?, val done: String, val offer: Rule? = null, val from: List<String> = emptyList(), val after: (() -> Unit)? = null)
@@ -125,32 +134,57 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
     private val filed = ArrayList<Filed>()
     private val skipped = HashSet<String>()
     private var index: List<FileItem> = emptyList()
-    private var scan: Job? = null; private var deep: Job? = null; private var finding: Job? = null; private var toasting: Job? = null; private var counting: Job? = null; private var learning: Job? = null
+    private var scan: Job? = null; private var checking: Job? = null; private var deep: Job? = null; private var finding: Job? = null; private var toasting: Job? = null; private var counting: Job? = null; private var learning: Job? = null
 
     private fun basics() = set { u ->
         val s = e.store
         u.copy(
             root = e.root.path, theme = s.theme, accent = s.accent, header = s.header, folderStyle = IconStyle.of(s.folderStyle), fileStyle = IconStyle.of(s.fileStyle), darkGrey = s.darkGrey, textSize = s.textSize, showHidden = s.hidden, reopen = s.reopen, onClash = s.onClash, access = e.access, setup = s.setUp, rules = s.rules, whenAuto = s.whenAuto, switches = s.switches, tidyAll = Switch.TIDY in s.switches, folders = e.dests.map { it.look }, chats = chats(),
             sources = e.sources.map { d -> val old = u.sources.firstOrNull { it.id == d.id }; SourceUi(d.id, d.look, old?.count ?: 0, old?.sub ?: "Looking…", d.id in s.picked, d.id in s.auto, if (d.id.startsWith("x:")) trail(d.dirs[0].substringBeforeLast('/', "")) else "") },
-            sessions = e.history.all(), now = now(), genres = u.genres.ifEmpty { genreLooks.map { grp(it.name, emptyList()) } },
+            // The sessions come from disk the first time, which the look that follows takes care of.
+            sessions = if (e.history.ready) e.history.all() else u.sessions, now = now(), genres = u.genres.ifEmpty { genreLooks.map { grp(it.name, emptyList()) } },
         )
     }
 
     /** Call when the app comes to the front. */
-    fun resumed() { basics(); if (e.store.setUp && it.screen != Screen.SORTING) refresh() else if (it.screen == Screen.ACCESS && e.access) go(Screen.PICK) }
+    fun resumed() { basics(); if (e.store.setUp && it.screen != Screen.SORTING) check() else if (it.screen == Screen.ACCESS && e.access) go(Screen.PICK) }
 
     // ---- looking
 
+    /** What the phone held when it was last sorted through, and when that was. */
+    @Volatile private var seen: Pair<Long, Long>? = null
+
     private fun files(n: Int, one: String = "file") = "%,d %s".format(n, if (n == 1) one else one + "s")
 
-    fun refresh() {
+    /** Coming back to the app. Most times nothing has changed, and then everything already on show is left as it is. */
+    private fun check() {
+        if (!e.access) { basics(); return }
+        // The first look is still going, and will see whatever is there.
+        if (scan?.isActive == true) return
+        checking?.cancel()
+        checking = background(calm) {
+            delay(CALM)
+            val now = e.survey(Engine.RECENT); val (mark, at) = seen ?: return@background again()
+            // A file that was still arriving then may be ready to sort now.
+            if (now.mark != mark || now.files.any { it.modified > at - ARRIVING }) again()
+            else if (deep?.isActive != true) { if (it.dupes == null) dig() else if (it.genreNote.isNotEmpty()) learn(now.files) }
+        }
+    }
+
+    /** Looks at everything again, whatever was known before. Call after anything has been changed. */
+    fun refresh() { e.forget(); again() }
+
+    private fun again() {
         scan?.cancel()
         if (!e.access) { basics(); return }
         set { it.copy(busy = true) }
         scan = background {
-            e.meet()
+            val at = System.currentTimeMillis()
+            val all = e.survey(Engine.RECENT)
+            e.meet(e.folders(all))
             val left = ArrayList<FileItem>()
             for (d in e.sources) {
+                currentCoroutineContext().ensureActive()
                 val on = d.id in e.store.picked
                 val n: Int; val sub: String
                 if (on) { val p = e.plan(d); n = p.matches.size; sub = if (n == 0) "All sorted" else "%,d to sort".format(n); if (d.inbox) left += p.unsorted }
@@ -159,9 +193,15 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
             }
             val inbox = left.filter { it.path !in skipped }.sortedByDescending { it.modified }
             set { it.copy(inbox = inbox, bins = bins(inbox), busy = false, trash = e.trash.list(), sessions = e.history.all(), now = now()) }
+            seen = all.mark to at
         }
+        dig()
+    }
+
+    /** The slow part: copies, songs, memes and the rest. */
+    private fun dig() {
         deep?.cancel()
-        deep = background { scan?.join(); look() }
+        deep = background(calm) { scan?.join(); look() }
     }
 
     /** The folders most likely to be wanted for the file on top: where others like it went, then what suits its type. */
@@ -182,7 +222,9 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         // This run's own job. The field may still hold the one it replaced.
         val job = currentCoroutineContext()[Job]
         fun off() = job?.isActive == false
-        val all = e.everything(::off); index = all
+        val all = e.survey(Engine.RECENT, ::off).files
+        if (off()) return
+        index = all
         if (it.screen == Screen.SEARCH) search(it.query)
         val t = now()
         set { it.copy(large = all.filter { f -> Engine.isLarge(f, t) }.sortedByDescending { f -> f.size }) }
@@ -193,7 +235,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         songs(all)
         if (off()) return
 
-        val same = Duplicates.identical(all, e.place, cancelled = ::off)
+        val same = Duplicates.identical(all, e.place, sums = e.sums, cancelled = ::off)
         val seen = ArrayList<Seen>()
         for (f in all) { if (off()) return; if (f.kind == Kind.IMAGE) e.media.picture(f)?.let(seen::add) }
         memes(seen)
@@ -235,7 +277,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     private fun learn(all: List<FileItem>) {
         if (learning?.isActive == true) return
-        learning = background {
+        learning = background(calm) {
             val me = currentCoroutineContext()[Job]
             val done = e.learn(candidates(all), { me?.isActive == false }, rounds = 30) { left -> set { it.copy(genreNote = "Looking up ${files(left, "artist")}…") }; if (left % 5 == 0) songs(all) }
             set { it.copy(genreNote = when (done) { Engine.Learned.ALL -> ""; Engine.Learned.OFFLINE -> "Offline. Some artists will wait."; else -> "Some artists will be looked up later." }) }
@@ -270,7 +312,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
             Screen.TYPES -> { set { it.copy(screen = s, sheet = null, typed = emptySet(), found = null) }; loadTypes() }
             Screen.EMPTY -> { set { it.copy(screen = s, sheet = null, spared = emptySet()) }; background { findEmpties() } }
             Screen.MERGE -> { set { it.copy(screen = s, marked = emptySet(), spots = null) }; loadSpots() }
-            Screen.TRASH -> background { val t = e.trash.list(); set { it.copy(screen = s, trash = t, now = now()) } }
+            Screen.TRASH -> { set { it.copy(screen = s, sheet = null) }; background { val t = e.trash.list(); set { it.copy(trash = t, now = now()) } } }
             Screen.INBOX -> set { it.copy(screen = s, sheet = null, picked = emptySet()) }
             Screen.LARGE, Screen.SEARCH -> { set { it.copy(screen = s, picked = emptySet()) }; if (s == Screen.SEARCH) search(it.query) }
             else -> set { it.copy(screen = s, sheet = null) }

@@ -2,6 +2,8 @@ package com.chimezie.tidy.core.browse
 
 import com.chimezie.tidy.core.Mover
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 
 /** One row in a folder. [items] is how many things a folder holds, or null when Android won't say. */
 data class Entry(val path: String, val folder: Boolean, val size: Long, val modified: Long, val items: Int? = null) {
@@ -19,8 +21,9 @@ object Listing {
     }
 
     fun entry(f: File, hidden: Boolean): Entry {
-        val folder = f.isDirectory
-        return Entry(f.path, folder, if (folder) 0 else f.length(), f.lastModified(), if (folder) f.list()?.count { shown(it, hidden) } else null)
+        val a = runCatching { Files.readAttributes(f.toPath(), BasicFileAttributes::class.java) }.getOrNull()
+        val folder = a?.isDirectory ?: f.isDirectory
+        return Entry(f.path, folder, if (folder) 0 else a?.size() ?: f.length(), a?.lastModifiedTime()?.toMillis() ?: f.lastModified(), if (folder) f.list()?.count { shown(it, hidden) } else null)
     }
 
     /** Tidy's own half-made copies are never listed, hidden files or not. */
