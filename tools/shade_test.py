@@ -25,16 +25,19 @@ def clear(): sh("service call notification 1"); time.sleep(2)
 adb("root"); time.sleep(3); adb("wait-for-device")
 sh("mkdir -p /sdcard/Many /sdcard/Target; cd /sdcard/Many; for i in $(seq 9000); do echo $i > f$i.txt; done; echo hi > /sdcard/Target/one.txt; mkdir -p /sdcard/Few; dd if=/dev/zero of=/sdcard/Few/film.mp4 bs=1M count=300")
 for apk in apks:
-    print(f"\n{apk}", flush=True)
     adb("uninstall", APP); adb("install", "-g", apk); sh(f"appops set {APP} MANAGE_EXTERNAL_STORAGE allow"); sh("rm -rf /sdcard/Target/*")
-    start(); tap("Get started"); find("Open settings"); sh("input keyevent HOME"); time.sleep(1); start(); tap("Look through \\d+ folders?"); find("Categories"); time.sleep(20)
-    sh("cmd notification post -t Other other Something"); sh("input keyevent HOME"); shade(True); watch("another app's notification only", 12); shade(False)
-    def copy(what):
-        sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0"); time.sleep(2); hold(what); tap("Copy"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Target"); time.sleep(2); tap("Copy \\d+ here|Copy .* here"); time.sleep(1)
-    copy("Many"); sh("input keyevent HOME"); shade(True); watch("while copying 9,000 files", 12)
-    for _ in range(90):
-        if re.search(r"copied", sh("dumpsys notification --noredact | grep android.title")): break
-        time.sleep(4)
-    time.sleep(8); watch("just after it finished", 12); time.sleep(75); watch("a minute later", 20); shade(False)
-    print("  services:", sh(f"dumpsys activity services {APP} | grep ServiceRecord").strip() or "none left running")
-    print("  busiest threads:", sh(f"top -H -b -n 1 -p {pid(APP)} | tail -n +6 | head -4").replace("\n", " | "))
+    start(); tap("Get started"); find("Open settings"); sh("input keyevent HOME"); time.sleep(1); start(); tap("Look through \\d+ folders?"); find("Categories"); time.sleep(10)
+    def entries(): return [(m, t) for m, t in re.findall(r"NotificationRecord\\(\\S+ pkg=" + APP + r".*? id=(\\d+).*?android.title=String \\((.*?)\\)", sh("dumpsys notification --noredact"), re.S)]
+    def copy(what, leave=True):
+        sh("rm -rf /sdcard/Target/*"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0"); time.sleep(2); hold(what); tap("Copy"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Target"); time.sleep(2); tap("Copy \\d+ here|Copy .* here")
+        if leave: sh("input keyevent HOME")
+    for what in ("Few", "Many"):
+        copy(what)
+        for i in range(120):
+            e = entries(); 
+            if i < 3 or any("copied" in t for _, t in e): print(f"  {what} {i}: {e}", flush=True)
+            if any("copied" in t for _, t in e): break
+            time.sleep(1)
+        time.sleep(3); print(f"  {what} settled: {entries()}"); print(sh("dumpsys notification --noredact | grep -B2 -A12 'NotificationRecord.*" + APP + "' | head -40"))
+        start(); time.sleep(3); print(f"  {what} after opening Tidy: {entries()}")
+    copy("Few", False); time.sleep(15); print(f"  copied while Tidy is open: {entries()}")
