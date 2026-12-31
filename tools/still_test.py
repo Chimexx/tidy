@@ -8,7 +8,7 @@ def pid(n): return sh(f"pidof {n}").split()[0]
 def ms(p): return sum(map(int, sh(f"cat /proc/{p}/stat").rsplit(")", 1)[1].split()[11:13])) * 10
 def drawn(n): m = re.search(r"Total frames rendered: (\d+)", sh(f"dumpsys gfxinfo {n}")); return int(m[1]) if m else 0
 def entries(): return re.findall(r"NotificationRecord\(\S+ pkg=com\.chimezie\.tidy .{0,60}?id=(\d+)", sh("dumpsys notification --noredact"))
-def titles(): return [t for t in re.findall(r"android.title=String \((.*?)\)", sh("dumpsys notification --noredact")) if "moved" in t or "Moving" in t or "Finishing" in t]
+def titles(): return [t for t in re.findall(r"android.title=String \((.*?)\)", sh("dumpsys notification --noredact")) if "moved" in t or "copied" in t or "Copying" in t or "Moving" in t or "Finishing" in t]
 def watch(name, secs=20):
     sh("logcat -b events -c"); sh(f"dumpsys gfxinfo {UI} reset"); sh(f"dumpsys gfxinfo {APP} reset"); u, a = pid(UI), pid(APP); b = ms(u), ms(a); time.sleep(secs); e = ms(u), ms(a)
     ev = [l for l in sh("logcat -d -b events").splitlines() if "notification_" in l]
@@ -25,6 +25,13 @@ for apk in apks:
     def move():
         sh("rm -rf /sdcard/Target/* /sdcard/Few/*; echo hello > /sdcard/Few/letter.txt"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Few"); time.sleep(2)
         hold("letter.txt"); tap("Move"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Target"); time.sleep(2); tap("Move \\d+ here|Move .* here"); time.sleep(.2)
-    move(); time.sleep(6); shade(True); watch("moved, panel over Tidy"); shade(False)
-    sh("input keyevent HOME"); time.sleep(3); shade(True); watch("moved, panel over the home screen"); watch("the same, later", 60); shade(False)
-    move(); sh("input keyevent HOME"); time.sleep(6); shade(True); watch("left Tidy at once"); time.sleep(70); watch("over a minute later", 60); shade(False)
+    move(); time.sleep(6); shade(True); watch("moved while Tidy is open", 10); shade(False); sh("input keyevent HOME")
+    # Large enough to finish after Tidy has been left.
+    for n in range(3):
+        sh("rm -rf /sdcard/Target/* /sdcard/Few/*; cmd notification post -t Other other Something; dd if=/dev/urandom of=/sdcard/Few/film.mp4 bs=1M count=900"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Few"); time.sleep(3)
+        hold("film.mp4"); tap("Copy"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Target"); time.sleep(2); tap("Copy \\d+ here|Copy .* here"); sh("input keyevent HOME"); print("  left with", entries(), flush=True)
+        for _ in range(90):
+            if any("copied" in t for t in titles()): break
+            time.sleep(1)
+        time.sleep(5); shade(True); watch(f"finished after leaving Tidy, try {n + 1}", 20); shade(False)
+    start(); time.sleep(3); print("  after opening Tidy:", entries())
