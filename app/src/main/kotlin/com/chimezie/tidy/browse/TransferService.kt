@@ -21,8 +21,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Keeps the app alive while files move, and shows how far it has got. */
 class TransferService : Service() {
@@ -47,12 +49,14 @@ class TransferService : Service() {
         watching?.cancel()
         watching = scope.launch {
             val manager = getSystemService(NotificationManager::class.java)
+            val pace = Pace()
             while (true) {
                 val m = going ?: break
                 // A paused copy doesn't need the processor.
                 if (m.paused) awake?.let { if (it.isHeld) it.release() } else awake?.acquire(60_000)
-                manager.notify(Notices.MOVING, Notices.moving(this@TransferService, m))
-                delay(500)
+                if (pace.due(m)) manager.notify(Notices.MOVING, Notices.moving(this@TransferService, m))
+                // A second's rest, cut short when the work ends so nothing lingers.
+                withTimeoutOrNull(1_000) { merge(queue.moving, bin.moving).first { going == null } }
             }
             end()
         }
@@ -75,6 +79,24 @@ class TransferService : Service() {
         const val RESUME = "com.chimezie.tidy.RESUME"
         const val CANCEL = "com.chimezie.tidy.CANCEL"
     }
+}
+
+/**
+ * Decides when the progress in the notification panel is worth drawing again. The panel stutters a little at every change,
+ * so it is told only when the percentage or the wording moves, and otherwise every few seconds to keep the time left true.
+ */
+internal class Pace(private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private var last: Pair<String, Int>? = null
+    private var at = 0L
+
+    fun due(m: Moving): Boolean {
+        val now = Labels.headline(m) to (m.part * 100).toInt(); val time = clock()
+        if (now == last && (m.paused || time - at < STALE)) return false
+        last = now; at = time
+        return true
+    }
+
+    private companion object { const val STALE = 5_000L }
 }
 
 /** The app's two lines of work: copies and moves in one, deletes in the other, so a delete never waits for a long copy. */
