@@ -24,7 +24,4 @@ jobs:
           (nohup emulator -avd s21 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 -no-snapshot > emulator.log 2>&1 &)
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           sleep 30
-      - run: python3 -u tools/lag_test.py *.apk
-      - name: What it waits for
-        if: always()
-        run: pip install -q perfetto && python3 -u tools/lag_trace.py
+      - run: python3 -u tools/shade_test.py *.apk
