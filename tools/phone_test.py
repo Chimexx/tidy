@@ -164,7 +164,11 @@ hold("big.bin"); tap("small.txt"); see("2 selected"); shot("selected"); tap("Cop
 tap("New tab"); time.sleep(1); tap("Phone", 5) if find("Phone", 2) else None; tap("Target", scroll=8); tap("Copy 2 here"); sh("input keyevent HOME"); time.sleep(1); sh("cmd statusbar expand-notifications"); time.sleep(1); shot("copy-notification"); sh("cmd statusbar collapse")
 until(lambda: has("Target/big.bin") and has("Target/small.txt"), "copies both files with the app in the background", 120)
 note(sh(f"stat -c %s '{SD}/Target/big.bin'").strip() == "60000000", "the copy is complete"); note(has("Browse/big.bin"), "the originals stay")
-left = lambda: re.findall(r"NotificationRecord\(.*?pkg=" + APP, sh("dumpsys notification --noredact")); time.sleep(3); note(len(left()) == 1 and "copied" in sh("dumpsys notification --noredact | grep android.title"), "leaves one entry saying it copied"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); note(not left(), "opening Tidy clears it")
+# Large enough to finish after Tidy has been left, which is when an entry stays behind.
+entries = lambda: [r for r in sh("dumpsys notification --noredact").split("NotificationRecord(")[1:] if "pkg=" + APP in r[:200]]
+sh(f"mkdir -p {SD}/Films; dd if=/dev/urandom of={SD}/Films/film.mp4 bs=1M count=900"); sh(f"am start -W -n {APP}/.MainActivity --es open {SD}/Films"); time.sleep(3); hold("film.mp4"); tap("Copy"); sh(f"am start -W -n {APP}/.MainActivity --es open {SD}/Target"); time.sleep(2); tap("Copy 1 here|Copy .* here"); sh("input keyevent HOME")
+until(lambda: any("copied" in r for r in entries()), "says so once a copy is over", 120); time.sleep(5); note(len(entries()) == 1, "leaves one entry, and no group around it")
+sh(f"am start -W -n {APP}/.MainActivity --es open {SD}/Target"); time.sleep(3); note(not entries(), "opening Tidy clears it"); sh(f"rm -rf {SD}/Films {SD}/Target/film.mp4"); time.sleep(2)
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); hold("Tab Target"); time.sleep(1); tap("See all tabs"); time.sleep(1); shot("tabs"); tap("Done")
 tap("New folder or file"); tap("Folder"); time.sleep(1); sh("input text Made"); time.sleep(.5); shot("naming"); tap("Create"); until(lambda: has("Target/Made"), "makes a folder") or print("      made instead:", sh(f"ls {SD}/Target {SD}").split())
 hold("small.txt"); tap("Delete"); until(lambda: not has("Target/small.txt"), "Delete moves it to Trash"); tap("Undo"); until(lambda: has("Target/small.txt"), "Undo brings it back")
