@@ -107,5 +107,13 @@ class TouchTest {
     }
     @Test fun sortButton() { show("preview"); rule.onNodeWithText("Sort 148 files").performClick(); assertEquals(listOf("sort"), did) }
     @Test fun typingGoesAfterTheOldName() { show("name"); rule.onNode(hasSetTextAction() and isFocused()).performTextInput(" fees"); rule.waitForIdle(); assertEquals("School fees", did.last()) }
+    @Test fun typingReplacesASuggestedNameButNotItsEnding() {
+        var files by mutableStateOf(Sample.files.copy(sheet = com.chimezie.tidy.browse.Sheet.Name(com.chimezie.tidy.browse.Naming.FILE, "Note.txt")))
+        val act = object : com.chimezie.tidy.browse.BrowseDo {
+            override fun typed(text: String) { did += text; files = files.copy(sheet = (files.sheet as com.chimezie.tidy.browse.Sheet.Name).copy(text = text)) }
+        }
+        rule.setContent { TidyApp(Sample.base.copy(screen = com.chimezie.tidy.ui.Screen.BROWSE), on, Sample::look, browse = files, files = act) }; rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("List"); rule.waitForIdle(); assertEquals("List.txt", did.last())
+    }
     @Test fun tappingOutsideASheetClosesIt() { show("confirm"); rule.onNodeWithContentDescription("Close").performTouchInput { down(Offset(40f, 40f)); up() }; assertEquals(listOf("close"), did) }
 }

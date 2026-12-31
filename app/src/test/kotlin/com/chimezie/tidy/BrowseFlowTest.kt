@@ -68,6 +68,15 @@ class BrowseFlowTest {
 
     private fun view(path: String) { m.open("${root.path}/$path"); until("viewing $path") { ui.viewer != null && ui.viewer !is Viewer.Loading } }
 
+    @Test fun homeIsThereTheMomentTheAppOpens() {
+        start(); m.refresh(); until("home") { ui.home.recent.isNotEmpty() }; val was = ui.home
+        until("kept") { e.store.home != null }
+        m = BrowseModel(e, Transfers(e.transfer, run = { it.run() }), { listOf(Volume("Phone", root.path, 0, 0, false)) })
+        assertEquals("shown before anything is read", was, ui.home)
+        // Home is brought up to date afterwards.
+        put("Download/new.pdf"); e.forget(); m.refresh(); until("updated") { ui.home.recent.any { it.name == "new.pdf" } }
+    }
+
     @Test fun editsATextFileAndAsksBeforeDroppingChanges() {
         put("Download/list.txt", "rice"); start(); view("Download/list.txt")
         m.edit(true); m.draft("rice\nbeans"); assertTrue((ui.viewer as Viewer.Text).changed)

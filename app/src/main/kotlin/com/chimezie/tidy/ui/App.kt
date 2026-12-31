@@ -112,7 +112,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
         val b = rememberBackdrop()
         Box(Modifier.fillMaxSize().background(c.bg)) {
             Box(Modifier.fillMaxSize().behindGlass(b)) {
-                AnimatedContent(ui.screen, transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(320, easing = CubicBezierEasing(.2f, .8f, .2f, 1f)), .965f)) togetherWith fadeOut(tween(120)) }, label = "screen") { s ->
+                AnimatedContent(ui.screen, transitionSpec = { (fadeIn(tween(130)) + scaleIn(tween(220, easing = CubicBezierEasing(.2f, .8f, .2f, 1f)), .975f)) togetherWith fadeOut(tween(70)) }, label = "screen") { s ->
                     // The same object when nothing differs, so a page that hasn't changed isn't rebuilt.
                     val here = if (s == ui.screen) ui else ui.copy(screen = s)
                     when (s) {

@@ -374,6 +374,15 @@ class FlowTest {
         val d = ui.dupes!!.single(); assertEquals("400×400", d.group.versions[d.keep!!].quality); assertEquals("art.png", d.newName)
     }
 
+    @Test fun comingBackOnlyLooksAgainWhenSomethingChanged() {
+        put("Download/Lease.pdf"); start(); val was = ui.sources
+        fun away() { e.forget(); m.resumed() }
+        val until = System.currentTimeMillis() + 1_500; away()
+        while (System.currentTimeMillis() < until) { shadowOf(Looper.getMainLooper()).idle(); assertFalse("nothing changed, so nothing is done again", ui.busy); Thread.sleep(5) }
+        assertEquals(was, ui.sources)
+        put("Download/Rent.pdf"); away(); until("the new file is seen") { ui.sources.first { it.id == "downloads" }.count == 2 }
+    }
+
     @Test fun historyCanUndoOneFile() {
         put("Download/a.pdf"); put("Download/b.pdf"); start()
         m.openSource("downloads"); until("preview") { ui.screen == Screen.PREVIEW }; m.sort(); until("done") { ui.screen == Screen.DONE }

@@ -165,7 +165,7 @@ tap("New tab"); time.sleep(1); tap("Phone", 5) if find("Phone", 2) else None; ta
 until(lambda: has("Target/big.bin") and has("Target/small.txt"), "copies both files with the app in the background", 120)
 note(sh(f"stat -c %s '{SD}/Target/big.bin'").strip() == "60000000", "the copy is complete"); note(has("Browse/big.bin"), "the originals stay")
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); hold("Tab Target"); time.sleep(1); tap("See all tabs"); time.sleep(1); shot("tabs"); tap("Done")
-tap("New folder or file"); tap("Folder"); time.sleep(1); sh("input text Made"); time.sleep(.5); tap("Create"); until(lambda: has("Target/Made"), "makes a folder")
+tap("New folder or file"); tap("Folder"); time.sleep(1); sh("input text Made"); time.sleep(.5); shot("naming"); tap("Create"); until(lambda: has("Target/Made"), "makes a folder") or print("      made instead:", sh(f"ls {SD}/Target {SD}").split())
 hold("small.txt"); tap("Delete"); until(lambda: not has("Target/small.txt"), "Delete moves it to Trash"); tap("Undo"); until(lambda: has("Target/small.txt"), "Undo brings it back")
 
 print("\nFiles from other apps")
