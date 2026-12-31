@@ -44,6 +44,7 @@ class TransferService : Service() {
             CANCEL -> if (queue.moving.value != null) queue.cancel() else bin.cancel()
         }
         Notices.channels(this)
+        Notices.working = true
         startForeground(Notices.MOVING, Notices.moving(this, going), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         if (awake == null) awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tidy:transfer").apply { setReferenceCounted(false) }
         watching?.cancel()
@@ -65,14 +66,18 @@ class TransferService : Service() {
 
     private fun end() {
         awake?.let { if (it.isHeld) it.release() }
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        // The progress turns into the result where it stands, so the panel never has one entry leave while another arrives.
+        val last = Notices.last
+        stopForeground(if (last != null) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
+        Notices.working = false
+        if (last != null) Notices.leave(this, last)
         stopSelf()
     }
 
     /** Android 15 allows this kind of work a few hours a day. The queue waits until Tidy is opened again. */
     override fun onTimeout(startId: Int, fgsType: Int) { queue.pause(); bin.pause(); watching?.cancel(); end() }
 
-    override fun onDestroy() { scope.cancel(); awake?.let { if (it.isHeld) it.release() }; super.onDestroy() }
+    override fun onDestroy() { scope.cancel(); Notices.working = false; awake?.let { if (it.isHeld) it.release() }; super.onDestroy() }
 
     companion object {
         const val PAUSE = "com.chimezie.tidy.PAUSE"
@@ -120,8 +125,25 @@ object Queue {
 }
 
 object Notices {
+    /** Progress, and then its result, share one entry. */
     const val MOVING = 41
     private const val DONE = 42
+    /** The result to leave in the panel once the work is over. */
+    @Volatile var last: Notification? = null
+    /** Whether the service holds the entry, and so will leave the result itself. */
+    @Volatile var working = false
+    @Volatile private var onScreen = false
+
+    /** Tidy came to the front. Whatever was waiting to be read there has now been seen. */
+    fun opened(c: Context) {
+        onScreen = true; last = null
+        if (!working) c.getSystemService(NotificationManager::class.java).cancel(MOVING)
+    }
+    fun closed() { onScreen = false }
+
+    /** Posting is refused quietly if the person has turned notifications off. */
+    fun leave(c: Context, n: Notification) { runCatching { c.getSystemService(NotificationManager::class.java).notify(MOVING, n) } }
+
     private const val CHANNEL = "copying"
     /** The extra that asks the app to open a folder. */
     const val OPEN = "open"
@@ -161,10 +183,11 @@ object Notices {
     }
 
     fun finished(c: Context, f: Finished) {
-        val (title, text) = summary(f) ?: return
+        // Tidy itself says how it went when it's open, so nothing is left behind in the panel.
+        val (title, text) = summary(f).takeIf { !onScreen } ?: return run { last = null }
         channels(c)
-        val n = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_status).setContentTitle(title).setContentText(text).setAutoCancel(true).setContentIntent(open(c, f.request.into, DONE)).build()
-        // Posting is refused quietly if the person has turned notifications off.
-        runCatching { c.getSystemService(NotificationManager::class.java).notify(DONE, n) }
+        val n = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_status).setContentTitle(title).setContentText(text).setShowWhen(true).setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(open(c, f.request.into, DONE)).build()
+        last = n
+        if (!working) leave(c, n)
     }
 }
