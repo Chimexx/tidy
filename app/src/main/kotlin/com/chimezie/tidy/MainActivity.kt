@@ -103,9 +103,9 @@ class MainActivity : ComponentActivity() {
     private val cards = object : StorageManager.StorageVolumeCallback() {
         override fun onStateChanged(volume: StorageVolume) { files.refresh() }
     }
-    override fun onStart() { super.onStart(); getSystemService(StorageManager::class.java)?.registerStorageVolumeCallback(mainExecutor, cards) }
+    override fun onStart() { super.onStart(); Notices.opened(this); getSystemService(StorageManager::class.java)?.registerStorageVolumeCallback(mainExecutor, cards) }
     // While Tidy is away, any app can change anything.
-    override fun onStop() { Engine.get(applicationContext).forget(); getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cards); super.onStop() }
+    override fun onStop() { Notices.closed(); Engine.get(applicationContext).forget(); getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cards); super.onStop() }
 
     override fun onResume() { super.onResume(); model.resumed(); files.refresh() }
 
