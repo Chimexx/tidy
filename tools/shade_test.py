@@ -27,7 +27,7 @@ sh("mkdir -p /sdcard/Many /sdcard/Target; cd /sdcard/Many; for i in $(seq 9000);
 for apk in apks:
     adb("uninstall", APP); adb("install", "-g", apk); sh(f"appops set {APP} MANAGE_EXTERNAL_STORAGE allow"); sh("rm -rf /sdcard/Target/*")
     start(); tap("Get started"); find("Open settings"); sh("input keyevent HOME"); time.sleep(1); start(); tap("Look through \\d+ folders?"); find("Categories"); time.sleep(10)
-    def entries(): return [(m, t) for m, t in re.findall(r"NotificationRecord\\(\\S+ pkg=" + APP + r".*? id=(\\d+).*?android.title=String \\((.*?)\\)", sh("dumpsys notification --noredact"), re.S)]
+    def entries(): return [(m[1], (re.search(r"android.title=String \((.*?)\)", r) or [0, "?"])[1]) for r in sh("dumpsys notification --noredact").split("NotificationRecord(")[1:] if "pkg=" + APP in r[:200] and (m := re.search(r" id=(\d+)", r))]
     def copy(what, leave=True):
         sh("rm -rf /sdcard/Target/*"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0"); time.sleep(2); hold(what); tap("Copy"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Target"); time.sleep(2); tap("Copy \\d+ here|Copy .* here")
         if leave: sh("input keyevent HOME")
