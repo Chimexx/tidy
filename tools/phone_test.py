@@ -76,7 +76,7 @@ ARTISTS = ["Burna Boy", "Wizkid", "Davido", "Asake", "Tems", "Rema", "Olamide", 
 
 W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]); D = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160
 print(f"Android {sh('getprop ro.build.version.release').strip()}, {W}x{H}, {W/D:.0f} dp wide")
-adb("install", "-r", APK, check=True); sh("logcat -c")
+adb("install", "-r", "-g", APK, check=True); sh("logcat -c")
 for f in ["Tenancy agreement.pdf", "installer.apk", "notes.docx", "mystery.xyz"]: put("Download/" + f)
 put("Download/holiday.png", png(240, 180, 0)); put("Download/tour (1).mp4", b"same film" * 9000); put("Movies/Videos/tour.mp4", b"same film" * 9000)
 put("Download/Lease.pdf", b"new lease"); put("Documents/PDFs/Lease.pdf", b"old lease"); put("Download/half.pdf.crdownload")

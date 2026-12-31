@@ -66,11 +66,12 @@ class TransferService : Service() {
 
     private fun end() {
         awake?.let { if (it.isHeld) it.release() }
-        // The progress turns into the result where it stands, so the panel never has one entry leave while another arrives.
+        // The progress turns into the result where it stands. Two entries, even for a moment, make Android wrap them in a
+        // group that then stays behind. The result goes in before the service lets go, since letting go shows the service's own last entry again.
         val last = Notices.last
-        stopForeground(if (last != null) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
+        val shown = last != null && runCatching { startForeground(Notices.MOVING, last, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }.isSuccess
+        stopForeground(if (shown) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
         Notices.working = false
-        if (last != null) Notices.leave(this, last)
         stopSelf()
     }
 
