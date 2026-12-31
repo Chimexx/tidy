@@ -27,11 +27,12 @@ for apk in apks:
         hold("letter.txt"); tap("Move"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Target"); time.sleep(2); tap("Move \\d+ here|Move .* here"); time.sleep(.2)
     move(); time.sleep(6); shade(True); watch("moved while Tidy is open", 10); shade(False); sh("input keyevent HOME")
     # Large enough to finish after Tidy has been left.
-    for n in range(3):
+    for n in range(6):
         sh("rm -rf /sdcard/Target/* /sdcard/Few/*; cmd notification post -t Other other Something; dd if=/dev/urandom of=/sdcard/Few/film.mp4 bs=1M count=900"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Few"); time.sleep(3)
         hold("film.mp4"); tap("Copy"); sh(f"am start -W -n {APP}/.MainActivity --es open /storage/emulated/0/Target"); time.sleep(2); tap("Copy \\d+ here|Copy .* here"); sh("input keyevent HOME"); print("  left with", entries(), flush=True)
         for _ in range(90):
             if any("copied" in t for t in titles()): break
             time.sleep(1)
         time.sleep(5); shade(True); watch(f"finished after leaving Tidy, try {n + 1}", 20); shade(False)
+    print("  can be swiped away:", not re.search(r"flags=\S*(ONGOING|NO_CLEAR|FOREGROUND)", (re.search(r"NotificationRecord\(\S+ pkg=com\.chimezie\.tidy .*?flags=\S+", sh("dumpsys notification --noredact"), re.S) or [""])[0]))
     start(); time.sleep(3); print("  after opening Tidy:", entries())
