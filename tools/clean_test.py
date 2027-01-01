@@ -97,7 +97,7 @@ sh(f"am start -n {APP}/.MainActivity"); see("Let Tidy use it"); see("Allow"); sh
 tap("Allow all the time|Allow"); see("Safe to clear", 60); shot("found"); print("   ", [s for s, *_ in nodes()])
 KEEP = {"com.google.android.youtube": "YouTube", "com.google.android.apps.messaging": "Messages"}
 tap("App caches"); time.sleep(2); shot("apps"); note(len(nodes()) > 4, "lists apps"); print("   ", [s for s, *_ in nodes()][:40]); 
-for n in KEEP.values(): tap_last(n)
+for who in KEEP.values(): tap_last(who)
 time.sleep(1); shot("picked"); print("   ", [s for s, *_ in nodes()][:12])
 adb("shell", "settings put secure enabled_accessibility_services com.example/.Reader")
 T0 = time.time(); confirm(); time.sleep(4); shot("tapping"); print("   ", [s for s, *_ in nodes()])
