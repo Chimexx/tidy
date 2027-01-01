@@ -15,10 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,7 +78,7 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
             val some = !clean.apps.isNullOrEmpty(); val ready = clean.link == Link.READY
             Page(on::back, title, null, if (clean.picked.isNotEmpty()) "Clear ${Sizes.text(clean.caches)}" else null, ready, { on.sure(sheet(clean)) { run.clear() } }, gear) {
                 if (!ready) item("off") { Note("Shizuku has stopped", "Probably after a restart. Start it to clear app caches.", "Start it") { on.place(Place.SHIZUKU) } }
-                if (clean.failed) item("failed") { Note("Nothing was cleared", "Tidy couldn’t get through to Android. Try once more.") }
+                if (clean.failed) item("failed") { Note("Nothing was cleared", clean.why ?: "Android didn’t clear anything. Try once more.") }
                 item("sum") {
                     if (some) Sum(Sizes.text(clean.caches), if (clean.oneByOne) "picked, of ${Sizes.text(clean.apps.orEmpty().sumOf { it.bytes })}" else "can go") else Sum("All clear", "No app caches to clear right now")
                     SpaceBar(clean.room, clean.caches)
@@ -90,7 +87,7 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
                 if (some) item("safe") {
                     Head("Safe to clear")
                     Row3(Modifier.tap(sink = .99f) { on.go(Screen.CLEAN_APPS) }, line = false) {
-                        GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "${chosen(clean)}. Tap to choose"); T(Sizes.text(clean.caches), size = 14.sp, color = c.mute)
+                        GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", if (clean.oneByOne) "${clean.picked.size} of ${clean.apps.orEmpty().size} picked" else "${chosen(clean)}, tap to pick"); T(Sizes.text(clean.caches), size = 14.sp, color = c.mute)
                         Check(clean.picked.isNotEmpty(), "All app caches") { run.pickAll(clean.picked.isEmpty()) }
                     }
                 }
@@ -101,7 +98,7 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
         Stage.DONE -> Page(on::back, title, null, "Done", onAction = { run.finish(); on.go(Screen.SORT) }, right = gear) {
             item("sum") { Gap(6.dp); Sum(Sizes.text(clean.freed), "freed on your phone", big = true); SpaceBar(clean.room, 0); Ends("${Sizes.text(clean.room.used)} used, was ${Sizes.text(clean.was.used)}", "${Sizes.text(clean.room.free)} free") }
             item("went") { Head("What went"); Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Apps refill these over time"); T(Sizes.text(clean.freed), size = 14.sp, color = c.mute) } }
-            if (clean.missed > 0) item("missed") { Note("${Labels.count(clean.missed, "app")} couldn’t be cleared", "Android keeps some of its own apps closed even in Settings.") }
+            if (clean.missed > 0) item("missed") { Note("${Labels.count(clean.missed, "app")} couldn’t be cleared", clean.why ?: "Settings wouldn’t clear them.") }
             decide(ui, on)
         }
     }
@@ -110,7 +107,7 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
 private fun chosen(clean: CleanUi) = clean.apps.orEmpty().size.let { n -> if (clean.oneByOne) "${clean.picked.size} of ${Labels.count(n, "app")}" else Labels.count(n, "app") }
 /** Roughly how long the chosen apps take, since each has its own page in Settings. */
 private fun minutes(n: Int) = (n * 3 + 30) / 60
-private fun sheet(clean: CleanUi) = Sheet.Confirm("Clear ${Sizes.text(clean.caches)}?", "Chats, logins and settings stay, and apps make new caches as you use them." + if (!clean.oneByOne) "" else " Tidy clears the ${Labels.count(clean.picked.size, "app")} you picked one by one in Settings, which takes ${minutes(clean.picked.size).let { if (it <= 1) "about a minute" else "about $it minutes" }}. Keep the screen on.", "Clear ${Sizes.text(clean.caches)}")
+private fun sheet(clean: CleanUi) = Sheet.Confirm("Clear ${Sizes.text(clean.caches)}?", "Chats, logins and settings stay, and apps make new caches as you use them." + if (!clean.oneByOne) "" else " Tidy clears the ${Labels.count(clean.picked.size, "app")} you picked one by one, which takes ${minutes(clean.picked.size).let { if (it <= 1) "about a minute" else "about $it minutes" }}. Stay in Tidy until it’s done.", "Clear ${Sizes.text(clean.caches)}")
 private fun usedOf(r: Room) = "${Sizes.text(r.used)} of ${Sizes.text(r.total)} used"
 
 @Composable
@@ -143,7 +140,7 @@ internal fun Ends(a: String, b: String) = Row(Modifier.fillMaxWidth().padding(to
 @Composable
 private fun Note(title: String, text: String, button: String? = null, go: () -> Unit = {}) =
     Row(Modifier.padding(top = 4.dp, bottom = 12.dp).fillMaxWidth().background(c.fill, RoundedCornerShape(20.dp)).padding(18.dp, 14.dp, 10.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 8.dp)) { T(title, weight = 600); T(text, size = 14.sp, color = c.mute, lines = 3) }
+        Column(Modifier.weight(1f).padding(end = 8.dp)) { T(title, weight = 600); T(text, size = 14.sp, color = c.mute, lines = 6) }
         if (button != null) Box(Modifier.height(44.dp).tap(onClick = go).padding(horizontal = 8.dp), Alignment.Center) { T(button, size = 14.sp, weight = 600, color = c.accent) }
     }
 
@@ -191,17 +188,6 @@ private fun Going(clean: CleanUi) = Column {
     Head("Working on", 24.dp)
     if (now != null) Row3(line = false) { AppIcon(now); T(now.name, Modifier.weight(1f), weight = 600); T(Sizes.text(now.bytes), size = 14.sp, color = c.mute) }
     else Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Clearing now") }
-}
-
-/** Covers Settings while chosen apps are cleared in it, so its pages don't flash past. */
-@Composable
-fun ClearingCover(clean: CleanUi, stop: () -> Unit) = Box(Modifier.fillMaxSize().background(c.bg).tap(sink = 1f) {}) {
-    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp)) {
-        T("Clearing", Modifier.padding(top = 14.dp, bottom = 16.dp), 20.sp, 600)
-        Going(clean)
-        T("Tidy is tapping “Clear cache” in Settings for you. It comes back when it’s done.", Modifier.padding(top = 16.dp), 14.5.sp, color = c.mute, lines = 3)
-    }
-    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)) { Floating("Stop", onClick = stop) }
 }
 
 /** Which apps to clear. What is unticked stays so next time. */

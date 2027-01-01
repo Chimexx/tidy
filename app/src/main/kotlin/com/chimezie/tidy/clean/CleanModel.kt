@@ -28,7 +28,7 @@ data class CleanUi(
     /** Apps whose cache stays. */
     val kept: Set<String> = emptySet(),
     /** While chosen apps are cleared one by one: which one it has come to, out of [of]. */
-    val at: Int = 0, val of: Int = 0, val missed: Int = 0,
+    val at: Int = 0, val of: Int = 0, val missed: Int = 0, val why: String? = null,
     val freed: Long = 0, val was: Room = Room(0, 0), val failed: Boolean = false,
 ) {
     /** What is ticked. */
@@ -118,25 +118,25 @@ class CleanModel(private val reach: Reach, private val caches: Caches, private v
     override fun clear() {
         val before = state.value
         if (before.stage != Stage.RESULTS || before.picked.isEmpty()) return
-        state.update { it.copy(stage = Stage.CLEARING, failed = false, at = 0, of = if (before.oneByOne) before.picked.size else 0, missed = 0) }
+        state.update { it.copy(stage = Stage.CLEARING, failed = false, at = 0, of = if (before.oneByOne) before.picked.size else 0, missed = 0, why = null) }
         work = viewModelScope.launch(io) {
             val began = now(); val was = caches.room(); stopped = false
-            val missed = if (before.oneByOne) tap(before.picked) else if (reach.clearCaches()) 0 else null
+            val tapped = if (before.oneByOne) tap(before.picked) else Tapped(if (reach.clearCaches()) emptyList() else before.picked)
             delay((pace - (now() - began)).coerceAtLeast(0))
             // What was really freed, not what was hoped for: the same apps are measured again.
             val left = caches.read(before.kept); val ids = before.picked.map { it.id }.toSet()
             val freed = (before.caches - left.sumOf { if (it.id in ids) it.bytes else 0 }).coerceAtLeast(0)
             lookedAt = now()
-            state.update { it.copy(stage = if (missed != null && freed > 0) Stage.DONE else Stage.RESULTS, apps = left, room = caches.room(), was = was, freed = freed, missed = missed ?: 0, failed = missed == null || freed == 0L && !stopped) }
+            state.update { it.copy(stage = if (freed > 0) Stage.DONE else Stage.RESULTS, apps = left, room = caches.room(), was = was, freed = freed, missed = tapped.missed.size, why = tapped.why, failed = freed == 0L && !stopped) }
         }
     }
 
     private var stopped = false
-    /** How many of [apps] couldn't be cleared, or null if it couldn't begin. Stopping it early isn't a failure. */
-    private suspend fun tap(apps: List<AppCache>): Int? = coroutineScope {
+    /** Stopping it early isn't a failure. */
+    private suspend fun tap(apps: List<AppCache>): Tapped = coroutineScope {
         val job = async { taps.clear(apps) { i -> state.update { it.copy(at = i + 1) } } }
         tapping = job
-        try { job.await()?.size } catch (e: CancellationException) { ensureActive(); stopped = true; 0 } finally { tapping = null }
+        try { job.await() } catch (e: CancellationException) { ensureActive(); stopped = true; Tapped(emptyList()) } finally { tapping = null }
     }
 
     override fun finish() = state.update { it.copy(stage = Stage.RESULTS) }

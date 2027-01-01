@@ -4,6 +4,7 @@ import com.chimezie.tidy.clean.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,14 +19,15 @@ class CleanTest {
         override fun ask() { link.value = Link.READY }
         override suspend fun clearCaches(): Boolean { wait?.await(); cleared++; if (works) onClear(); return works }
         override suspend fun allowSizes() = onAllow()
-        override suspend fun allowTaps(service: String) = true
+        var hands: Hands? = null
+        override suspend fun hands() = hands
     }
     private inner class FakeTaps : Taps {
-        var asked: List<String>? = null; var missed = emptyList<String>(); var begins = true; var wait: CompletableDeferred<Unit>? = null
-        override suspend fun clear(apps: List<AppCache>, at: (Int) -> Unit): List<AppCache>? {
-            asked = apps.map { it.id }; if (!begins) return null
+        var asked: List<String>? = null; var missed = emptyList<String>(); var wait: CompletableDeferred<Unit>? = null
+        override suspend fun clear(apps: List<AppCache>, at: (Int) -> Unit): Tapped {
+            asked = apps.map { it.id }
             apps.forEachIndexed { i, a -> at(i); if (i == 1) wait?.await(); if (a.id !in missed) caches.apps = caches.apps - a }
-            return apps.filter { it.id in missed }
+            return apps.filter { it.id in missed }.let { Tapped(it, if (it.isEmpty()) null else "no button") }
         }
     }
     private class FakeKeep : Keep { override var kept = emptySet<String>() }
@@ -116,12 +118,25 @@ class CleanTest {
         model.opened(); model.pick("c"); model.clear(); assertEquals(1, now.missed); assertEquals(300, now.freed)
     }
 
-    @Test fun whenTappingCannotBeginItSaysSo() { taps.begins = false; model.opened(); model.pick("b"); model.clear(); assertEquals(Stage.RESULTS, now.stage); assertTrue(now.failed) }
-
-    @Test fun aScreenReaderStaysOn() {
-        val own = "com.chimezie.tidy/com.chimezie.tidy.clean.TapService"
-        assertEquals(own, Helper.beside("null\n", own)); assertEquals("a/b:$own", Helper.beside("a/b\n", own)); assertEquals("a/b:$own", Helper.beside("$own:a/b", own))
+    @Test fun whenNothingCouldBeTappedItSaysWhy() {
+        taps.missed = listOf("a"); model.opened(); model.pick("b"); model.clear()
+        assertEquals(Stage.RESULTS, now.stage); assertTrue(now.failed); assertEquals("no button", now.why)
     }
+
+    /** A phone that works only as [works] says: whether the screen is hidden, and which app. */
+    private class FakeHands(val works: (Boolean, String) -> Boolean) : Hands {
+        var hidden = false; var closed = 0; val tried = ArrayList<String>()
+        override fun open(hidden: Boolean): String? { this.hidden = hidden; return null }
+        override fun clear(app: AppCache): String? { tried += app.id; return if (works(hidden, app.id)) null else "no Storage" }
+        override fun close() { closed++ }
+    }
+    private val five = ('a'..'e').map { AppCache("$it", "$it", 9) }
+    private fun tap(h: FakeHands) = runBlocking { reach.hands = h; PhoneTaps(reach).clear(five) {} }
+
+    @Test fun workingUnseenItStaysUnseen() { val h = FakeHands { _, id -> id != "c" }; val r = tap(h); assertEquals(listOf("c"), r.missed.map { it.id }); assertTrue(h.hidden); assertEquals(5, h.tried.size); assertTrue(h.closed > 0) }
+    @Test fun aPhoneWithoutHiddenScreensIsClearedInSight() { val h = FakeHands { hidden, _ -> !hidden }; assertEquals(0, tap(h).missed.size); assertFalse(h.hidden) }
+    @Test fun itGivesUpSoonWhenNothingWorks() { val h = FakeHands { _, _ -> false }; val r = tap(h); assertEquals(5, r.missed.size); assertEquals(4, h.tried.size); assertEquals("a: no Storage", r.why) }
+    @Test fun withoutShizukuNothingIsTapped() = assertEquals(5, runBlocking { PhoneTaps(reach).clear(five) {} }.missed.size)
 
     @Test fun itWaitsForShizuku() {
         reach.link.value = Link.ASKING; model.opened(); assertEquals(0, caches.reads)

@@ -44,9 +44,7 @@ import com.chimezie.tidy.clean.PhoneCaches
 import com.chimezie.tidy.clean.PhoneTaps
 import com.chimezie.tidy.clean.ShizukuReach
 import com.chimezie.tidy.data.Engine
-import com.chimezie.tidy.ui.ClearingCover
 import com.chimezie.tidy.ui.Place
-import com.chimezie.tidy.ui.Skin
 import com.chimezie.tidy.ui.Screen
 import com.chimezie.tidy.ui.Theme
 import com.chimezie.tidy.ui.TidyApp
@@ -70,13 +68,8 @@ class MainActivity : ComponentActivity() {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                val reach = ShizukuReach.get(applicationContext); var own: CleanModel? = null; val tidy = model
-                // Drawn over Settings, so it is given what it needs rather than this activity.
-                val taps = PhoneTaps(applicationContext, reach) {
-                    val ui by tidy.ui.collectAsStateWithLifecycle(); val m = own
-                    if (m != null) { val clean by m.ui.collectAsStateWithLifecycle(); Skin(ui, 360f) { ClearingCover(clean, m::stop) } }
-                }
-                return CleanModel(reach, PhoneCaches(applicationContext), taps, KeptApps(applicationContext)).also { own = it } as T
+                val reach = ShizukuReach.get(applicationContext)
+                return CleanModel(reach, PhoneCaches(applicationContext), PhoneTaps(reach), KeptApps(applicationContext)) as T
             }
         }
     }
