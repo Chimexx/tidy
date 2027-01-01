@@ -225,7 +225,7 @@ class FlowTest {
     @Test fun lookingInsideThenChoosingAnywhere() {
         put("Download/tune.xyz"); put("Documents/Odd/old.txt"); start(); until("waiting") { ui.inbox.size == 1 }
         m.go(Screen.INBOX); m.peek(ui.inbox[0]); m.peekMove(); assertNull(ui.peek); pick("/Documents/Odd"); until("moved") { has("Documents/Odd/tune.xyz") }; assertEquals(Screen.INBOX, ui.screen)
-        m.undoToast(); until("back") { has("Download/tune.xyz") }
+        until("Undo is offered") { ui.toast?.undo == true }; m.undoToast(); until("back") { has("Download/tune.xyz") }
     }
 
     @Test fun changingWhereOneFileGoesBeforeSorting() {
