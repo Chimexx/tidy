@@ -27,6 +27,8 @@ interface Reach {
     fun ask()
     suspend fun clearCaches(): Boolean
     suspend fun allowSizes(): Boolean
+    /** Turns on Tidy's [service] that taps. */
+    suspend fun allowTaps(service: String): Boolean
 }
 
 class ShizukuReach private constructor(private val context: Context) : Reach {
@@ -57,6 +59,8 @@ class ShizukuReach private constructor(private val context: Context) : Reach {
     override suspend fun clearCaches() = use { it.clearCaches() }
     override suspend fun allowSizes() = use { it.allowSizes(context.packageName, android.os.Process.myUid() / PER_USER) }
 
+    override suspend fun allowTaps(service: String) = use { it.allowTaps(service, android.os.Process.myUid() / PER_USER) }
+
     /** False when Shizuku stops part way, which shows as an error on the call. */
     private suspend fun use(f: (IHelper) -> Boolean): Boolean = withContext(Dispatchers.IO) {
         val h = helper?.takeIf { it.asBinder().pingBinder() } ?: connect() ?: return@withContext false
@@ -81,7 +85,7 @@ class ShizukuReach private constructor(private val context: Context) : Reach {
         const val APP = "moe.shizuku.privileged.api"
         private const val PER_USER = 100_000
         /** Raise this when [Helper] changes, so an old one still running is replaced. */
-        private const val VERSION = 1
+        private const val VERSION = 2
         @Volatile private var only: ShizukuReach? = null
         fun get(context: Context) = only ?: synchronized(this) { only ?: ShizukuReach(context.applicationContext).also { only = it } }
     }

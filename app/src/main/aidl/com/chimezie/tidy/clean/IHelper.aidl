@@ -8,4 +8,6 @@ interface IHelper {
     boolean clearCaches() = 1;
     /** Lets [app] see how much room each app takes. */
     boolean allowSizes(String app, int user) = 2;
+    /** Turns on one of Tidy's own services that can tap, beside any that are on already. */
+    boolean allowTaps(String service, int user) = 3;
 }

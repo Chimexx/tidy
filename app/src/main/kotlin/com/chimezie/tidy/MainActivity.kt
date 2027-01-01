@@ -39,10 +39,14 @@ import com.chimezie.tidy.browse.Drives
 import com.chimezie.tidy.browse.Notices
 import com.chimezie.tidy.browse.Queue
 import com.chimezie.tidy.clean.CleanModel
+import com.chimezie.tidy.clean.KeptApps
 import com.chimezie.tidy.clean.PhoneCaches
+import com.chimezie.tidy.clean.PhoneTaps
 import com.chimezie.tidy.clean.ShizukuReach
 import com.chimezie.tidy.data.Engine
+import com.chimezie.tidy.ui.ClearingCover
 import com.chimezie.tidy.ui.Place
+import com.chimezie.tidy.ui.Skin
 import com.chimezie.tidy.ui.Screen
 import com.chimezie.tidy.ui.Theme
 import com.chimezie.tidy.ui.TidyApp
@@ -65,7 +69,15 @@ class MainActivity : ComponentActivity() {
     private val cleaner: CleanModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = CleanModel(ShizukuReach.get(applicationContext), PhoneCaches(applicationContext)) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val reach = ShizukuReach.get(applicationContext); var own: CleanModel? = null; val tidy = model
+                // Drawn over Settings, so it is given what it needs rather than this activity.
+                val taps = PhoneTaps(applicationContext, reach) {
+                    val ui by tidy.ui.collectAsStateWithLifecycle(); val m = own
+                    if (m != null) { val clean by m.ui.collectAsStateWithLifecycle(); Skin(ui, 360f) { ClearingCover(clean, m::stop) } }
+                }
+                return CleanModel(reach, PhoneCaches(applicationContext), taps, KeptApps(applicationContext)).also { own = it } as T
+            }
         }
     }
     private var saving = ""

@@ -2,6 +2,7 @@ package com.chimezie.tidy.ui
 
 import android.content.Context
 import android.util.LruCache
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -13,7 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +60,7 @@ import kotlinx.coroutines.withContext
 
 /** The colour of cleaning, wherever it shows. */
 internal val CleanGreen = Color(0xFF2F8F6B)
+internal val LargeCoral = Color(0xFFE5683F)
 
 /** Free up space: setting up, looking, what can go, and how it went, one after the other on one page. */
 @Composable
@@ -72,32 +78,39 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
             item("caches") { Head("Checking", 24.dp); Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Looking…") } }
         }
         Stage.RESULTS -> {
-            val some = clean.caches > 0; val ready = clean.link == Link.READY
-            Page(on::back, title, null, if (some) "Clear ${Sizes.text(clean.caches)}" else null, ready, { on.sure(sheet(clean)) { run.clear() } }, gear) {
+            val some = !clean.apps.isNullOrEmpty(); val ready = clean.link == Link.READY
+            Page(on::back, title, null, if (clean.picked.isNotEmpty()) "Clear ${Sizes.text(clean.caches)}" else null, ready, { on.sure(sheet(clean)) { run.clear() } }, gear) {
                 if (!ready) item("off") { Note("Shizuku has stopped", "Probably after a restart. Start it to clear app caches.", "Start it") { on.place(Place.SHIZUKU) } }
-                if (clean.failed) item("failed") { Note("Nothing was cleared", "Shizuku may have stopped part way. Try once more.") }
+                if (clean.failed) item("failed") { Note("Nothing was cleared", "Tidy couldn’t get through to Android. Try once more.") }
                 item("sum") {
-                    if (some) Sum(Sizes.text(clean.caches), "can go") else Sum("All clear", "No app caches to clear right now")
+                    if (some) Sum(Sizes.text(clean.caches), if (clean.oneByOne) "picked, of ${Sizes.text(clean.apps.orEmpty().sumOf { it.bytes })}" else "can go") else Sum("All clear", "No app caches to clear right now")
                     SpaceBar(clean.room, clean.caches)
                     Ends("${Sizes.text(clean.room.used)} used now", if (some) "${Sizes.text((clean.room.used - clean.caches).coerceAtLeast(0))} after" else "${Sizes.text(clean.room.free)} free")
                 }
-                if (some) item("safe") { Head("Safe to clear"); More("App caches", Labels.count(clean.apps.orEmpty().size, "app"), CleanGreen, Ic.GRID, Sizes.text(clean.caches), false) { on.go(Screen.CLEAN_APPS) } }
+                if (some) item("safe") {
+                    Head("Safe to clear")
+                    Row3(Modifier.tap(sink = .99f) { on.go(Screen.CLEAN_APPS) }, line = false) {
+                        GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "${chosen(clean)}. Tap to choose"); T(Sizes.text(clean.caches), size = 14.sp, color = c.mute)
+                        Check(clean.picked.isNotEmpty(), "All app caches") { run.pickAll(clean.picked.isEmpty()) }
+                    }
+                }
                 decide(ui, on)
             }
         }
-        Stage.CLEARING -> Page(on::back, "Clearing", null) {
-            item("sum") { Sum(Sizes.text(clean.caches), "going now"); SpaceBar(clean.room, clean.caches, going = true); Ends("This takes a few seconds", usedOf(clean.room)) }
-            item("caches") { Head("Working on", 24.dp); Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Clearing now") } }
-        }
+        Stage.CLEARING -> Page(on::back, "Clearing", null, if (clean.of > 0) "Stop" else null, onAction = run::stop) { item("going") { Going(clean) } }
         Stage.DONE -> Page(on::back, title, null, "Done", onAction = { run.finish(); on.go(Screen.SORT) }, right = gear) {
             item("sum") { Gap(6.dp); Sum(Sizes.text(clean.freed), "freed on your phone", big = true); SpaceBar(clean.room, 0); Ends("${Sizes.text(clean.room.used)} used, was ${Sizes.text(clean.was.used)}", "${Sizes.text(clean.room.free)} free") }
             item("went") { Head("What went"); Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Apps refill these over time"); T(Sizes.text(clean.freed), size = 14.sp, color = c.mute) } }
+            if (clean.missed > 0) item("missed") { Note("${Labels.count(clean.missed, "app")} couldn’t be cleared", "Android keeps some of its own apps closed even in Settings.") }
             decide(ui, on)
         }
     }
 }
 
-private fun sheet(clean: CleanUi) = Sheet.Confirm("Clear ${Sizes.text(clean.caches)}?", "App caches go for good, and apps make new ones as you use them. Chats, logins and settings stay.", "Clear ${Sizes.text(clean.caches)}")
+private fun chosen(clean: CleanUi) = clean.apps.orEmpty().size.let { n -> if (clean.oneByOne) "${clean.picked.size} of ${Labels.count(n, "app")}" else Labels.count(n, "app") }
+/** Roughly how long the chosen apps take, since each has its own page in Settings. */
+private fun minutes(n: Int) = (n * 3 + 30) / 60
+private fun sheet(clean: CleanUi) = Sheet.Confirm("Clear ${Sizes.text(clean.caches)}?", "Chats, logins and settings stay, and apps make new caches as you use them." + if (!clean.oneByOne) "" else " Tidy clears the ${Labels.count(clean.picked.size, "app")} you picked one by one in Settings, which takes ${minutes(clean.picked.size).let { if (it <= 1) "about a minute" else "about $it minutes" }}. Keep the screen on.", "Clear ${Sizes.text(clean.caches)}")
 private fun usedOf(r: Room) = "${Sizes.text(r.used)} of ${Sizes.text(r.total)} used"
 
 @Composable
@@ -110,7 +123,7 @@ private fun LazyListScope.decide(ui: Ui, on: Do) {
     item("decide") {
         Head("You decide")
         if (extra.isNotEmpty()) More("Duplicates", Labels.count(extra.size, "duplicate"), Color(0xFF1590C8), Ic.COPY, Sizes.text(extra.sumOf { it.size }), large.isNotEmpty()) { on.go(Screen.DUPES) }
-        if (large.isNotEmpty()) More("Large files", "${Labels.count(large.size, "file")} older than 6 months", Color(0xFF8B4FE0), Ic.MAP, Sizes.text(large.sumOf { it.size }), false) { on.go(Screen.LARGE) }
+        if (large.isNotEmpty()) More("Large files", "${Labels.count(large.size, "file")} older than 6 months", LargeCoral, Ic.MAP, Sizes.text(large.sumOf { it.size }), false) { on.go(Screen.LARGE) }
     }
 }
 
@@ -119,13 +132,13 @@ private fun More(name: String, sub: String, color: Color, icon: Ic, size: String
     Row3(Modifier.tap(sink = .99f, onClick = go), line = line) { GlassArt(color, icon, 4.dp); Words(name, sub); T(size, size = 14.sp, color = c.mute); Icon(Ic.NEXT, 16.dp, c.mute) }
 
 @Composable
-private fun Sum(amount: String, sub: String, big: Boolean = false) = Column(Modifier.padding(top = 6.dp, bottom = 16.dp)) {
+internal fun Sum(amount: String, sub: String, big: Boolean = false) = Column(Modifier.padding(top = 6.dp, bottom = 16.dp)) {
     T(amount, size = if (big) 50.sp else 40.sp, weight = 600, tight = true)
     T(sub, size = if (big) 17.sp else 15.sp, color = c.mute)
 }
 
 @Composable
-private fun Ends(a: String, b: String) = Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp)) { T(a, Modifier.weight(1f), 14.sp, color = c.mute); T(b, size = 14.sp, color = c.mute) }
+internal fun Ends(a: String, b: String) = Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp)) { T(a, Modifier.weight(1f), 14.sp, color = c.mute); T(b, size = 14.sp, color = c.mute) }
 
 @Composable
 private fun Note(title: String, text: String, button: String? = null, go: () -> Unit = {}) =
@@ -133,6 +146,18 @@ private fun Note(title: String, text: String, button: String? = null, go: () -> 
         Column(Modifier.weight(1f).padding(end = 8.dp)) { T(title, weight = 600); T(text, size = 14.sp, color = c.mute, lines = 3) }
         if (button != null) Box(Modifier.height(44.dp).tap(onClick = go).padding(horizontal = 8.dp), Alignment.Center) { T(button, size = 14.sp, weight = 600, color = c.accent) }
     }
+
+/** Every file as a slice of one wide pill, as wide as it is large, lit when it's picked. */
+@Composable
+internal fun SliceBar(sizes: List<Long>, lit: (Int) -> Boolean) {
+    val total = sizes.sum().coerceAtLeast(1)
+    Row(Modifier.fillMaxWidth().height(54.dp).clip(CircleShape), Arrangement.spacedBy(2.dp)) {
+        sizes.forEachIndexed { i, s ->
+            val color by animateColorAsState(if (lit(i)) c.accent else c.tint.copy(alpha = if (c.dark) .34f else .28f), label = "slice")
+            Box(Modifier.weight((s / total.toFloat()).coerceAtLeast(.004f)).fillMaxHeight().background(color))
+        }
+    }
+}
 
 /** The phone's storage as one wide pill. The striped end is what can go, and it draws back when it's [going]. */
 @Composable
@@ -156,11 +181,41 @@ internal fun SpaceBar(room: Room, cut: Long, going: Boolean = false) {
     }
 }
 
-/** Who is using the room. They can only go together, so there is nothing to tick. */
+/** How far the clearing has got. */
 @Composable
-fun CleanAppsPage(clean: CleanUi, on: Do) = Page(on::back, "App caches", "${Sizes.text(clean.caches)} in ${Labels.count(clean.apps.orEmpty().size, "app")}. Android clears them all in one go. Chats, logins and settings stay.") {
+private fun Going(clean: CleanUi) = Column {
+    val now = clean.picked.getOrNull(clean.at - 1)
+    Sum(Sizes.text(clean.caches), "going now")
+    SpaceBar(clean.room, clean.caches, going = true)
+    Ends(if (clean.of == 0) "This takes a few seconds" else "${clean.at} of ${Labels.count(clean.of, "app")}", usedOf(clean.room))
+    Head("Working on", 24.dp)
+    if (now != null) Row3(line = false) { AppIcon(now); T(now.name, Modifier.weight(1f), weight = 600); T(Sizes.text(now.bytes), size = 14.sp, color = c.mute) }
+    else Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Clearing now") }
+}
+
+/** Covers Settings while chosen apps are cleared in it, so its pages don't flash past. */
+@Composable
+fun ClearingCover(clean: CleanUi, stop: () -> Unit) = Box(Modifier.fillMaxSize().background(c.bg).tap(sink = 1f) {}) {
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp)) {
+        T("Clearing", Modifier.padding(top = 14.dp, bottom = 16.dp), 20.sp, 600)
+        Going(clean)
+        T("Tidy is tapping “Clear cache” in Settings for you. It comes back when it’s done.", Modifier.padding(top = 16.dp), 14.5.sp, color = c.mute, lines = 3)
+    }
+    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)) { Floating("Stop", onClick = stop) }
+}
+
+/** Which apps to clear. What is unticked stays so next time. */
+@Composable
+fun CleanAppsPage(clean: CleanUi, on: Do, run: CleanDo) = Page(on::back, "App caches", "Untick any app that should keep its cache. Chats, logins and settings always stay.",
+    if (clean.picked.isNotEmpty()) "Clear ${Sizes.text(clean.caches)}" else null, clean.link == Link.READY, { on.sure(sheet(clean)) { on.go(Screen.CLEAN); run.clear() } }) {
     val apps = clean.apps.orEmpty()
-    items(apps, { it.id }) { a -> Row3(line = a !== apps.last()) { AppIcon(a); T(a.name, Modifier.weight(1f)); T(Sizes.text(a.bytes), size = 14.sp, color = c.mute) } }
+    if (apps.isNotEmpty()) item("all") {
+        val all = !clean.oneByOne
+        Row3(Modifier.tap(sink = .99f) { run.pickAll(!all) }, inset = 0.dp) { Column(Modifier.weight(1f)) { T("All ${Labels.count(apps.size, "app")}", weight = 600); T(if (all) "Cleared together in seconds" else "${clean.picked.size} picked, cleared one by one", size = 14.sp, color = c.mute) }; Check(all, "All apps") { run.pickAll(!all) } }
+    }
+    items(apps, { it.id }) { a ->
+        Row3(Modifier.tap(sink = .99f) { run.pick(a.id) }, line = a !== apps.last()) { AppIcon(a); Column(Modifier.weight(1f)) { T(a.name); T(Sizes.text(a.bytes), size = 14.sp, color = c.mute) }; Check(a.id !in clean.kept, a.name) { run.pick(a.id) } }
+    }
 }
 
 private object AppIcons {

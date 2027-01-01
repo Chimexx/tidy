@@ -200,7 +200,7 @@ fun HomePage(access: Boolean, home: Home, root: String, now: Long, on: Do, files
     item("manage") {
         Section("Manage", 30.dp)
         Item("Trash", go = { on.go(Screen.TRASH) }, art = { GlassArt(Color(0xFFD2553F), Ic.TRASH, 3.7.dp) }) { End(if (home.trash == 0L) "Empty" else Sizes.text(home.trash)) }
-        Item("What’s using space", line = false, go = { on.go(Screen.LARGE) }, art = { GlassArt(Color(0xFF8B4FE0), Ic.MAP, 3.7.dp) })
+        Item("What’s using space", line = false, go = { on.go(Screen.LARGE) }, art = { GlassArt(LargeCoral, Ic.MAP, 3.7.dp) })
     }
 }
 
@@ -289,7 +289,7 @@ fun TidyPage(ui: Ui, clean: CleanUi, on: Do) {
             Item("Duplicates", when { d == null -> "Looking…"; d.isEmpty() && undecided == 0 -> "Nothing is saved twice"; d.isEmpty() -> "${Labels.count(undecided, "look-alike")} for you to decide"; else -> "${Labels.count(d.size, "duplicate")}, best version already picked" },
                 enabled = ui.access, go = { if (!ui.dupes.isNullOrEmpty()) on.go(Screen.DUPES) }, art = { GlassArt(Color(0xFF1590C8), Ic.COPY, 4.dp) }) { if (!d.isNullOrEmpty()) End(Sizes.text(d.sumOf { it.size })) }
             Item("Large files", when { ui.large == null -> "Looking…"; ui.large.isEmpty() -> "Nothing big and old"; else -> "${Labels.count(ui.large.size, "file")} older than 6 months" },
-                enabled = ui.access, go = { on.go(Screen.LARGE) }, art = { GlassArt(Color(0xFF8B4FE0), Ic.MAP, 4.dp) }) { if (!ui.large.isNullOrEmpty()) End(Sizes.text(ui.large.sumOf { it.size })) }
+                enabled = ui.access, go = { on.go(Screen.LARGE) }, art = { GlassArt(LargeCoral, Ic.MAP, 4.dp) }) { if (!ui.large.isNullOrEmpty()) End(Sizes.text(ui.large.sumOf { it.size })) }
             Item("Empty folders", "Folders with nothing in them", enabled = ui.access, go = { on.go(Screen.EMPTY) }, art = { GlassArt(Color(0xFF7C7C86), Ic.FOLDER, 4.dp) })
             Item("Merge folders", "Turn several into one", enabled = ui.access, go = { on.go(Screen.MERGE) }, art = { GlassArt(Color(0xFF5B6CF0), Ic.MOVE, 4.dp) })
             Item("Tidy names", "Removes (1), copy and so on", line = false, enabled = ui.access, go = on::tidyNames, art = { GlassArt(Color(0xFF2FA57F), Ic.PEN, 4.dp) }) { ui.untidy?.let { End("$it") } }

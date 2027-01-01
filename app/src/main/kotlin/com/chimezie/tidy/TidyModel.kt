@@ -1077,7 +1077,7 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
             background {
                 val r = e.lock.withLock { e.sorter.trash(sel.map { File(it.path) }, "Large files removed", placeName(sel[0].folder)) }
                 e.announce(r.touched)
-                set { it.copy(large = it.large.orEmpty() - sel.toSet(), picked = emptySet(), screen = Screen.SORT) }
+                set { it.copy(large = it.large.orEmpty() - sel.toSet(), picked = emptySet()) }
                 toast("${files(r.done)} moved to Trash") { background { val b = e.lock.withLock { e.sorter.undo(r.session) }; e.announce(b.touched); told(b, "Put back"); refresh() } }
                 refresh()
             }

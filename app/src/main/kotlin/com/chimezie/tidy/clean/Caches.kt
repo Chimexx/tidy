@@ -18,8 +18,8 @@ interface Caches {
     /** Whether Android lets Tidy see the sizes. */
     fun allowed(): Boolean
     fun room(): Room
-    /** Every app with a cache worth mentioning, largest first. [seen] is told how far it has got, from 0 to 1, with what has been found. */
-    fun read(stop: () -> Boolean = { false }, seen: (Float, Long) -> Unit = { _, _ -> }): List<AppCache>
+    /** Every app with a cache worth mentioning, and [always] those named, largest first. [seen] is told how far it has got, from 0 to 1, with what has been found. */
+    fun read(always: Set<String> = emptySet(), stop: () -> Boolean = { false }, seen: (Float, Long) -> Unit = { _, _ -> }): List<AppCache>
 }
 
 class PhoneCaches(private val context: Context) : Caches {
@@ -33,18 +33,18 @@ class PhoneCaches(private val context: Context) : Caches {
         return Room(total, StatFs(Environment.getDataDirectory().path).availableBytes)
     }
 
-    override fun read(stop: () -> Boolean, seen: (Float, Long) -> Unit): List<AppCache> {
+    override fun read(always: Set<String>, stop: () -> Boolean, seen: (Float, Long) -> Unit): List<AppCache> {
         val me = Process.myUserHandle(); val packages = context.packageManager
         val apps = packages.getInstalledApplications(0).filter { it.packageName != context.packageName }
         val out = ArrayList<AppCache>(); var sum = 0L
         for ((i, a) in apps.withIndex()) {
             if (stop()) break
             val bytes = runCatching { stats.queryStatsForPackage(a.storageUuid, a.packageName, me).cacheBytes }.getOrDefault(0)
-            if (bytes >= LEAST) { out += AppCache(a.packageName, a.loadLabel(packages).toString(), bytes); sum += bytes }
+            if (bytes >= LEAST || a.packageName in always) { out += AppCache(a.packageName, a.loadLabel(packages).toString(), bytes); sum += bytes }
             seen((i + 1f) / apps.size, sum)
         }
         return out.sortedByDescending { it.bytes }
     }
 
-    private companion object { /** Every app has a few empty cache folders, which take this much without holding anything. */ const val LEAST = 64 * 1024L }
+    private companion object { /** Smaller ones come straight back and would only make the list long. */ const val LEAST = 1_000_000L }
 }

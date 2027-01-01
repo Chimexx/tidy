@@ -82,8 +82,9 @@ import com.chimezie.tidy.core.Names
 import com.chimezie.tidy.core.Sizes
 import com.chimezie.tidy.core.Why
 
+/** The chosen colours, text size and icons, for a page that was [drawn] this wide. */
 @Composable
-fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, browse: BrowseUi = BrowseUi(), files: BrowseDo = object : BrowseDo {}, clean: CleanUi = CleanUi(), cleaner: CleanDo = object : CleanDo {}) {
+fun Skin(ui: Ui, drawn: Float, content: @Composable () -> Unit) {
     val dark = when (ui.theme) { Theme.SYSTEM -> isSystemInDarkTheme(); Theme.LIGHT -> false; Theme.DARK -> true }
     val context = LocalContext.current
     var accent = Accent.of(ui.accent)
@@ -95,15 +96,24 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
     }
     // The first screens were drawn 390 wide and the newer ones 360. A narrower phone shows either a little smaller, so nothing wraps or gets cut that didn't in the design.
     val real = LocalDensity.current; val width = LocalConfiguration.current.screenWidthDp
-    val fit = (width / if (ui.screen in newer) 360f else 390f).coerceIn(.88f, 1f)
-    val menus = remember { MenuState() }
-    // A menu belongs to the screen it was opened on.
-    LaunchedEffect(ui.screen, ui.sheet, browse.sheet) { menus.open = null }
+    val fit = (width / drawn).coerceIn(.88f, 1f)
     CompositionLocalProvider(
         Colors provides palette(dark, ui.darkGrey, shade, tint), LocalDensity provides Density(real.density * fit, real.fontScale * ui.textSize.scale),
         Header provides HeaderArt.of(ui.header), FolderStyle provides ui.folderStyle, FileStyle provides ui.fileStyle,
-        Root provides ui.root, Zoom provides ui.textSize.scale, LocalMenu provides menus,
-    ) {
+        Root provides ui.root, Zoom provides ui.textSize.scale, content = content,
+    )
+}
+
+@Composable
+fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, browse: BrowseUi = BrowseUi(), files: BrowseDo = object : BrowseDo {}, clean: CleanUi = CleanUi(), cleaner: CleanDo = object : CleanDo {}) =
+    Skin(ui, if (ui.screen in newer) 360f else 390f) { Pages(ui, on, look, freeze, browse, files, clean, cleaner) }
+
+@Composable
+private fun Pages(ui: Ui, on: Do, look: (String) -> Look, freeze: Float?, browse: BrowseUi, files: BrowseDo, clean: CleanUi, cleaner: CleanDo) {
+    val menus = remember { MenuState() }
+    // A menu belongs to the screen it was opened on.
+    LaunchedEffect(ui.screen, ui.sheet, browse.sheet) { menus.open = null }
+    CompositionLocalProvider(LocalMenu provides menus) {
         val browsing = ui.screen == Screen.BROWSE
         val borrows = ui.screen == Screen.HOME || ui.screen == Screen.SETTINGS
         val homeSheet = borrows && browse.sheet != null
@@ -127,7 +137,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                         Screen.SEARCH -> SearchPage(here, on, browse.clean); Screen.DUPES -> DupesPage(here, on); Screen.LARGE -> LargePage(here, on)
                         Screen.SETTINGS -> SettingsPage(here, browse, clean, on, files); Screen.AUTO -> AutoPage(here, on); Screen.TRASH -> TrashPage(here, on); Screen.SESSION -> SessionPage(here, on)
                         Screen.EDIT -> EditPage(here, on); Screen.FOLDERS -> FoldersPage(here, on); Screen.FILES -> FilesPage(here, on); Screen.MERGE -> MergePage(here, on); Screen.WHATSAPP -> WhatsAppPage(here, on); Screen.TYPES -> TypesPage(here, on); Screen.FOUND -> FoundPage(here, on); Screen.EMPTY -> EmptyPage(here, on)
-                        Screen.CLEAN -> CleanPage(here, clean, on, cleaner); Screen.CLEAN_APPS -> CleanAppsPage(clean, on); Screen.CLEAN_SETUP -> SetupPage(clean, on, cleaner)
+                        Screen.CLEAN -> CleanPage(here, clean, on, cleaner); Screen.CLEAN_APPS -> CleanAppsPage(clean, on, cleaner); Screen.CLEAN_SETUP -> SetupPage(clean, on, cleaner)
                     }
                 }
             }

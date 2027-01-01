@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app_name">Tidy</string></resources>
+<resources>
+    <string name="app_name">Tidy</string>
+    <string name="taps_name">Tidy, clear chosen caches</string>
+    <string name="taps_about">Opens the settings page of each app you picked and taps “Clear cache”. It only looks at Settings, and turns itself off when it’s done.</string>
+</resources>

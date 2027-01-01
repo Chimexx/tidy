@@ -488,22 +488,26 @@ val DupeUi.newName: String? get() = if (tidy) kept?.let { Names.tidy(it.name) } 
 
 @Composable
 fun LargePage(ui: Ui, on: Do) {
-    val all = ui.large.orEmpty(); val sel = all.filter { it.path in ui.picked }; val top = all.maxOfOrNull { it.size } ?: 1L
-    Page(on::back, if (all.isEmpty()) "No large files" else files(all.size, "large file"), if (all.isEmpty()) "Nothing big and old is left." else "Older than 6 months. Pick any to remove.", if (all.isEmpty()) null else if (sel.isEmpty()) "Pick files to remove" else "Remove ${sel.size}, free ${Sizes.text(sel.sumOf { it.size })}", sel.isNotEmpty(), on::removeLarge) {
+    val all = ui.large.orEmpty(); val sel = all.filter { it.path in ui.picked }; val free = Sizes.text(sel.sumOf { it.size })
+    Page(on::back, "Large files", if (all.isEmpty()) "Nothing big and old is left." else null, if (sel.isEmpty()) null else "Remove $free", onAction = on::removeLarge) {
+        if (all.isEmpty()) return@Page
+        item("sum") {
+            Sum(Sizes.text(all.sumOf { it.size }), "in ${files(all.size)} older than 6 months")
+            SliceBar(all.map { it.size }) { all[it].path in ui.picked }
+            Ends(if (sel.isEmpty()) "Tick what can go" else "${sel.size} picked", if (sel.isEmpty()) "" else "$free to free"); Gap(14.dp)
+        }
         items(all, { it.path }) { f ->
-            Row3(Modifier.animateItem(), 12.dp) {
-                Thumb(f, Modifier.size(40.dp))
-                Column(Modifier.weight(1f).tap { on.openFile(f) }) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { T(f.name, Modifier.weight(1f), weight = 500); T(Sizes.text(f.size), weight = 600, mono = true) }
-                    Box(Modifier.padding(top = 9.dp).fillMaxWidth().height(6.dp).background(c.fill, CircleShape)) { Box(Modifier.fillMaxWidth((f.size / top.toFloat()).coerceIn(.03f, 1f)).fillMaxHeight().background(f.kind.tone, CircleShape)) }
+            Row3(Modifier.animateItem().tap(sink = .99f) { on.openFile(f) }, 11.dp, inset = 66.dp, line = f !== all.last()) {
+                Thumb(f, Modifier.size(52.dp))
+                Column(Modifier.weight(1f)) {
+                    T(f.name, weight = 600)
+                    Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp)) { T(Sizes.text(f.size), size = 14.sp, weight = 600, color = c.accent); T(where(f.folder), Modifier.weight(1f), 14.sp, color = c.mute) }
                 }
                 Check(f.path in ui.picked, "Select ${f.name}") { on.togglePick(f) }
             }
         }
     }
 }
-
-val Kind.tone get() = when (this) { Kind.VIDEO -> Color(0xFF7A4DFF); Kind.IMAGE -> Color(0xFF1F9BFF); Kind.MUSIC -> Color(0xFFFF4F8B); Kind.APP -> Color(0xFF0FA897); else -> Color(0xFFF0463C) }
 
 // ---------- Settings
 
