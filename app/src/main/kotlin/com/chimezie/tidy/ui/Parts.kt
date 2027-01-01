@@ -210,8 +210,9 @@ fun BoxScope.BottomGlass(b: Backdrop, content: @Composable BoxScope.() -> Unit) 
 fun Floating(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     val glow = c.accent.copy(alpha = if (c.dark) .28f else .4f)
     Box(
-        Modifier.heightIn(min = 54.dp).widthIn(min = 196.dp).tap(enabled, onClick = onClick).alpha(if (enabled) 1f else .55f)
-            .softShadow(27.dp, glow, 22.dp, 8.dp).background(c.bg, CircleShape).background(c.accent, CircleShape).padding(horizontal = 30.dp),
+        Modifier.heightIn(min = 54.dp).widthIn(min = 196.dp).tap(enabled, onClick = onClick)
+            // Fading is done in a box the size of the button, which would cut a glow off square.
+            .then(if (enabled) Modifier.softShadow(27.dp, glow, 22.dp, 8.dp) else Modifier.alpha(.55f)).background(c.bg, CircleShape).background(c.accent, CircleShape).padding(horizontal = 30.dp),
         Alignment.Center,
     ) { T(text, size = 16.sp, weight = 600, color = c.onAccent) }
 }

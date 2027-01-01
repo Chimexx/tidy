@@ -43,7 +43,11 @@ class PhoneTaps(private val context: Context, private val reach: Reach, private 
             val s = withTimeoutOrNull(10_000) { TapService.live.filterNotNull().first() } ?: return@withContext null
             withContext(Dispatchers.Main) { s.show(cover) }
             val words = Words.of(context)
-            apps.filterIndexed { i, a -> at(i); !s.clear(a, words) }
+            apps.filterIndexed { i, a ->
+                // Android or the person can turn the service off part way, and then waiting for each page would take minutes.
+                if (TapService.live.value !== s) return@filterIndexed true
+                at(i); !s.clear(a, words)
+            }
         } finally {
             // Whatever happens, Tidy comes back to the front and the service is never left on.
             withContext(NonCancellable + Dispatchers.Main) {
