@@ -66,7 +66,7 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
             if (clean.link != Link.READY) SetupPage(clean, on, run, title)
             // Empty for the moment it takes to start looking.
             else if (!clean.failed) Page(on::back, title, null) {}
-            else Page(on::back, title, "Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.", "Try again", onAction = run::scan, right = gear, second = "Allow access" to { on.place(Place.APP_SIZES) }) {}
+            else Page(on::back, title, "Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.", "Try again", onAction = run::scan, right = gear, second = "Allow" to { on.place(Place.APP_SIZES) }) {}
         Stage.SCANNING -> Page(on::back, "Looking for junk", null, "Cancel", onAction = run::stop) {
             item("sum") { Sum(Sizes.text(clean.found), "found so far"); SpaceBar(clean.room, clean.found); Ends("${(clean.part * 100).toInt()}% looked through", usedOf(clean.room)) }
             item("caches") { Head("Checking", 24.dp); Row3 { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Looking…") } }
@@ -91,7 +91,7 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
         }
         Stage.DONE -> Page(on::back, title, null, "Done", onAction = { run.finish(); on.go(Screen.SORT) }, right = gear) {
             item("sum") { Gap(6.dp); Sum(Sizes.text(clean.freed), "freed on your phone", big = true); SpaceBar(clean.room, 0); Ends("${Sizes.text(clean.room.used)} used, was ${Sizes.text(clean.was.used)}", "${Sizes.text(clean.room.free)} free") }
-            item("went") { Head("What went"); Row3 { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Apps make new ones as you use them"); T(Sizes.text(clean.freed), size = 14.sp, color = c.mute) } }
+            item("went") { Head("What went"); Row3 { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Apps refill these over time"); T(Sizes.text(clean.freed), size = 14.sp, color = c.mute) } }
             decide(ui, on)
         }
     }

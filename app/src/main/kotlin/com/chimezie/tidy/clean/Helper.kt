@@ -1,6 +1,7 @@
 package com.chimezie.tidy.clean
 
 import androidx.annotation.Keep
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
@@ -16,9 +17,7 @@ class Helper : IHelper.Stub() {
 
     /** The words go to the command as they are, never through a shell that could read more into them. */
     private fun run(vararg words: String): Boolean {
-        val p = ProcessBuilder(*words).redirectErrorStream(true).start()
-        // A full pipe would leave the command waiting forever.
-        Thread { runCatching { p.inputStream.use { it.copyTo(java.io.OutputStream.nullOutputStream()) } } }.start()
+        val p = ProcessBuilder(*words).redirectErrorStream(true).redirectOutput(File("/dev/null")).start() // Kept unread, a long answer would leave the command waiting forever.
         if (p.waitFor(2, TimeUnit.MINUTES)) return p.exitValue() == 0
         p.destroyForcibly()
         return false
