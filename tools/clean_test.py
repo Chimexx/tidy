@@ -78,8 +78,9 @@ for p in PKGS:
 before = {p: du(p, "cache") for p in PKGS}; print("   ", before); root(False)
 
 adb("install", "-r", "-g", APK, check=True); sh("logcat -c")
-sh(f"appops set {APP} MANAGE_EXTERNAL_STORAGE allow"); sh(f"am start -W -n {APP}/.MainActivity"); tap("Get started"); tap("Look through \\d+ folders?|Skip.*", 15)
-see("Categories", 40)
+sh("mkdir -p /sdcard/Download; echo x > /sdcard/Download/a.pdf"); sh(f"am start -W -n {APP}/.MainActivity"); tap("Get started"); tap("Open settings"); time.sleep(2)
+sh(f"appops set {APP} MANAGE_EXTERNAL_STORAGE allow"); sh("input keyevent BACK"); time.sleep(1); sh(f"am start -n {APP}/.MainActivity"); tap("Look through \\d+ folders?")
+if not see("Categories", 40): sys.exit("never got past the welcome")
 def page(): sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); see("Categories", 40); tap("More options"); time.sleep(.5); tap("Tidy up"); tap("Free up space", scroll=5); time.sleep(1)
 
 print("\nNo Shizuku"); page(); see("Install Shizuku"); see("Get Shizuku"); shot("missing")
@@ -91,6 +92,7 @@ sh(f"am start -n {APP}/.MainActivity"); see("Let Tidy use it"); see("Allow"); sh
 tap("Allow all the time|Allow"); see("Safe to clear", 60); shot("found"); print("   ", [s for s, *_ in nodes()])
 tap("App caches"); time.sleep(2); shot("apps"); note(len(nodes()) > 4, "lists apps"); print("   ", [s for s, *_ in nodes()][:40]); tap("Back"); time.sleep(1)
 tap("Clear \\d.*"); time.sleep(1); shot("sure"); ns = [(s, x, y) for s, x, y in nodes() if re.fullmatch("Clear \\d[^?]*", s)]; print("   ", ns)
+if not ns: sys.exit("nothing to confirm")
 low = max(ns, key=lambda n: n[2]); sh(f"input tap {low[1]} {low[2]}")
 see("freed on your phone", 150); shot("freed"); print("   ", [s for s, *_ in nodes()]); tap("Done"); see("\\d+ to sort|.*Free up space", 20)
 
