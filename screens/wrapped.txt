@@ -1,0 +1,273 @@
+tidy narrow: 8 duplicates, best version already picked
+tidy large: Every .mp4, .pdf, .apk and more
+tidy large: Clears what apps leave behind
+tidy large: 8 duplicates, best version already picked
+tidy large: 9 files older than 6 months
+tidy large: Removes (1), copy and so on
+tidy light: 8 duplicates, best version already picked
+tidy dark: 8 duplicates, best version already picked
+preview large: 148 files, 5 folders
+preview large: Downloads and 3 other folders
+rules narrow: When two rules match, the higher one wins.
+rules large: When two rules match, the higher one wins.
+rules light: When two rules match, the higher one wins.
+rules half: When two rules match, the higher one wins.
+rules dark: When two rules match, the higher one wins.
+history narrow: From Downloads
+To PDFs
+history narrow: From Downloads
+To PDFs
+history narrow: From Downloads
+To PDFs
+history narrow: From Downloads
+To PDFs
+history narrow: From Downloads
+To PDFs
+history large: From Downloads
+To PDFs
+history large: From Downloads
+To PDFs
+history large: From Downloads
+To PDFs
+history large: From Downloads
+To PDFs
+history large: From Downloads
+To PDFs
+history light: From Downloads
+To PDFs
+history light: From Downloads
+To PDFs
+history light: From Downloads
+To PDFs
+history light: From Downloads
+To PDFs
+history light: From Downloads
+To PDFs
+history half: From Downloads
+To PDFs
+history half: From Downloads
+To PDFs
+history dark: From Downloads
+To PDFs
+history dark: From Downloads
+To PDFs
+history dark: From Downloads
+To PDFs
+history dark: From Downloads
+To PDFs
+history dark: From Downloads
+To PDFs
+searchnone large: Try part of the name, or search inside files.
+settings narrow: Hides website tags and dots in lists
+settings large: Within reach of your thumb
+settings large: Names that start with a dot
+settings large: Hides website tags and dots in lists
+settings large: Start where you left off
+settings large: Once for each new artist
+settings light: Hides website tags and dots in lists
+settings half: Hides website tags and dots in lists
+settings dark: Hides website tags and dots in lists
+welcome narrow: Every file in the right folder
+welcome large: Every file in the right folder
+welcome large: See what moves first. Undo it any time.
+welcome light: Every file in the right folder
+welcome half: Every file in the right folder
+welcome dark: Every file in the right folder
+access large: Turn on access for Tidy, then come back.
+noaccess narrow: 8 duplicates, best version already picked
+noaccess large: Sorting is paused until it’s back on.
+noaccess large: Every .mp4, .pdf, .apk and more
+noaccess large: Clears what apps leave behind
+noaccess large: 8 duplicates, best version already picked
+noaccess large: 9 files older than 6 months
+noaccess light: 8 duplicates, best version already picked
+noaccess dark: 8 duplicates, best version already picked
+clear narrow: 8 duplicates, best version already picked
+clear large: Every .mp4, .pdf, .apk and more
+clear large: Clears what apps leave behind
+clear large: 8 duplicates, best version already picked
+clear large: 9 files older than 6 months
+clear light: 8 duplicates, best version already picked
+clear dark: 8 duplicates, best version already picked
+homevideo narrow: 8 duplicates, best version already picked
+homevideo large: Every .mp4, .pdf, .apk and more
+homevideo large: Clears what apps leave behind
+homevideo large: 8 duplicates, best version already picked
+homevideo large: 9 files older than 6 months
+homevideo light: 8 duplicates, best version already picked
+homevideo dark: 8 duplicates, best version already picked
+homemixed narrow: 8 duplicates, best version already picked
+homemixed large: Every .mp4, .pdf, .apk and more
+homemixed large: Clears what apps leave behind
+homemixed large: 8 duplicates, best version already picked
+homemixed large: 9 files older than 6 months
+homemixed light: 8 duplicates, best version already picked
+homemixed dark: 8 duplicates, best version already picked
+homelooking narrow: 8 duplicates, best version already picked
+homelooking large: Every .mp4, .pdf, .apk and more
+homelooking large: Clears what apps leave behind
+homelooking large: 8 duplicates, best version already picked
+homelooking large: 9 files older than 6 months
+homelooking light: 8 duplicates, best version already picked
+homelooking dark: 8 duplicates, best version already picked
+toast narrow: 8 duplicates, best version already picked
+toast large: Every .mp4, .pdf, .apk and more
+toast large: Clears what apps leave behind
+toast large: 8 duplicates, best version already picked
+toast large: 9 files older than 6 months
+toast light: 8 duplicates, best version already picked
+toast dark: 8 duplicates, best version already picked
+newrule large: Files that match go where you choose.
+editrule large: Files that match go where you choose.
+ruleending large: Files that match go where you choose.
+rulename large: Files that match go where you choose.
+rulesongs large: Files that match go where you choose.
+empty large: Nothing is in them, not even hidden files.
+like large: Files that match go where you choose.
+like large: The rule will move new files like them.
+mergeinto narrow: The rest move into it. Emptied folders are removed.
+mergeinto large: The rest move into it. Emptied folders are removed.
+mergeinto light: The rest move into it. Emptied folders are removed.
+mergeinto half: The rest move into it. Emptied folders are removed.
+mergeinto dark: The rest move into it. Emptied folders are removed.
+whatsapp narrow: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsapp large: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsapp light: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsapp half: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsapp dark: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsappoff narrow: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsappoff large: Left alone until you choose something.
+whatsappoff large: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsappoff light: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsappoff half: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+whatsappoff dark: WhatsApp opens photos and videos from its own folders. If they move, they stop opening in your chats. Tidy can make copies instead, which use extra space.
+filesheet narrow: Transfer receipt 12 Dec.png
+filesheet large: Transfer receipt 12 Dec.png
+filesheet light: Transfer receipt 12 Dec.png
+filesheet half: Transfer receipt 12 Dec.png
+filesheet dark: Transfer receipt 12 Dec.png
+compare large: WhatsApp
+compare large: Downloads
+confirm narrow: They stay in Trash for 30 days. Undo brings back the old names too.
+confirm large: They stay in Trash for 30 days. Undo brings back the old names too.
+confirm light: They stay in Trash for 30 days. Undo brings back the old names too.
+confirm half: They stay in Trash for 30 days. Undo brings back the old names too.
+confirm dark: They stay in Trash for 30 days. Undo brings back the old names too.
+clash large: 148 files, 5 folders
+clash large: Downloads and 3 other folders
+cleansetup narrow: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleansetup narrow: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleansetup narrow: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleansetup narrow: Choose “Allow all the time” when Shizuku asks.
+cleansetup narrow: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleansetup large: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleansetup large: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleansetup large: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleansetup large: Choose “Allow all the time” when Shizuku asks.
+cleansetup large: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleansetup light: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleansetup light: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleansetup light: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleansetup light: Choose “Allow all the time” when Shizuku asks.
+cleansetup light: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleansetup half: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleansetup half: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleansetup half: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleansetup half: Choose “Allow all the time” when Shizuku asks.
+cleansetup half: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleansetup dark: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleansetup dark: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleansetup dark: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleansetup dark: Choose “Allow all the time” when Shizuku asks.
+cleansetup dark: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanpair narrow: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanpair narrow: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleanpair narrow: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleanpair narrow: Choose “Allow all the time” when Shizuku asks.
+cleanpair narrow: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanpair large: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanpair large: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleanpair large: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleanpair large: Choose “Allow all the time” when Shizuku asks.
+cleanpair large: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanpair light: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanpair light: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleanpair light: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleanpair light: Choose “Allow all the time” when Shizuku asks.
+cleanpair light: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanpair half: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanpair half: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleanpair half: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleanpair half: Choose “Allow all the time” when Shizuku asks.
+cleanpair half: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanpair dark: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanpair dark: Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.
+cleanpair dark: Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.
+cleanpair dark: Choose “Allow all the time” when Shizuku asks.
+cleanpair dark: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanallow narrow: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanallow narrow: Choose “Allow all the time” when Shizuku asks.
+cleanallow narrow: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanallow large: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanallow large: Choose “Allow all the time” when Shizuku asks.
+cleanallow large: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanallow light: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanallow light: Choose “Allow all the time” when Shizuku asks.
+cleanallow light: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanallow half: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanallow half: Choose “Allow all the time” when Shizuku asks.
+cleanallow half: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanallow dark: Android keeps app caches closed to other apps. Shizuku, a free helper app, lets Tidy clear them. No root, and you set it up once.
+cleanallow dark: Choose “Allow all the time” when Shizuku asks.
+cleanallow dark: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanstopped narrow: Probably after a restart. Start it to clear app caches.
+cleanstopped large: Probably after a restart. Start it to clear app caches.
+cleanstopped light: Probably after a restart. Start it to clear app caches.
+cleanstopped half: Probably after a restart. Start it to clear app caches.
+cleanstopped dark: Probably after a restart. Start it to clear app caches.
+cleanblind narrow: Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.
+cleanblind large: Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.
+cleanblind light: Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.
+cleanblind half: Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.
+cleanblind dark: Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.
+cleanpick narrow: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanpick large: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanpick light: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanpick half: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanpick dark: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanapps narrow: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanapps large: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanapps light: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanapps half: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanapps dark: Untick any app that should keep its cache. Chats, logins and settings always stay.
+cleanready narrow: Shizuku is running, and Tidy can clear every app’s cache.
+cleanready narrow: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanready large: Shizuku is running, and Tidy can clear every app’s cache.
+cleanready large: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanready light: Shizuku is running, and Tidy can clear every app’s cache.
+cleanready light: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanready half: Shizuku is running, and Tidy can clear every app’s cache.
+cleanready half: After a restart Shizuku may need starting again. Tidy tells you when it does.
+cleanready dark: Shizuku is running, and Tidy can clear every app’s cache.
+cleanready dark: After a restart Shizuku may need starting again. Tidy tells you when it does.
+filesclosed narrow: Android keeps this folder closed
+filesclosed large: Android keeps this folder closed
+filesclosed large: Apps can’t show what’s inside it.
+filesclosed half: Android keeps this folder closed
+viewsheet large: Names that start with a dot
+viewsheet large: Hides website tags and dots
+viewsheet large: Within reach of your thumb
+viewsheet large: Move files into place with your rules
+viewedit narrow: 
+viewedit large: 
+viewedit light: 
+viewedit half: 
+viewedit dark: 
+viewmarkdown large: 20,000
+viewcsv large: 450000
+sidebarsheet narrow: Switch buttons off or move them up and down
+sidebarsheet large: Switch buttons off or move them up and down
+sidebarsheet half: Switch buttons off or move them up and down
+favsheet large: Tap a star to show a folder on Home
+clashsheet large: Video already has Wedding.mkv
+clashsheet large: It becomes Wedding (2).mkv
