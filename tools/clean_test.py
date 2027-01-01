@@ -100,11 +100,11 @@ tap("App caches"); time.sleep(2); shot("apps"); note(len(nodes()) > 4, "lists ap
 for who in KEEP.values(): tap_last(who)
 time.sleep(1); shot("picked"); print("   ", [s for s, *_ in nodes()][:12])
 adb("shell", "settings put secure enabled_accessibility_services com.example/.Reader")
-T0 = time.time(); confirm(); time.sleep(3); shot("tapping")
-# Reading the screen from here turns every accessibility service off, so the end is told by the setting instead.
-until(lambda: "TapService" not in sh("settings get secure enabled_accessibility_services"), "goes through them all", 200); print(f"    {time.time() - T0:.0f} s"); time.sleep(2)
+T0 = time.time(); confirm(); time.sleep(3); shot("tapping"); print("   ", sh("dumpsys activity activities | grep -iE 'Display #|topResumed|ResumedActivity'"), re.findall(r"[^\n]*Tidy[^\n]{0,80}", sh("dumpsys display"))[:2])
+# Reading the screen from here would take it away from Tidy, so the end is told by the hidden screen going.
+until(lambda: '"Tidy"' not in sh("dumpsys display"), "goes through them all", 240); print(f"    {time.time() - T0:.0f} s"); time.sleep(3)
 see("freed on your phone", 240); print(f"    {time.time() - T0:.0f} s"); shot("chosen"); print("   ", [s for s, *_ in nodes()])
-note(sh("settings get secure enabled_accessibility_services").strip() == "com.example/.Reader", "the tapping service is off again, and others are left alone"); sh("settings delete secure enabled_accessibility_services")
+note(sh("settings get secure enabled_accessibility_services").strip() == "com.example/.Reader", "a screen reader is left alone"); sh("settings delete secure enabled_accessibility_services")
 root(True); mid = {p: du(p, "cache") for p in PKGS}; print("   ", mid); root(False)
 if "shizuku_server" not in sh("ps -A"): print("    starting Shizuku again"); sh(f"{lib}/lib/x86_64/libshizuku.so"); time.sleep(4)
 for p in PKGS: note(mid[p] > 30000 if p in KEEP else mid[p] < before[p] / 3, f"{p} {'kept' if p in KEEP else 'cleared'}: {mid[p]} KB")
