@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
  * Taps "Clear cache" on an app's page in Settings. It runs on Shizuku's side and uses what Android gives a computer for testing apps,
  * so no accessibility service has to be turned on, and it ends with the helper.
  */
-@SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
+@SuppressLint("WrongConstant", "PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
 class Fingers(private val context: Context) {
     private var thread: HandlerThread? = null
     private var eyes: UiAutomation? = null
