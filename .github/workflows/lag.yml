@@ -5,6 +5,7 @@ permissions: { contents: read }
 jobs:
   lag:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { api: [35, 34] } }
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -19,9 +20,12 @@ jobs:
           export ANDROID_AVD_HOME=$HOME/avds; mkdir -p $ANDROID_AVD_HOME
           SDK=$ANDROID_HOME; export PATH=$PATH:$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-          yes | sdkmanager --install emulator platform-tools "system-images;android-34;google_apis;x86_64" > /dev/null
-          echo no | avdmanager create avd -n s21 -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          yes | sdkmanager --install emulator platform-tools "system-images;android-${{ matrix.api }};google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n s21 -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_5 --force
           (nohup emulator -avd s21 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 -no-snapshot > emulator.log 2>&1 &)
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           sleep 30
-      - run: python3 -u tools/still_test.py *.apk
+      - name: Shizuku
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download -R RikkaApps/Shizuku -p "*release.apk" -O shizuku.apk || gh release download -R RikkaApps/Shizuku -p "*.apk" -O shizuku.apk; ls -l shizuku.apk
+      - run: bash tools/cache_probe.sh
