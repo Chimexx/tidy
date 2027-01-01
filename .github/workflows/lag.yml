@@ -1,7 +1,7 @@
 name: Lag
 # Compares how quickly builds open and respond. Push a branch named lag to run it; APKs holds the commits of the builds branch to compare.
 on: { push: { branches: [lag] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   lag:
     runs-on: ubuntu-latest
@@ -28,4 +28,8 @@ jobs:
       - name: Shizuku
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download -R RikkaApps/Shizuku -p "*release.apk" -O shizuku.apk || gh release download -R RikkaApps/Shizuku -p "*.apk" -O shizuku.apk; ls -l shizuku.apk
-      - run: python3 tools/clean_test.py build1-d6c5929.apk shots shizuku.apk
+      - run: python3 tools/clean_test.py build1-cdfe86b.apk shots shizuku.apk
+      - name: Keep the pictures
+        if: always()
+        run: |
+          mkdir /tmp/p && cp -r shots /tmp/p/ && cd /tmp/p && git init -q && git add -A && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Pictures" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/clean-shots-${{ matrix.api }}
