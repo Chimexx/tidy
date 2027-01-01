@@ -52,7 +52,13 @@ class CleanModel(private val reach: Reach, private val caches: Caches, private v
     override fun opened() {
         reach.check()
         val s = state.value
-        if (s.link == Link.READY && s.stage != Stage.SCANNING && s.stage != Stage.CLEARING && (s.stage != Stage.RESULTS || now() - lookedAt > FRESH)) scan()
+        if (s.link != Link.READY) return
+        when (s.stage) {
+            Stage.SCANNING, Stage.CLEARING -> {}
+            Stage.IDLE -> scan()
+            // How a clearing went is still there for someone who left while it was running.
+            Stage.RESULTS, Stage.DONE -> if (now() - lookedAt > FRESH) scan()
+        }
     }
 
     override fun check() = reach.check()

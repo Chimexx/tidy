@@ -69,7 +69,7 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
             else Page(on::back, title, "Tidy couldn’t see how much room your apps take. Allow “Usage access” for Tidy, then try again.", "Try again", onAction = run::scan, right = gear, second = "Allow" to { on.place(Place.APP_SIZES) }) {}
         Stage.SCANNING -> Page(on::back, "Looking for junk", null, "Cancel", onAction = run::stop) {
             item("sum") { Sum(Sizes.text(clean.found), "found so far"); SpaceBar(clean.room, clean.found); Ends("${(clean.part * 100).toInt()}% looked through", usedOf(clean.room)) }
-            item("caches") { Head("Checking", 24.dp); Row3 { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Looking…") } }
+            item("caches") { Head("Checking", 24.dp); Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Looking…") } }
         }
         Stage.RESULTS -> {
             val some = clean.caches > 0; val ready = clean.link == Link.READY
@@ -77,21 +77,21 @@ fun CleanPage(ui: Ui, clean: CleanUi, on: Do, run: CleanDo) {
                 if (!ready) item("off") { Note("Shizuku has stopped", "Probably after a restart. Start it to clear app caches.", "Start it") { on.place(Place.SHIZUKU) } }
                 if (clean.failed) item("failed") { Note("Nothing was cleared", "Shizuku may have stopped part way. Try once more.") }
                 item("sum") {
-                    Sum(Sizes.text(clean.caches), if (some) "can go" else "Nothing to clear right now")
+                    if (some) Sum(Sizes.text(clean.caches), "can go") else Sum("All clear", "No app caches to clear right now")
                     SpaceBar(clean.room, clean.caches)
                     Ends("${Sizes.text(clean.room.used)} used now", if (some) "${Sizes.text((clean.room.used - clean.caches).coerceAtLeast(0))} after" else "${Sizes.text(clean.room.free)} free")
                 }
-                if (some) item("safe") { Head("Safe to clear"); More("App caches", Labels.count(clean.apps.orEmpty().size, "app"), CleanGreen, Ic.GRID, Sizes.text(clean.caches)) { on.go(Screen.CLEAN_APPS) } }
+                if (some) item("safe") { Head("Safe to clear"); More("App caches", Labels.count(clean.apps.orEmpty().size, "app"), CleanGreen, Ic.GRID, Sizes.text(clean.caches), false) { on.go(Screen.CLEAN_APPS) } }
                 decide(ui, on)
             }
         }
-        Stage.CLEARING -> Page({}, "Clearing", null) {
+        Stage.CLEARING -> Page(on::back, "Clearing", null) {
             item("sum") { Sum(Sizes.text(clean.caches), "going now"); SpaceBar(clean.room, clean.caches, going = true); Ends("This takes a few seconds", usedOf(clean.room)) }
-            item("caches") { Head("Working on", 24.dp); Row3 { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Clearing now") } }
+            item("caches") { Head("Working on", 24.dp); Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Clearing now") } }
         }
         Stage.DONE -> Page(on::back, title, null, "Done", onAction = { run.finish(); on.go(Screen.SORT) }, right = gear) {
             item("sum") { Gap(6.dp); Sum(Sizes.text(clean.freed), "freed on your phone", big = true); SpaceBar(clean.room, 0); Ends("${Sizes.text(clean.room.used)} used, was ${Sizes.text(clean.was.used)}", "${Sizes.text(clean.room.free)} free") }
-            item("went") { Head("What went"); Row3 { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Apps refill these over time"); T(Sizes.text(clean.freed), size = 14.sp, color = c.mute) } }
+            item("went") { Head("What went"); Row3(line = false) { GlassArt(CleanGreen, Ic.GRID, 4.dp); Words("App caches", "Apps refill these over time"); T(Sizes.text(clean.freed), size = 14.sp, color = c.mute) } }
             decide(ui, on)
         }
     }
@@ -159,7 +159,8 @@ internal fun SpaceBar(room: Room, cut: Long, going: Boolean = false) {
 /** Who is using the room. They can only go together, so there is nothing to tick. */
 @Composable
 fun CleanAppsPage(clean: CleanUi, on: Do) = Page(on::back, "App caches", "${Sizes.text(clean.caches)} in ${Labels.count(clean.apps.orEmpty().size, "app")}. Android clears them all in one go. Chats, logins and settings stay.") {
-    items(clean.apps.orEmpty(), { it.id }) { a -> Row3 { AppIcon(a); T(a.name, Modifier.weight(1f)); T(Sizes.text(a.bytes), size = 14.sp, color = c.mute) } }
+    val apps = clean.apps.orEmpty()
+    items(apps, { it.id }) { a -> Row3(line = a !== apps.last()) { AppIcon(a); T(a.name, Modifier.weight(1f)); T(Sizes.text(a.bytes), size = 14.sp, color = c.mute) } }
 }
 
 private object AppIcons {
@@ -188,8 +189,8 @@ fun SetupPage(clean: CleanUi, on: Do, run: CleanDo, title: String = "Reaching ap
         item("steps") {
             val running = l >= Link.ASKING
             Step(1, "Install Shizuku", "Free, from the Play Store.", l != Link.MISSING, if (l == Link.MISSING) "Get Shizuku" else null) { on.place(Place.GET_SHIZUKU) }
-            Step(2, "Turn on Wireless debugging", "Connect to Wi-Fi first. It’s in Developer options. Not there yet? Tap “Build number” 7 times in About phone.", running, if (l == Link.STOPPED) "Open settings" else null) { on.place(Place.DEVELOPER) }
-            Step(3, "Pair and start it", "In Shizuku, tap “Pairing” and type the 6-digit code from settings. Then tap “Start”.", running, if (l == Link.STOPPED) "Open Shizuku" else null) { on.place(Place.SHIZUKU) }
+            Step(2, "Turn on Wireless debugging", "Connect to Wi-Fi first. It’s in Developer options. Not there yet? Open About phone, Software information, and tap “Build number” 7 times.", running, if (l == Link.STOPPED) "Open settings" else null) { on.place(Place.DEVELOPER) }
+            Step(3, "Pair and start it", "Tap “Pairing” in Shizuku. In Wireless debugging, tap “Pair device with pairing code” and type that code into Shizuku’s notification. Then tap “Start” in Shizuku.", running, if (l == Link.STOPPED) "Open Shizuku" else null) { on.place(Place.SHIZUKU) }
             Step(4, "Let Tidy use it", "Choose “Allow all the time” when Shizuku asks.", ready, if (l == Link.ASKING) "Allow" else null, run::allow)
             T("After a restart Shizuku may need starting again. Tidy tells you when it does.", Modifier.padding(top = 16.dp), 14.5.sp, color = c.mute, lines = 3)
         }
@@ -198,13 +199,13 @@ fun SetupPage(clean: CleanUi, on: Do, run: CleanDo, title: String = "Reaching ap
 
 @Composable
 private fun Step(n: Int, title: String, text: String, done: Boolean, button: String?, go: () -> Unit) =
-    Row3(line = true, inset = 44.dp) {
+    Row3(line = n < 4, inset = 44.dp) {
         Box(Modifier.align(Alignment.Top).size(30.dp).background(if (done) c.accent else c.strip, CircleShape).semantics { contentDescription = if (done) "Step $n, done" else "Step $n" }, Alignment.Center) {
             if (done) Icon(Ic.CHECK, 16.dp, c.onAccent, 3f) else T("$n", size = 14.5.sp, weight = 600)
         }
         Column(Modifier.weight(1f)) {
             T(title, Modifier.padding(top = 3.dp), weight = 600)
-            if (!done) T(text, Modifier.padding(top = 3.dp), 14.5.sp, color = c.mute, lines = 4)
+            if (!done) T(text, Modifier.padding(top = 3.dp), 14.5.sp, color = c.mute, lines = 5)
             if (button != null) Box(Modifier.padding(top = 11.dp)) { Pill(button, true, pad = 18.dp, onClick = go) }
         }
     }

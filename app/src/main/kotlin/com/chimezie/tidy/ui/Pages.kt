@@ -284,7 +284,7 @@ fun TidyPage(ui: Ui, clean: CleanUi, on: Do) {
         }
         item("clean") {
             Section("Clean")
-            Item("Free up space", "Clears what apps leave lying around", go = { on.go(Screen.CLEAN) }, art = { GlassArt(CleanGreen, Ic.WAND, 4.dp) }) { if (clean.caches > 0) End(Sizes.text(clean.caches)) }
+            Item("Free up space", "Clears what apps leave behind", go = { on.go(Screen.CLEAN) }, art = { GlassArt(CleanGreen, Ic.WAND, 4.dp) }) { if (clean.caches > 0) End(Sizes.text(clean.caches)) }
             val d = ui.dupes?.flatMap { it.gone }; val undecided = ui.dupes?.count { it.keep == null } ?: 0
             Item("Duplicates", when { d == null -> "Looking…"; d.isEmpty() && undecided == 0 -> "Nothing is saved twice"; d.isEmpty() -> "${Labels.count(undecided, "look-alike")} for you to decide"; else -> "${Labels.count(d.size, "duplicate")}, best version already picked" },
                 enabled = ui.access, go = { if (!ui.dupes.isNullOrEmpty()) on.go(Screen.DUPES) }, art = { GlassArt(Color(0xFF1590C8), Ic.COPY, 4.dp) }) { if (!d.isNullOrEmpty()) End(Sizes.text(d.sumOf { it.size })) }

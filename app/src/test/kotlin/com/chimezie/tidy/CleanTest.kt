@@ -76,6 +76,11 @@ class CleanTest {
         time += 61_000; model.opened(); assertEquals(2, caches.reads)
     }
 
+    @Test fun leavingWhileItClearsStillShowsHowItWent() {
+        reach.wait = CompletableDeferred(); reach.onClear = { caches.apps = emptyList() }; model.opened(); model.clear(); model.opened()
+        reach.wait!!.complete(Unit); model.opened(); assertEquals(Stage.DONE, now.stage); assertEquals(400, now.freed)
+    }
+
     @Test fun itWaitsForShizuku() {
         reach.link.value = Link.ASKING; model.opened(); assertEquals(0, caches.reads)
         model.allow(); model.opened(); assertEquals(Link.READY, now.link); assertEquals(Stage.RESULTS, now.stage)
