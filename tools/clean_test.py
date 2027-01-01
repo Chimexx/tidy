@@ -100,7 +100,9 @@ tap("App caches"); time.sleep(2); shot("apps"); note(len(nodes()) > 4, "lists ap
 for who in KEEP.values(): tap_last(who)
 time.sleep(1); shot("picked"); print("   ", [s for s, *_ in nodes()][:12])
 adb("shell", "settings put secure enabled_accessibility_services com.example/.Reader")
-T0 = time.time(); confirm(); time.sleep(4); shot("tapping"); print("   ", [s for s, *_ in nodes()])
+T0 = time.time(); confirm(); time.sleep(3); shot("tapping")
+# Reading the screen from here turns every accessibility service off, so the end is told by the setting instead.
+until(lambda: "TapService" not in sh("settings get secure enabled_accessibility_services"), "goes through them all", 200); print(f"    {time.time() - T0:.0f} s"); time.sleep(2)
 see("freed on your phone", 240); print(f"    {time.time() - T0:.0f} s"); shot("chosen"); print("   ", [s for s, *_ in nodes()])
 note(sh("settings get secure enabled_accessibility_services").strip() == "com.example/.Reader", "the tapping service is off again, and others are left alone"); sh("settings delete secure enabled_accessibility_services")
 root(True); mid = {p: du(p, "cache") for p in PKGS}; print("   ", mid); root(False)

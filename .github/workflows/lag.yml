@@ -28,7 +28,7 @@ jobs:
       - name: Shizuku
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download -R RikkaApps/Shizuku -p "*release.apk" -O shizuku.apk || gh release download -R RikkaApps/Shizuku -p "*.apk" -O shizuku.apk; ls -l shizuku.apk
-      - run: python3 tools/clean_test.py build1-cdfe86b.apk shots shizuku.apk
+      - run: python3 tools/clean_test.py build1-c7916ea.apk shots shizuku.apk
       - name: Keep the pictures
         if: always()
         run: |
