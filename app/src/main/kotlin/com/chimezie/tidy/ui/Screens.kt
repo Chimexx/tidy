@@ -408,7 +408,7 @@ fun Stopped(ui: Ui, on: Do) {
         Box(Modifier.padding(top = 38.dp).fillMaxWidth().height(14.dp).clip(CircleShape).background(c.fill)) { Box(Modifier.fillMaxWidth(if (s.total == 0) 0f else s.moved / s.total.toFloat()).fillMaxHeight().background(s.look.color, CircleShape)) }
         Row(Modifier.padding(top = 10.dp).fillMaxWidth()) { T("${s.moved} ${if (s.copied) "copied" else "moved"}", Modifier.weight(1f), 15.sp, 500); T("${s.total - s.moved} left", size = 15.sp, weight = 500) }
         Spacer(Modifier.weight(1f))
-        Main(if (s.full) "Free up space" else "Continue sorting") { if (s.full) on.go(Screen.LARGE) else on.resume() }
+        Main(if (s.full) "Free up space" else "Continue sorting") { if (s.full) on.go(Screen.CLEAN) else on.resume() }
         Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) { Soft("Undo", Modifier.weight(1f), onClick = on::undoSort); Soft("Leave as is", Modifier.weight(1f)) { on.go(Screen.SORT) } }
     }
 }

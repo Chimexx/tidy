@@ -38,7 +38,11 @@ import com.chimezie.tidy.browse.BrowseModel
 import com.chimezie.tidy.browse.Drives
 import com.chimezie.tidy.browse.Notices
 import com.chimezie.tidy.browse.Queue
+import com.chimezie.tidy.clean.CleanModel
+import com.chimezie.tidy.clean.PhoneCaches
+import com.chimezie.tidy.clean.ShizukuReach
 import com.chimezie.tidy.data.Engine
+import com.chimezie.tidy.ui.Place
 import com.chimezie.tidy.ui.Screen
 import com.chimezie.tidy.ui.Theme
 import com.chimezie.tidy.ui.TidyApp
@@ -56,6 +60,12 @@ class MainActivity : ComponentActivity() {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = BrowseModel(Engine.get(applicationContext), Queue.get(applicationContext), Drives(applicationContext)::all, bin = Queue.bin(applicationContext)) as T
+        }
+    }
+    private val cleaner: CleanModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = CleanModel(ShizukuReach.get(applicationContext), PhoneCaches(applicationContext)) as T
         }
     }
     private var saving = ""
@@ -95,7 +105,10 @@ class MainActivity : ComponentActivity() {
                 if (!opened[0]) { opened[0] = true; return@LaunchedEffect }
                 if (ui.screen == Screen.HOME || ui.screen == Screen.BROWSE) files.refresh()
             }
-            TidyApp(ui, model, model::look, browse = browse, files = files)
+            val clean by cleaner.ui.collectAsStateWithLifecycle()
+            // Once Shizuku is ready the page carries on by itself.
+            LaunchedEffect(ui.screen, clean.link) { if (ui.screen == Screen.CLEAN) cleaner.opened() }
+            TidyApp(ui, model, model::look, browse = browse, files = files, clean = clean, cleaner = cleaner)
         }
     }
 
@@ -107,7 +120,7 @@ class MainActivity : ComponentActivity() {
     // While Tidy is away, any app can change anything.
     override fun onStop() { Notices.closed(); Engine.get(applicationContext).forget(); getSystemService(StorageManager::class.java)?.unregisterStorageVolumeCallback(cards); super.onStop() }
 
-    override fun onResume() { super.onResume(); model.resumed(); files.refresh() }
+    override fun onResume() { super.onResume(); model.resumed(); files.refresh(); if (model.ui.value.screen == Screen.CLEAN) cleaner.opened() else cleaner.check() }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); arrive(intent) }
 
@@ -159,6 +172,13 @@ class MainActivity : ComponentActivity() {
                 listen.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a file name"))
             } catch (_: ActivityNotFoundException) { Toast.makeText(this, "This phone has no speech input", Toast.LENGTH_SHORT).show() }
             is Ask.View -> send(a.path) { uri, type -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, type) }
+            is Ask.To -> when (a.place) {
+                Place.GET_SHIZUKU -> open(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ShizukuReach.APP}")), Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
+                Place.SHIZUKU -> packageManager.getLaunchIntentForPackage(ShizukuReach.APP)?.let { open(it) } ?: open()
+                // Until Developer options is turned on it can't be opened, but the page that turns it on can.
+                Place.DEVELOPER -> if (Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1) open(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) else open(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+                Place.APP_SIZES -> open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName")), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
             is Ask.Share -> send(a.path) { uri, type -> Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null) }
         }
     }

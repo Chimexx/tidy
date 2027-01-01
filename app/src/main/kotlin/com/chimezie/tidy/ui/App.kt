@@ -73,6 +73,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chimezie.tidy.clean.CleanDo
+import com.chimezie.tidy.clean.CleanUi
 import com.chimezie.tidy.core.placeName
 import com.chimezie.tidy.core.Genres
 import com.chimezie.tidy.core.Kind
@@ -81,7 +83,7 @@ import com.chimezie.tidy.core.Sizes
 import com.chimezie.tidy.core.Why
 
 @Composable
-fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, browse: BrowseUi = BrowseUi(), files: BrowseDo = object : BrowseDo {}) {
+fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, browse: BrowseUi = BrowseUi(), files: BrowseDo = object : BrowseDo {}, clean: CleanUi = CleanUi(), cleaner: CleanDo = object : CleanDo {}) {
     val dark = when (ui.theme) { Theme.SYSTEM -> isSystemInDarkTheme(); Theme.LIGHT -> false; Theme.DARK -> true }
     val context = LocalContext.current
     var accent = Accent.of(ui.accent)
@@ -118,13 +120,14 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
                     when (s) {
                         Screen.WELCOME -> Welcome(on); Screen.ACCESS -> Access(on); Screen.PICK -> Pick(here, on)
                         Screen.HOME -> HomePage(here.access, browse.home, browse.root, browse.now, on, files); Screen.BROWSE -> Files(browse, files, on, browse.toast ?: here.toast)
-                        Screen.SORT -> TidyPage(here, on); Screen.LOOK -> LookPage(here, on)
+                        Screen.SORT -> TidyPage(here, clean, on); Screen.LOOK -> LookPage(here, on)
                         Screen.INBOX -> Inbox(here, on); Screen.RULES -> Rules(here, on, look); Screen.HISTORY -> HistoryPage(here, on)
                         Screen.PREVIEW -> Preview(here, on); Screen.SORTING -> Sorting(here, on, freeze); Screen.DONE -> Done(here, on); Screen.STOPPED -> Stopped(here, on)
                         Screen.GENRES -> GenresPage(here, on); Screen.ARTISTS -> ArtistsPage(here, on); Screen.MEMES -> MemesPage(here, on)
                         Screen.SEARCH -> SearchPage(here, on, browse.clean); Screen.DUPES -> DupesPage(here, on); Screen.LARGE -> LargePage(here, on)
-                        Screen.SETTINGS -> SettingsPage(here, browse, on, files); Screen.AUTO -> AutoPage(here, on); Screen.TRASH -> TrashPage(here, on); Screen.SESSION -> SessionPage(here, on)
+                        Screen.SETTINGS -> SettingsPage(here, browse, clean, on, files); Screen.AUTO -> AutoPage(here, on); Screen.TRASH -> TrashPage(here, on); Screen.SESSION -> SessionPage(here, on)
                         Screen.EDIT -> EditPage(here, on); Screen.FOLDERS -> FoldersPage(here, on); Screen.FILES -> FilesPage(here, on); Screen.MERGE -> MergePage(here, on); Screen.WHATSAPP -> WhatsAppPage(here, on); Screen.TYPES -> TypesPage(here, on); Screen.FOUND -> FoundPage(here, on); Screen.EMPTY -> EmptyPage(here, on)
+                        Screen.CLEAN -> CleanPage(here, clean, on, cleaner); Screen.CLEAN_APPS -> CleanAppsPage(clean, on); Screen.CLEAN_SETUP -> SetupPage(clean, on, cleaner)
                     }
                 }
             }
@@ -158,7 +161,7 @@ fun TidyApp(ui: Ui, on: Do, look: (String) -> Look, freeze: Float? = null, brows
     }
 }
 
-private val newer = setOf(Screen.HOME, Screen.BROWSE, Screen.SORT, Screen.HISTORY, Screen.SETTINGS, Screen.LOOK)
+private val newer = setOf(Screen.HOME, Screen.BROWSE, Screen.SORT, Screen.HISTORY, Screen.SETTINGS, Screen.LOOK, Screen.CLEAN, Screen.CLEAN_APPS, Screen.CLEAN_SETUP)
 
 @Composable private fun H(text: String) = T(text, size = 19.sp, weight = 600, lines = 2)
 @Composable private fun P(text: String) = T(text, Modifier.padding(top = 4.dp, bottom = 16.dp), 15.sp, color = c.mute, lines = 4)

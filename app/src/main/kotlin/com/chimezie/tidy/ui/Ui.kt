@@ -12,7 +12,9 @@ import com.chimezie.tidy.core.Session
 import com.chimezie.tidy.core.Trashed
 import com.chimezie.tidy.core.browse.OnClash
 
-enum class Screen { WELCOME, ACCESS, PICK, HOME, BROWSE, SORT, LOOK, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION, EDIT, FOLDERS, FILES, MERGE, WHATSAPP, TYPES, FOUND, EMPTY }
+enum class Screen { WELCOME, ACCESS, PICK, HOME, BROWSE, SORT, LOOK, INBOX, RULES, HISTORY, PREVIEW, SORTING, DONE, STOPPED, GENRES, ARTISTS, MEMES, SEARCH, DUPES, LARGE, SETTINGS, AUTO, TRASH, SESSION, EDIT, FOLDERS, FILES, MERGE, WHATSAPP, TYPES, FOUND, EMPTY, CLEAN, CLEAN_APPS, CLEAN_SETUP }
+/** Somewhere outside Tidy that only the person can go through. */
+enum class Place { GET_SHIZUKU, SHIZUKU, DEVELOPER, APP_SIZES }
 enum class Theme { SYSTEM, LIGHT, DARK }
 /** [scale] is applied on top of the phone's own text size. */
 enum class TextSize(val label: String, val scale: Float) { COMPACT("Compact", .92f), STANDARD("Standard", 1f), LARGE("Large", 1.12f) }
@@ -213,6 +215,9 @@ interface Do {
     fun togglePick(f: FileItem) {}
     fun removeLarge() {}
     fun confirm() {}
+    /** Asks first, and does [yes] only if the answer is yes. */
+    fun sure(s: Sheet.Confirm, yes: () -> Unit) {}
+    fun place(p: Place) {}
     fun theme(t: Theme) {}
     fun accent(name: String) {}
     fun header(name: String) {}

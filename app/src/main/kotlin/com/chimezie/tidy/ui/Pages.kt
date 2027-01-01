@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.sp
 import com.chimezie.tidy.browse.BrowseDo
 import com.chimezie.tidy.browse.BrowseUi
 import com.chimezie.tidy.browse.Home
+import com.chimezie.tidy.clean.CleanUi
+import com.chimezie.tidy.clean.Link
 import com.chimezie.tidy.browse.Category
 import com.chimezie.tidy.browse.Labels
 import com.chimezie.tidy.browse.Volume
@@ -249,7 +251,7 @@ private fun Used(used: Long, total: Long) {
 // ---- Tidy up
 
 @Composable
-fun TidyPage(ui: Ui, on: Do) {
+fun TidyPage(ui: Ui, clean: CleanUi, on: Do) {
     var open by rememberSaveable { mutableStateOf(false) }
     Top {
         val shown = ui.sources.filter { it.picked }
@@ -282,6 +284,7 @@ fun TidyPage(ui: Ui, on: Do) {
         }
         item("clean") {
             Section("Clean")
+            Item("Free up space", "Clears what apps leave lying around", go = { on.go(Screen.CLEAN) }, art = { GlassArt(CleanGreen, Ic.WAND, 4.dp) }) { if (clean.caches > 0) End(Sizes.text(clean.caches)) }
             val d = ui.dupes?.flatMap { it.gone }; val undecided = ui.dupes?.count { it.keep == null } ?: 0
             Item("Duplicates", when { d == null -> "Looking…"; d.isEmpty() && undecided == 0 -> "Nothing is saved twice"; d.isEmpty() -> "${Labels.count(undecided, "look-alike")} for you to decide"; else -> "${Labels.count(d.size, "duplicate")}, best version already picked" },
                 enabled = ui.access, go = { if (!ui.dupes.isNullOrEmpty()) on.go(Screen.DUPES) }, art = { GlassArt(Color(0xFF1590C8), Ic.COPY, 4.dp) }) { if (!d.isNullOrEmpty()) End(Sizes.text(d.sumOf { it.size })) }
@@ -419,7 +422,7 @@ private fun LazyListScope.group(name: String, rows: @Composable ColumnScope.() -
 }
 
 @Composable
-fun SettingsPage(ui: Ui, browse: BrowseUi, on: Do, browser: BrowseDo) = Plain("Settings", on::back) {
+fun SettingsPage(ui: Ui, browse: BrowseUi, clean: CleanUi, on: Do, browser: BrowseDo) = Plain("Settings", on::back) {
     @Composable fun nav(color: Color, icon: Ic, name: String, value: String, line: Boolean = true, go: () -> Unit) =
         Item(name, value, line, go = go, art = { GlassArt(color, icon, 3.6.dp) }) { Icon(Ic.NEXT, 16.dp, c.mute) }
     @Composable fun flip(color: Color, icon: Ic, name: String, sub: String, checked: Boolean, line: Boolean = true, change: () -> Unit) =
@@ -446,6 +449,7 @@ fun SettingsPage(ui: Ui, browse: BrowseUi, on: Do, browser: BrowseDo) = Plain("S
         nav(green, Ic.CHAT, "WhatsApp", if (ui.chats.none { it.on }) "Left alone" else if (Switch.WHATSAPP in ui.switches) "Copying" else "Moving", line = false) { on.go(Screen.WHATSAPP) }
     }
     group("Clean-up") {
+        nav(indigo, Ic.GEAR, "Reaching app caches", when (clean.link) { Link.READY -> "Shizuku, running"; Link.ASKING -> "Shizuku, not allowed yet"; Link.STOPPED -> "Shizuku, stopped"; Link.MISSING -> "Not set up" }) { on.go(Screen.CLEAN_SETUP) }
         switch(green, Ic.COPY, "Tidy names", "Drops (1) and Copy", Switch.TIDY)
         nav(Color(0xFFD2553F), Ic.TRASH, "Trash", if (ui.trash.isEmpty()) "Empty" else files(ui.trash.size), line = false) { on.go(Screen.TRASH) }
     }

@@ -52,6 +52,7 @@ import com.chimezie.tidy.ui.GroupUi
 import com.chimezie.tidy.ui.Look
 import com.chimezie.tidy.ui.MemeUi
 import com.chimezie.tidy.ui.Paper
+import com.chimezie.tidy.ui.Place
 import com.chimezie.tidy.ui.Screen
 import com.chimezie.tidy.ui.Sheet
 import com.chimezie.tidy.ui.SortUi
@@ -100,6 +101,7 @@ sealed interface Ask {
     data class View(val path: String) : Ask
     data object Speak : Ask
     data class Share(val path: String) : Ask
+    data class To(val place: Place) : Ask
 }
 
 class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dispatchers.IO, private val now: () -> Long = System::currentTimeMillis, private val showFor: Long = 1_300,
@@ -303,9 +305,12 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
 
     /** The top page that Settings, search and large files were opened from. */
     private var under = Screen.HOME
+    /** Duplicates were opened from the cleaning page, so back leads there. */
+    private var cleaning = false
 
     override fun go(s: Screen) {
-        if (s in setOf(Screen.SETTINGS, Screen.SEARCH, Screen.LARGE) && it.screen in setOf(Screen.HOME, Screen.SORT, Screen.BROWSE)) under = it.screen
+        if (s in setOf(Screen.SETTINGS, Screen.SEARCH, Screen.LARGE) && it.screen in setOf(Screen.HOME, Screen.SORT, Screen.BROWSE, Screen.CLEAN)) under = it.screen
+        if (s == Screen.DUPES) cleaning = it.screen == Screen.CLEAN
         when (s) {
             Screen.PREVIEW -> it.preview?.let { p -> openSource(p.id) }
             Screen.HISTORY -> set { it.copy(screen = s, sessions = e.history.all(), now = now()) }
@@ -329,6 +334,9 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         Screen.FOUND -> set { it.copy(screen = Screen.TYPES, picked = emptySet()) }
         Screen.FOLDERS -> { chosen = null; set { it.copy(screen = it.picker?.back ?: Screen.SORT) } }
         Screen.SESSION -> go(Screen.HISTORY)
+        Screen.CLEAN_APPS -> go(Screen.CLEAN)
+        Screen.CLEAN_SETUP -> go(Screen.SETTINGS)
+        Screen.DUPES -> go(if (cleaning) Screen.CLEAN else Screen.SORT)
         Screen.ARTISTS -> go(Screen.GENRES)
         Screen.SORTING -> stop()
         Screen.LOOK -> go(Screen.SETTINGS)
@@ -1077,6 +1085,8 @@ class TidyModel(private val e: Engine, private val io: CoroutineDispatcher = Dis
         set { it.copy(sheet = Sheet.Confirm("Move ${files(sel.size)} to Trash?", "This frees ${Sizes.text(sel.sumOf { it.size })} once Trash is emptied. You can restore them for 30 days.", "Move to Trash")) }
     }
 
+    override fun sure(s: Sheet.Confirm, yes: () -> Unit) { confirmed = yes; set { it.copy(sheet = s) } }
+    override fun place(p: Place) = ask(Ask.To(p))
     override fun confirm() { val f = confirmed; confirmed = null; set { it.copy(sheet = null) }; f?.invoke() }
 
     // ---- settings

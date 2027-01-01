@@ -1,5 +1,6 @@
 package com.chimezie.tidy
 
+import com.chimezie.tidy.clean.*
 import com.chimezie.tidy.core.Sort
 import com.chimezie.tidy.core.Narrow
 import com.chimezie.tidy.core.Age
@@ -80,7 +81,14 @@ object Sample {
     private val move = DraftUi(once = true, by = By.ALL, from = look("Downloads"), to = look("/Documents/School"), endings = endings, matches = pdfs, inside = 18)
     private val rule = DraftUi(by = By.KIND, kinds = setOf(Kind.PDF), from = look("Downloads"), to = look("Work"), endings = endings, matches = pdfs)
 
-    val screens: Map<String, Ui> get() = sorting + browsing.keys.associateWith { base.copy(screen = Screen.BROWSE) }
+    private val apps = listOf("Instagram" to 1_240, "TikTok" to 1_090, "YouTube" to 684, "Chrome" to 412, "Google Play services" to 268, "Facebook" to 214, "Spotify" to 176, "WhatsApp" to 92, "Maps" to 41).map { (n, mb) -> AppCache("sample.$n", n, mb * 1_000_000L) }
+    val cleaned = CleanUi(Link.READY, Stage.RESULTS, Room(128_000_000_000, 35_000_000_000), apps)
+    val cleaning: Map<String, CleanUi> = mapOf(
+        "cleansetup" to CleanUi(Link.MISSING), "cleanpair" to CleanUi(Link.STOPPED), "cleanallow" to CleanUi(Link.ASKING), "cleanscan" to cleaned.copy(stage = Stage.SCANNING, part = .46f, found = 2_600_000_000), "cleanfound" to cleaned,
+        "cleanstopped" to cleaned.copy(link = Link.STOPPED), "cleannothing" to cleaned.copy(apps = emptyList()), "cleanblind" to cleaned.copy(stage = Stage.IDLE, apps = null, failed = true), "cleangoing" to cleaned.copy(stage = Stage.CLEARING),
+        "cleandone" to cleaned.copy(stage = Stage.DONE, apps = emptyList(), freed = 4_217_000_000, was = cleaned.room, room = Room(128_000_000_000, 39_200_000_000)),
+    )
+    val screens: Map<String, Ui> get() = sorting + cleaning.keys.associateWith { base.copy(screen = Screen.CLEAN) } + mapOf("cleanapps" to base.copy(screen = Screen.CLEAN_APPS), "cleanready" to base.copy(screen = Screen.CLEAN_SETUP)) + browsing.keys.associateWith { base.copy(screen = Screen.BROWSE) }
 
     private val sorting: Map<String, Ui> by lazy { mapOf(
         "home" to base, "tidy" to base.copy(screen = Screen.SORT, untidy = 41), "look" to base.copy(screen = Screen.LOOK), "preview" to base.copy(screen = Screen.PREVIEW), "sorting" to base.copy(screen = Screen.SORTING), "done" to base.copy(screen = Screen.DONE, sort = sort(148)), "songsdone" to base.copy(screen = Screen.DONE, sort = SortUi(look("Music"), "Songs are sorted", 347, 347, listOf("Amapiano", "Afrobeats", "Highlife", "Hip-hop", "Amapiano").map { songs(it, 40).copy(open = true) }, false)), "stopped" to base.copy(screen = Screen.STOPPED), "nospace" to base.copy(screen = Screen.STOPPED, sort = SortUi(sources[2].look, "WhatsApp is copied", 37, 23, groups, true, full = true)),
